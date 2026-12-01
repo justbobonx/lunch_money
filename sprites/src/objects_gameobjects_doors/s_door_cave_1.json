@@ -11,6 +11,7 @@
   "x": 3,
   "y": 4
  },
+ "play_type": "state",
  "image_speed": 0.5,
  "group": "objects_gameobjects_doors"
 }

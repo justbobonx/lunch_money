@@ -52,6 +52,17 @@ const ED_PANEL_GROUP_TYPES = [
 	{ v: LGT_EDGE, label: "edge" }
 ];
 
+// the choices for an entry's play type; the first is none set, which plays by the sprite's own type
+const ED_PANEL_PLAY_DEFAULT = "default";
+const ED_PANEL_PLAY_TYPES = [
+	{ v: ED_PANEL_PLAY_DEFAULT, label: "sprite default" },
+	{ v: PLAY_LOOP, label: "loop" },
+	{ v: PLAY_PINGPONG, label: "ping pong" },
+	{ v: PLAY_ONCE_HOLD, label: "once, hold" },
+	{ v: PLAY_ONCE_RESET, label: "once, reset" },
+	{ v: PLAY_STATE, label: "state" }
+];
+
 // entry block keys the player treats on their own, with what they do
 const ED_PANEL_SPECIAL_KEYS = {
 	objtype: "special: plays as this object type instead",
@@ -106,6 +117,9 @@ const ED_PANEL_KINDS = {
 			{ key: "alpha", label: "alpha", type: "num", get: (r) => r.alpha, set: (r, v) => { r.alpha = v; } },
 			{ key: "ang", label: "angle", type: "num", get: (r) => r.ang, set: (r, v) => { r.ang = v; } },
 			{ key: "start_ifr", label: "start frame", type: "num", keeps: ["start_ifr", "ifr"], get: (r) => r.start_ifr, set: (r, v) => { r.start_ifr = v; r.ifr = v; } },
+			{ key: "play_type", label: "play type", type: "choice", text: true, options: ED_PANEL_PLAY_TYPES,
+				get: (r) => (r.play_type === null ? ED_PANEL_PLAY_DEFAULT : r.play_type),
+				set: (r, v) => { r.play_type = v === ED_PANEL_PLAY_DEFAULT ? null : v; } },
 			{ key: "spd", label: "image speed", type: "num", get: (r) => r.spd, set: (r, v) => { r.spd = v; } }
 		],
 		holders: (ts, primary) => [primary].concat(ts.filter((r) => r !== primary)),
@@ -567,7 +581,7 @@ const EdPanel = {
 		if (f.type === "check") v = input.checked ? 1 : 0;
 		if (f.type === "choice") {
 			if (t === "") return;
-			v = Number(t);
+			v = f.text ? t : Number(t);
 		}
 		if (f.type === "num") {
 			v = Number(t);

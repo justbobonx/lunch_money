@@ -12,6 +12,7 @@
   "y": 0,
   "rotates": true
  },
+ "play_type": "once_reset",
  "image_speed": 0.25,
  "group": "jumpguyarcade"
 }

@@ -11,6 +11,7 @@
   "x": 1,
   "y": 1
  },
+ "play_type": "once_hold",
  "image_speed": 1.0,
  "group": "objects_effects_spr"
 }

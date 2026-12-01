@@ -69,8 +69,6 @@ const ED_MOUSE_MARK_COLOR = "#ffff88";
 const ED_MOUSE_MARK_ALPHA = 0.6;
 const ED_MOUSE_DOT_COLOR = "#ffffff";
 const ED_MOUSE_DOT_ALPHA = 0.8;
-// how long each frame of the picker's item at the mouse lasts, in seconds
-const ED_PICK_CURSOR_FRAME_SEC = 0.5;
 // Marks are drawn in room pixels as the original drew them, so they sit on the pixel grid: lines
 // one pixel of their layer wide, hugging the pixels at a box's edge. This is the thinnest a line
 // or a dot mark gets, in page pixels, so they still show when zoomed far out.
@@ -504,10 +502,10 @@ const EdView = {
 				Draw.curdrawoffy = ln.offy - rec.loopdy;
 				if (rec.look !== null) {
 					rec.look.draw();
-					Draw.animate(rec.look, ed.steps);
+					this.animateShown(rec.look);
 				} else {
 					Draw.lpSprite(rec);
-					Draw.animate(rec, ed.steps);
+					this.animateShown(rec);
 				}
 				if (ed.showAsPlayer) continue;
 				if (li === ed.curlayeri) marks.push(rec);
@@ -684,6 +682,8 @@ const EdView = {
 			if (pv.spi !== item.spi) {
 				Draw.setSprite(pv, item.spi);
 				pv.ifr = 0;
+				pv.spd = 1;
+				pv.animdir = 1;
 			}
 			pv.x = ml.x;
 			pv.y = ml.y;
@@ -693,11 +693,7 @@ const EdView = {
 			ctx.imageSmoothingEnabled = ln.s < 1;
 			Draw.subpixel = true;
 			Draw.lpSprite(pv);
-			const n = Sprites.get(item.spi).frameCount;
-			if (n > 0) {
-				pv.ifr += ed.steps / (GAME_FPS * ED_PICK_CURSOR_FRAME_SEC);
-				if (pv.ifr >= n) pv.ifr -= n * Math.floor(pv.ifr / n);
-			}
+			this.animateShown(pv);
 			if (!ed.showAsPlayer) {
 				const px = Math.floor(ml.x);
 				const py = Math.floor(ml.y);
@@ -747,6 +743,21 @@ const EdView = {
 		Draw.subpixel = false;
 		Draw.curdrawoffx = 0;
 		Draw.curdrawoffy = 0;
+	},
+
+	// Moves a shown picture on by the frame's updates through the player's own animation step, so
+	// it runs at its real speed and the play type it plays by, its own or its sprite's. A state
+	// picture sits still, since the game starts it stopped and only code plays it. A one shot that finishes stops itself by setting its
+	// speed to nothing; here that speed is put back and the picture starts over, so one shot
+	// pictures stay alive to watch and an entry's saved speed is never left changed.
+	animateShown(s) {
+		const rec = Sprites.get(s.spi);
+		if (effectivePlayType(s, rec) === PLAY_STATE) return;
+		const spd = s.spd;
+		Draw.animate(s, Editor.steps);
+		if (spd === 0 || s.spd !== 0) return;
+		s.spd = spd;
+		s.ifr = spd < 0 ? rec.frameCount - 1 : 0;
 	},
 
 	// The editor's mouse, over everything, in place of the browser's hidden arrow, always at a whole

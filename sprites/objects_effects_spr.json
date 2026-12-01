@@ -71,6 +71,7 @@
 "x":0,
 "y":0
 },
+"play_type":"once_hold",
 "image_speed":0.2,
 "frames":[
 [
@@ -117,6 +118,7 @@
 "x":0,
 "y":0
 },
+"play_type":"once_hold",
 "image_speed":0.2,
 "frames":[
 [
@@ -175,6 +177,7 @@
 "x":4,
 "y":4
 },
+"play_type":"once_hold",
 "image_speed":0.5,
 "frames":[
 [
@@ -251,6 +254,7 @@
 "x":1,
 "y":1
 },
+"play_type":"once_hold",
 "image_speed":1.0,
 "frames":[
 [
@@ -321,6 +325,7 @@
 "x":1,
 "y":1
 },
+"play_type":"once_hold",
 "image_speed":0.5,
 "frames":[
 [
@@ -413,7 +418,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.5,
 "frames":[
 [
 506,
@@ -435,6 +439,7 @@
 "x":0,
 "y":0
 },
+"play_type":"once_hold",
 "image_speed":0.1,
 "frames":[
 [
@@ -561,6 +566,7 @@
 "x":0,
 "y":0
 },
+"play_type":"once_hold",
 "image_speed":0.4,
 "frames":[
 [
@@ -661,6 +667,7 @@
 "x":0,
 "y":0
 },
+"play_type":"once_hold",
 "image_speed":0.2,
 "frames":[
 [

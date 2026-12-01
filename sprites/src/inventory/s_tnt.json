@@ -11,6 +11,7 @@
   "x": 2,
   "y": 5
  },
+ "play_type": "state",
  "image_speed": 0.25,
  "group": "inventory"
 }

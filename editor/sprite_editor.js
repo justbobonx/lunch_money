@@ -25,8 +25,11 @@ const SE_PREVIEW_ZOOM_DEFAULT = 12;
 const SE_STRIP_ZOOM_KEY = "lunch_money_sprite_editor_strip_zoom";
 const SE_PREVIEW_ZOOM_KEY = "lunch_money_sprite_editor_preview_zoom";
 
-// preview canvas padding and checkerboard square size
-const SE_PREVIEW_PAD = 2;
+// Least room kept round the frame in the preview, in frame pixels, so a mask reaching outside the
+// frame still shows. The canvas is then grown to fit a full turn of the frame about the origin,
+// once for the sprite and the zoom, so turning the preview never changes its size. And the
+// checkerboard square size.
+const SE_PREVIEW_PAD = 8;
 const SE_CHECKER_PX = 8;
 
 // overlay colours, strictly six-digit hex
@@ -61,10 +64,28 @@ const SE_PLAY_STOP = "stop";
 const SE_PLAY_LOOP = "loop";
 const SE_PLAY_ONCE = "once";
 
+// The speed is stored as frames per update. It can be shown that way or as its inverse, updates
+// per frame, and the choice is remembered in the browser. A typed inverse is turned back and
+// rounded to this many places, and shown to this many; a speed of nothing shows as nothing.
+const SE_SPEED_PER_UPDATE = "frames_per_update";
+const SE_SPEED_PER_FRAME = "updates_per_frame";
+const SE_SPEED_UNIT_KEY = "lunch_money_sprite_editor_speed_unit";
+const SE_SPEED_UNIT_TEXT = { frames_per_update: "frames/update", updates_per_frame: "updates/frame" };
+const SE_SPEED_STORE_DECIMALS = 6;
+const SE_SPEED_SHOW_DECIMALS = 3;
+
 function seAsciiOrder(a, b) {
 	if (a < b) return -1;
 	if (a > b) return 1;
 	return 0;
+}
+
+// The frame names from the text typed for them: comma separated, each trimmed, with the empty ones
+// at the end dropped so a trailing comma leaves nothing behind.
+function seParseFrameNames(text) {
+	const names = String(text).split(",").map((n) => n.trim());
+	while (names.length > 0 && names[names.length - 1] === "") names.pop();
+	return names;
 }
 
 function seNumberOrNaN(text) {
@@ -82,14 +103,20 @@ const SpriteEditor = {
 	stripWidth: 0,
 	stripHeight: 0,
 
-	// editable fields; the mask is stored from the frame's top left, as shown and saved
+	// editable fields; the mask is stored from the frame's top left, as shown and saved, and may
+	// reach outside the frame
 	form: {
 		w: 0,
 		h: 0,
 		frames: 1,
 		ox: 0,
 		oy: 0,
+		playType: PLAY_LOOP,
+		frameNames: "",
+		// rect, circle or none; none keeps the numbers of the shape it came from, in the shape field
 		maskKind: "rect",
+		maskShape: "rect",
+		maskRotates: false,
 		maskX: 0,
 		maskY: 0,
 		maskW: 0,
@@ -103,10 +130,16 @@ const SpriteEditor = {
 	asking: false,
 	errors: {},
 
-	// preview animation state
+	// preview animation state: the playing frame number, direction and speed are the kind of thing
+	// the game steps, so the same step runs here
 	playMode: SE_PLAY_STOP,
 	framePos: 0,
+	playhead: { ifr: 0, spd: 1, animdir: 1 },
 	lastTick: 0,
+	// the preview's turn in degrees counterclockwise, only looked at, never saved
+	previewAngle: 0,
+	// how the speed is shown
+	speedUnit: SE_SPEED_PER_UPDATE,
 	hoverPixel: null,
 	draggingOrigin: false,
 	editMode: SE_EDIT_ORIGIN,
@@ -170,9 +203,17 @@ const SpriteEditor = {
 			fieldMaskW: byId("se_mask_w"),
 			fieldMaskH: byId("se_mask_h"),
 			fieldMaskR: byId("se_mask_r"),
+			fieldMaskRotates: byId("se_mask_rotates"),
+			wrapMaskRotates: byId("se_wrap_mask_rotates"),
 			wrapMaskRect: byId("se_wrap_mask_wh"),
 			wrapMaskR: byId("se_wrap_mask_r"),
 			fieldSpeed: byId("se_image_speed"),
+			wrapSpeed: byId("se_wrap_speed"),
+			speedUnit: byId("se_speed_unit"),
+			fieldPlayType: byId("se_play_type"),
+			fieldFrameNames: byId("se_frame_names"),
+			angle: byId("se_angle"),
+			angleValue: byId("se_angle_value"),
 
 			stripZoom: byId("se_strip_zoom"),
 			stripCanvas: byId("se_strip_canvas"),
@@ -255,8 +296,7 @@ const SpriteEditor = {
 			[this.el.fieldMaskY, "maskY"],
 			[this.el.fieldMaskW, "maskW"],
 			[this.el.fieldMaskH, "maskH"],
-			[this.el.fieldMaskR, "maskR"],
-			[this.el.fieldSpeed, "imageSpeed"]
+			[this.el.fieldMaskR, "maskR"]
 		];
 		for (const [input, key] of plainFields) {
 			input.addEventListener("input", () => {
@@ -267,13 +307,54 @@ const SpriteEditor = {
 		}
 		this.el.fieldMaskKind.addEventListener("change", () => {
 			this.form.maskKind = this.el.fieldMaskKind.value;
-			if (this.form.maskKind === "circle" && !(this.form.maskR > 0)) {
+			// none keeps the shape it came from, so switching back brings the same numbers
+			if (this.form.maskKind !== MASK_KIND_NONE) this.form.maskShape = this.form.maskKind;
+			if (this.form.maskShape === "circle" && !(this.form.maskR > 0)) {
 				this.form.maskR = Math.max(1, Math.floor(Math.min(this.form.w || 1, this.form.h || 1) / 2));
 				this.el.fieldMaskR.value = String(this.form.maskR);
 			}
+			this.maskDrag = null;
 			this.syncMaskKindVisibility();
 			this.markDirty();
 			this.refreshDerivedAndViews();
+		});
+		this.el.fieldMaskRotates.addEventListener("change", () => {
+			this.form.maskRotates = this.el.fieldMaskRotates.checked;
+			this.markDirty();
+			this.refreshDerivedAndViews();
+		});
+
+		this.el.fieldSpeed.addEventListener("input", () => {
+			this.form.imageSpeed = this.speedFromText(this.el.fieldSpeed.value);
+			this.markDirty();
+			this.refreshDerivedAndViews();
+		});
+		this.speedUnit = this.readStoredSpeedUnit();
+		this.el.speedUnit.addEventListener("click", () => this.toggleSpeedUnit());
+		this.showSpeed();
+		this.el.fieldPlayType.addEventListener("change", () => {
+			this.form.playType = this.el.fieldPlayType.value;
+			this.playhead.animdir = 1;
+			// a state sprite sits still on the first frame in this preview
+			if (this.form.playType === PLAY_STATE) {
+				this.framePos = 0;
+				this.playMode = SE_PLAY_STOP;
+			}
+			this.markDirty();
+			this.refreshDerivedAndViews();
+		});
+		this.el.fieldFrameNames.addEventListener("input", () => {
+			this.form.frameNames = this.el.fieldFrameNames.value;
+			this.markDirty();
+			this.refreshDerivedAndViews();
+		});
+		this.el.angle.addEventListener("input", () => {
+			this.previewAngle = Number(this.el.angle.value) || 0;
+			this.el.angleValue.textContent = this.previewAngle + "\u00b0";
+			this.maskDrag = null;
+			this.draggingOrigin = false;
+			this.drawPreview();
+			this.updateHoverReadout();
 		});
 
 		this.stripZoom = this.readStoredZoom(this.el.stripZoom, SE_STRIP_ZOOM_KEY, SE_STRIP_ZOOM_DEFAULT);
@@ -563,22 +644,28 @@ const SpriteEditor = {
 		if (rec) {
 			const m = rec.mask || { kind: "rect", w: rec.w, h: rec.h, x: 0, y: 0 };
 			const extra = {};
-			if (m.rotates !== undefined) extra.rotates = m.rotates;
 			if (m.gm_kind !== undefined) extra.gm_kind = m.gm_kind;
+			// a mask of none keeps the numbers of a circle when it has a radius and no size
+			const shape = m.kind === "circle" || (m.kind === MASK_KIND_NONE && m.r !== undefined && m.w === undefined) ? "circle" : "rect";
 			this.form = {
 				w: rec.w,
 				h: rec.h,
 				frames: rec.frames,
 				ox: rec.ox,
 				oy: rec.oy,
-				maskKind: m.kind === "circle" ? "circle" : "rect",
+				playType: PLAY_TYPES.includes(rec.play_type) ? rec.play_type : PLAY_LOOP,
+				frameNames: Array.isArray(rec.frame_names) ? rec.frame_names.join(", ") : "",
+				maskKind: m.kind === MASK_KIND_NONE ? MASK_KIND_NONE : shape,
+				maskShape: shape,
+				maskRotates: m.rotates === true,
 				maskX: m.x,
 				maskY: m.y,
 				maskW: m.w !== undefined ? m.w : rec.w,
 				maskH: m.h !== undefined ? m.h : rec.h,
 				maskR: m.r !== undefined ? m.r : 0,
 				maskExtra: extra,
-				imageSpeed: rec.image_speed
+				// a missing speed means none
+				imageSpeed: rec.image_speed !== undefined ? rec.image_speed : 0
 			};
 		} else {
 			this.form = {
@@ -587,7 +674,11 @@ const SpriteEditor = {
 				frames: SE_DEFAULT_FRAMES,
 				ox: SE_DEFAULT_OX,
 				oy: SE_DEFAULT_OY,
+				playType: PLAY_LOOP,
+				frameNames: "",
 				maskKind: "rect",
+				maskShape: "rect",
+				maskRotates: false,
 				maskX: 0,
 				maskY: 0,
 				maskW: this.stripWidth,
@@ -601,7 +692,11 @@ const SpriteEditor = {
 		this.dirty = false;
 		this.playMode = SE_PLAY_STOP;
 		this.framePos = 0;
+		this.playhead.animdir = 1;
 		this.lastTick = 0;
+		this.previewAngle = 0;
+		this.el.angle.value = "0";
+		this.el.angleValue.textContent = "0\u00b0";
 		this.syncHeader();
 		this.syncFieldsFromForm();
 		this.refreshDerivedAndViews();
@@ -630,19 +725,97 @@ const SpriteEditor = {
 		this.el.fieldOx.value = String(f.ox);
 		this.el.fieldOy.value = String(f.oy);
 		this.el.fieldMaskKind.value = f.maskKind;
+		this.el.fieldMaskRotates.checked = f.maskRotates;
+		this.el.fieldPlayType.value = f.playType;
+		this.el.fieldFrameNames.value = f.frameNames;
 		this.el.fieldMaskX.value = String(f.maskX);
 		this.el.fieldMaskY.value = String(f.maskY);
 		this.el.fieldMaskW.value = String(f.maskW);
 		this.el.fieldMaskH.value = String(f.maskH);
 		this.el.fieldMaskR.value = String(f.maskR);
-		this.el.fieldSpeed.value = String(f.imageSpeed);
+		this.showSpeed();
 		this.syncMaskKindVisibility();
 	},
 
+	// The mask rows follow the shape, which a mask of none keeps, and a mask of none greys every
+	// mask field. Turning only means anything for a rectangle that is not none.
 	syncMaskKindVisibility() {
-		const isCircle = this.form.maskKind === "circle";
+		const f = this.form;
+		const isCircle = f.maskShape === "circle";
+		const none = f.maskKind === MASK_KIND_NONE;
 		this.el.wrapMaskRect.hidden = isCircle;
 		this.el.wrapMaskR.hidden = !isCircle;
+		for (const input of [this.el.fieldMaskX, this.el.fieldMaskY, this.el.fieldMaskW, this.el.fieldMaskH, this.el.fieldMaskR]) {
+			input.disabled = none;
+		}
+		const turns = !none && !isCircle;
+		this.el.fieldMaskRotates.disabled = !turns;
+		this.el.wrapMaskRotates.classList.toggle("off", !turns);
+	},
+
+	// Whether the speed field is kept: only a sprite of one frame has no use for it. A state
+	// sprite keeps its speed, which is the pace it plays at once code gives it a speed.
+	keepsSpeed() {
+		return this.validFrameCount() > 1;
+	},
+
+	// Whether the preview plays on its own. A sprite of one frame never moves, and a state sprite
+	// starts stopped in the game, so it sits still here too. Stepping through frames stays, to
+	// look at them.
+	animates() {
+		return this.keepsSpeed() && this.form.playType !== PLAY_STATE;
+	},
+
+	// Greys the speed when it is meaningless, and the playing buttons when the preview does not
+	// play on its own.
+	syncPlayControls() {
+		const speedOn = this.keepsSpeed();
+		const playOn = this.animates();
+		this.el.fieldSpeed.disabled = !speedOn;
+		this.el.speedUnit.disabled = !speedOn;
+		this.el.wrapSpeed.classList.toggle("off", !speedOn);
+		this.el.btnLoop.disabled = !playOn;
+		this.el.btnOnce.disabled = !playOn;
+		if (!playOn && this.playMode !== SE_PLAY_STOP) this.playMode = SE_PLAY_STOP;
+	},
+
+	// ---- speed: stored as frames per update, shown either way
+
+	readStoredSpeedUnit() {
+		try {
+			const v = localStorage.getItem(SE_SPEED_UNIT_KEY);
+			if (v === SE_SPEED_PER_UPDATE || v === SE_SPEED_PER_FRAME) return v;
+		} catch (e) {}
+		return SE_SPEED_PER_UPDATE;
+	},
+
+	// the stored speed as the text for the field in the unit being shown
+	speedToText(stored) {
+		if (!Number.isFinite(stored)) return "";
+		if (this.speedUnit === SE_SPEED_PER_UPDATE) return String(stored);
+		return stored > 0 ? String(Number((1 / stored).toFixed(SE_SPEED_SHOW_DECIMALS))) : "0";
+	},
+
+	// the stored speed for text typed in the unit being shown; not a number when it is not one
+	speedFromText(text) {
+		const n = seNumberOrNaN(text);
+		if (this.speedUnit === SE_SPEED_PER_UPDATE || !Number.isFinite(n)) return n;
+		if (n === 0) return 0;
+		return n > 0 ? Number((1 / n).toFixed(SE_SPEED_STORE_DECIMALS)) : NaN;
+	},
+
+	showSpeed() {
+		this.el.fieldSpeed.value = this.speedToText(this.form.imageSpeed);
+		this.el.speedUnit.textContent = SE_SPEED_UNIT_TEXT[this.speedUnit];
+		this.el.speedUnit.title = "Click to show the speed the other way round";
+	},
+
+	toggleSpeedUnit() {
+		this.speedUnit = this.speedUnit === SE_SPEED_PER_UPDATE ? SE_SPEED_PER_FRAME : SE_SPEED_PER_UPDATE;
+		try {
+			localStorage.setItem(SE_SPEED_UNIT_KEY, this.speedUnit);
+		} catch (e) {}
+		this.showSpeed();
 	},
 
 	onWidthInput() {
@@ -715,15 +888,20 @@ const SpriteEditor = {
 		if (!Number.isFinite(f.oy)) { errs.oy = true; messages.push("Origin y must be a number."); }
 		if (!Number.isFinite(f.maskX)) { errs.maskX = true; messages.push("Mask x must be a number."); }
 		if (!Number.isFinite(f.maskY)) { errs.maskY = true; messages.push("Mask y must be a number."); }
-		if (f.maskKind === "circle") {
+		// the numbers of a mask of none are kept in the file, so they are checked too
+		if (f.maskShape === "circle") {
 			if (!Number.isFinite(f.maskR) || f.maskR < 0) { errs.maskR = true; messages.push("Mask radius must be zero or above."); }
 		} else {
 			if (!Number.isFinite(f.maskW) || f.maskW < 0) { errs.maskW = true; messages.push("Mask width must be zero or above."); }
 			if (!Number.isFinite(f.maskH) || f.maskH < 0) { errs.maskH = true; messages.push("Mask height must be zero or above."); }
 		}
-		if (!Number.isFinite(f.imageSpeed) || f.imageSpeed < 0) {
+		if (this.keepsSpeed() && (!Number.isFinite(f.imageSpeed) || f.imageSpeed < 0)) {
 			errs.imageSpeed = true;
 			messages.push("Image speed must be zero or above.");
+		}
+		if (seParseFrameNames(f.frameNames).length > this.validFrameCount()) {
+			errs.frameNames = true;
+			messages.push("There are more frame names than frames.");
 		}
 
 		this.errors = errs;
@@ -738,6 +916,7 @@ const SpriteEditor = {
 		this.el.fieldMaskH.classList.toggle("invalid", !!errs.maskH);
 		this.el.fieldMaskR.classList.toggle("invalid", !!errs.maskR);
 		this.el.fieldSpeed.classList.toggle("invalid", !!errs.imageSpeed);
+		this.el.fieldFrameNames.classList.toggle("invalid", !!errs.frameNames);
 		this.el.stripCanvas.classList.toggle("invalid-strip", !!errs.strip);
 
 		if (messages.length > 0) {
@@ -752,6 +931,7 @@ const SpriteEditor = {
 	},
 
 	refreshDerivedAndViews() {
+		this.syncPlayControls();
 		this.validate();
 		const validFrames = this.validFrameCount();
 		if (this.framePos >= validFrames) this.framePos = Math.max(0, validFrames - 1);
@@ -892,14 +1072,23 @@ const SpriteEditor = {
 		const fw = this.effectiveFrameW();
 		const fh = this.effectiveFrameH();
 		const z = this.previewZoom;
-		const pad = SE_PREVIEW_PAD * z;
-		const cw = (fw + SE_PREVIEW_PAD * 2) * z;
-		const ch = (fh + SE_PREVIEW_PAD * 2) * z;
+		const padFrames = this.previewPadFrames();
+		const pad = padFrames * z;
+		const cw = (fw + padFrames * 2) * z;
+		const ch = (fh + padFrames * 2) * z;
 		cvs.width = cw;
 		cvs.height = ch;
 
 		this.drawChecker(ctx, cw, ch);
+		const turn = this.previewTurn(pad, z);
 
+		// the frame and its border turn about the origin together
+		ctx.save();
+		if (turn) {
+			ctx.translate(turn.cx, turn.cy);
+			ctx.rotate(-turn.rad);
+			ctx.translate(-turn.cx, -turn.cy);
+		}
 		const idx = Math.floor(this.framePos) % this.validFrameCount();
 		const srcX = idx * fw;
 		const copyW = Math.max(0, Math.min(fw, this.stripWidth - srcX));
@@ -908,49 +1097,15 @@ const SpriteEditor = {
 			ctx.imageSmoothingEnabled = false;
 			ctx.drawImage(this.image, srcX, 0, copyW, copyH, pad, pad, copyW * z, copyH * z);
 		}
-
-		// subtle border around the frame pixels
 		ctx.strokeStyle = SE_FRAME_BORDER_COLOR;
 		ctx.lineWidth = 1;
 		ctx.strokeRect(pad + SE_LINE_SNAP, pad + SE_LINE_SNAP, Math.max(1, fw * z - 1), Math.max(1, fh * z - 1));
+		ctx.restore();
 
-		// mask overlay
+		this.drawMaskOverlay(ctx, pad, z, turn);
+
+		// origin crosshair, never turned
 		const f = this.form;
-		if (f.maskKind === "circle" && Number.isFinite(f.maskX) && Number.isFinite(f.maskY) && Number.isFinite(f.maskR)) {
-			const cx = pad + f.maskX * z;
-			const cy = pad + f.maskY * z;
-			const r = Math.max(0, f.maskR * z);
-			ctx.save();
-			ctx.globalAlpha = SE_MASK_FILL_ALPHA;
-			ctx.fillStyle = SE_MASK_COLOR;
-			ctx.beginPath();
-			ctx.arc(cx, cy, r, 0, Math.PI * 2);
-			ctx.fill();
-			ctx.restore();
-			ctx.strokeStyle = SE_MASK_COLOR;
-			ctx.lineWidth = 1;
-			ctx.beginPath();
-			ctx.arc(cx, cy, r, 0, Math.PI * 2);
-			ctx.stroke();
-		} else if (Number.isFinite(f.maskX) && Number.isFinite(f.maskY) && Number.isFinite(f.maskW) && Number.isFinite(f.maskH)) {
-			const mx = pad + f.maskX * z;
-			const my = pad + f.maskY * z;
-			const mw = Math.max(0, f.maskW * z);
-			const mh = Math.max(0, f.maskH * z);
-			ctx.save();
-			ctx.globalAlpha = SE_MASK_FILL_ALPHA;
-			ctx.fillStyle = SE_MASK_COLOR;
-			ctx.fillRect(mx, my, mw, mh);
-			ctx.restore();
-			if (mw > 0 && mh > 0) {
-				ctx.strokeStyle = SE_MASK_COLOR;
-				ctx.lineWidth = 1;
-				ctx.strokeRect(mx + SE_LINE_SNAP, my + SE_LINE_SNAP, Math.max(1, mw - 1), Math.max(1, mh - 1));
-			}
-			if (this.editMode === SE_EDIT_MASK) this.drawMaskHandles(ctx, pad, z);
-		}
-
-		// origin crosshair
 		if (Number.isFinite(f.ox) && Number.isFinite(f.oy)) {
 			const ox = Math.round(pad + f.ox * z) + SE_LINE_SNAP;
 			const oy = Math.round(pad + f.oy * z) + SE_LINE_SNAP;
@@ -972,6 +1127,86 @@ const SpriteEditor = {
 			ctx.lineTo(ox, oy + SE_ORIGIN_ARM_PX);
 			ctx.stroke();
 		}
+	},
+
+	// The turn of the preview about the origin, on the canvas, or nothing when it is not turned or
+	// the origin is not a number. The angle is counterclockwise on screen, as in the game.
+	previewTurn(pad, z) {
+		const f = this.form;
+		if (this.previewAngle === 0 || !Number.isFinite(f.ox) || !Number.isFinite(f.oy)) return null;
+		const rad = this.previewAngle * Math.PI / 180;
+		return { cx: pad + f.ox * z, cy: pad + f.oy * z, rad: rad, cos: Math.cos(rad), sin: Math.sin(rad) };
+	},
+
+	// A spot in frame pixels on the canvas, turned about the origin when the preview is turned, with
+	// the same sums the game's collision uses to turn a corner.
+	previewPoint(pad, z, turn, x, y) {
+		const px = pad + x * z;
+		const py = pad + y * z;
+		if (!turn) return { x: px, y: py };
+		const dx = px - turn.cx;
+		const dy = py - turn.cy;
+		return { x: turn.cx + dx * turn.cos + dy * turn.sin, y: turn.cy - dx * turn.sin + dy * turn.cos };
+	},
+
+	// The mask over the frame. None draws nothing at all. A circle turns by its centre only. A
+	// rectangle turns as itself when it is marked to turn, and otherwise shows the upright box
+	// round the turned corners, which is the box the game tests with.
+	drawMaskOverlay(ctx, pad, z, turn) {
+		const f = this.form;
+		if (f.maskKind === MASK_KIND_NONE) return;
+		if (f.maskKind === "circle") {
+			if (![f.maskX, f.maskY, f.maskR].every(Number.isFinite)) return;
+			const c = this.previewPoint(pad, z, turn, f.maskX, f.maskY);
+			const r = Math.max(0, f.maskR * z);
+			ctx.save();
+			ctx.globalAlpha = SE_MASK_FILL_ALPHA;
+			ctx.fillStyle = SE_MASK_COLOR;
+			ctx.beginPath();
+			ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.restore();
+			ctx.strokeStyle = SE_MASK_COLOR;
+			ctx.lineWidth = 1;
+			ctx.beginPath();
+			ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+			ctx.stroke();
+			return;
+		}
+		if (![f.maskX, f.maskY, f.maskW, f.maskH].every(Number.isFinite)) return;
+		const corners = [[0, 0], [f.maskW, 0], [f.maskW, f.maskH], [0, f.maskH]]
+			.map(([dx, dy]) => this.previewPoint(pad, z, turn, f.maskX + dx, f.maskY + dy));
+		if (turn && f.maskRotates) {
+			ctx.save();
+			ctx.beginPath();
+			corners.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
+			ctx.closePath();
+			ctx.globalAlpha = SE_MASK_FILL_ALPHA;
+			ctx.fillStyle = SE_MASK_COLOR;
+			ctx.fill();
+			ctx.restore();
+			ctx.strokeStyle = SE_MASK_COLOR;
+			ctx.lineWidth = 1;
+			ctx.stroke();
+			return;
+		}
+		const x1 = Math.min(...corners.map((c) => c.x));
+		const y1 = Math.min(...corners.map((c) => c.y));
+		const x2 = Math.max(...corners.map((c) => c.x));
+		const y2 = Math.max(...corners.map((c) => c.y));
+		const mw = x2 - x1;
+		const mh = y2 - y1;
+		ctx.save();
+		ctx.globalAlpha = SE_MASK_FILL_ALPHA;
+		ctx.fillStyle = SE_MASK_COLOR;
+		ctx.fillRect(x1, y1, mw, mh);
+		ctx.restore();
+		if (mw > 0 && mh > 0) {
+			ctx.strokeStyle = SE_MASK_COLOR;
+			ctx.lineWidth = 1;
+			ctx.strokeRect(x1 + SE_LINE_SNAP, y1 + SE_LINE_SNAP, Math.max(1, mw - 1), Math.max(1, mh - 1));
+		}
+		if (this.editMode === SE_EDIT_MASK) this.drawMaskHandles(ctx, pad, z);
 	},
 
 	onStripClick(e) {
@@ -1002,10 +1237,56 @@ const SpriteEditor = {
 	previewPixelFromMouse(e) {
 		const z = this.previewZoom;
 		const p = this.previewCanvasPos(e);
+		const pad = this.previewPadFrames();
 		return {
-			x: Math.floor(p.x / z) - SE_PREVIEW_PAD,
-			y: Math.floor(p.y / z) - SE_PREVIEW_PAD
+			x: Math.floor(p.x / z) - pad,
+			y: Math.floor(p.y / z) - pad
 		};
+	},
+
+	// While the preview is turned it is only for looking, so clicks and drags do nothing.
+	previewLocked() {
+		return this.previewAngle !== 0;
+	},
+
+	// The room round the frame, in frame pixels, sized once for the sprite and the zoom so a turn
+	// about the origin never changes the canvas: enough that the farthest corner of the frame or
+	// mask can sweep a full circle around it, and at least the usual room.
+	previewPadFrames() {
+		const f = this.form;
+		const ox = Number.isFinite(f.ox) ? f.ox : 0;
+		const oy = Number.isFinite(f.oy) ? f.oy : 0;
+		const fw = this.effectiveFrameW();
+		const fh = this.effectiveFrameH();
+		const reach = this.previewReach();
+		return Math.max(
+			SE_PREVIEW_PAD,
+			Math.ceil(reach - ox),
+			Math.ceil(reach + ox - fw),
+			Math.ceil(reach - oy),
+			Math.ceil(reach + oy - fh)
+		);
+	},
+
+	previewReach() {
+		const f = this.form;
+		const ox = Number.isFinite(f.ox) ? f.ox : 0;
+		const oy = Number.isFinite(f.oy) ? f.oy : 0;
+		const fw = this.effectiveFrameW();
+		const fh = this.effectiveFrameH();
+		let reach = 0;
+		for (const [x, y] of [[0, 0], [fw, 0], [fw, fh], [0, fh]]) reach = Math.max(reach, Math.hypot(x - ox, y - oy));
+		if (f.maskKind === MASK_KIND_NONE) return reach;
+		if (f.maskShape === "circle") {
+			if (Number.isFinite(f.maskX) && Number.isFinite(f.maskY) && Number.isFinite(f.maskR)) {
+				reach = Math.max(reach, Math.hypot(f.maskX - ox, f.maskY - oy) + f.maskR);
+			}
+		} else if ([f.maskX, f.maskY, f.maskW, f.maskH].every(Number.isFinite)) {
+			for (const [x, y] of [[0, 0], [f.maskW, 0], [f.maskW, f.maskH], [0, f.maskH]]) {
+				reach = Math.max(reach, Math.hypot(f.maskX + x - ox, f.maskY + y - oy));
+			}
+		}
+		return reach;
 	},
 
 	setEditMode(mode) {
@@ -1034,7 +1315,7 @@ const SpriteEditor = {
 
 	maskRectValid() {
 		const f = this.form;
-		return f.maskKind === "rect"
+		return f.maskKind === "rect" && !this.previewLocked()
 			&& Number.isFinite(f.maskX) && Number.isFinite(f.maskY)
 			&& Number.isFinite(f.maskW) && Number.isFinite(f.maskH);
 	},
@@ -1069,7 +1350,7 @@ const SpriteEditor = {
 	hitMaskPart(e) {
 		if (!this.maskRectValid()) return null;
 		const z = this.previewZoom;
-		const pad = SE_PREVIEW_PAD * z;
+		const pad = this.previewPadFrames() * z;
 		const p = this.previewCanvasPos(e);
 		const hit = SE_MASK_HANDLE_HIT / 2;
 		const corners = this.maskCornersOnCanvas(pad, z);
@@ -1101,6 +1382,7 @@ const SpriteEditor = {
 	onPreviewMouseDown(e) {
 		if (e.button !== 0 || !this.image) return;
 		e.preventDefault();
+		if (this.previewLocked()) return;
 		if (this.editMode === SE_EDIT_ORIGIN) {
 			this.draggingOrigin = true;
 			this.pickOriginFromMouse(e);
@@ -1142,22 +1424,15 @@ const SpriteEditor = {
 		else this.updatePreviewCursor(null);
 	},
 
+	// A dragged mask is whole pixels and at least the smallest size across. It may reach outside
+	// the frame.
 	clampMaskRect(x, y, w, h) {
-		const fw = this.effectiveFrameW();
-		const fh = this.effectiveFrameH();
-		w = Math.max(SE_MASK_MIN_SIZE, Math.round(w));
-		h = Math.max(SE_MASK_MIN_SIZE, Math.round(h));
-		if (w > fw) w = fw;
-		if (h > fh) h = fh;
-		x = Math.round(x);
-		y = Math.round(y);
-		if (x < 0) x = 0;
-		if (y < 0) y = 0;
-		if (x + w > fw) x = fw - w;
-		if (y + h > fh) y = fh - h;
-		if (x < 0) x = 0;
-		if (y < 0) y = 0;
-		return { x: x, y: y, w: w, h: h };
+		return {
+			x: Math.round(x),
+			y: Math.round(y),
+			w: Math.max(SE_MASK_MIN_SIZE, Math.round(w)),
+			h: Math.max(SE_MASK_MIN_SIZE, Math.round(h))
+		};
 	},
 
 	applyMaskRect(rect) {
@@ -1193,14 +1468,10 @@ const SpriteEditor = {
 			const dy = Math.round(pix.y - drag.startY);
 			this.applyMaskRect(this.clampMaskRect(o.x + dx, o.y + dy, o.w, o.h));
 		} else {
-			const fw = this.effectiveFrameW();
-			const fh = this.effectiveFrameH();
-			const cx = Math.max(0, Math.min(fw, px));
-			const cy = Math.max(0, Math.min(fh, py));
-			if (drag.kind === "nw" || drag.kind === "sw") x1 = cx;
-			if (drag.kind === "ne" || drag.kind === "se") x2 = cx;
-			if (drag.kind === "nw" || drag.kind === "ne") y1 = cy;
-			if (drag.kind === "sw" || drag.kind === "se") y2 = cy;
+			if (drag.kind === "nw" || drag.kind === "sw") x1 = px;
+			if (drag.kind === "ne" || drag.kind === "se") x2 = px;
+			if (drag.kind === "nw" || drag.kind === "ne") y1 = py;
+			if (drag.kind === "sw" || drag.kind === "se") y2 = py;
 			if (x2 < x1 + SE_MASK_MIN_SIZE) {
 				if (drag.kind === "nw" || drag.kind === "sw") x1 = x2 - SE_MASK_MIN_SIZE;
 				else x2 = x1 + SE_MASK_MIN_SIZE;
@@ -1241,6 +1512,14 @@ const SpriteEditor = {
 	},
 
 	updateHoverReadout() {
+		if (this.previewLocked()) {
+			this.el.hoverReadout.textContent = "Turned for looking only: set the angle to 0 to edit";
+			return;
+		}
+		if (this.editMode === SE_EDIT_MASK && this.form.maskKind === MASK_KIND_NONE) {
+			this.el.hoverReadout.textContent = "The mask is set to none";
+			return;
+		}
 		if (!this.hoverPixel) {
 			this.el.hoverReadout.textContent = this.editMode === SE_EDIT_MASK
 				? "Drag the mask or its corners"
@@ -1250,15 +1529,17 @@ const SpriteEditor = {
 		this.el.hoverReadout.textContent = "Cursor: " + this.hoverPixel.x + ", " + this.hoverPixel.y;
 	},
 
+	// Starting to play always begins going forward; a sprite that does not animate cannot play.
 	setPlayMode(mode) {
-		this.playMode = mode;
+		this.playMode = mode !== SE_PLAY_STOP && !this.animates() ? SE_PLAY_STOP : mode;
+		this.playhead.animdir = 1;
 		this.lastTick = 0;
 		this.updatePlaybackUi();
 	},
 
 	startPlayOnce() {
 		const total = this.validFrameCount();
-		if (total <= 1) {
+		if (!this.animates()) {
 			this.playMode = SE_PLAY_STOP;
 			this.framePos = 0;
 			this.drawStrip();
@@ -1267,11 +1548,9 @@ const SpriteEditor = {
 			return;
 		}
 		if (Math.floor(this.framePos) >= total - 1) this.framePos = 0;
-		this.playMode = SE_PLAY_ONCE;
-		this.lastTick = 0;
+		this.setPlayMode(SE_PLAY_ONCE);
 		this.drawStrip();
 		this.drawPreview();
-		this.updatePlaybackUi();
 	},
 
 	stepFrame(delta) {
@@ -1288,16 +1567,20 @@ const SpriteEditor = {
 	updatePlaybackUi() {
 		const total = this.validFrameCount();
 		const cur = Math.floor(this.framePos) % total;
-		this.el.frameReadout.textContent = "Frame " + (cur + 1) + " / " + total;
+		const names = seParseFrameNames(this.form.frameNames);
+		const name = names[cur] ? "  " + names[cur] : "";
+		this.el.frameReadout.textContent = "Frame " + (cur + 1) + " / " + total + name;
 		this.el.btnLoop.classList.toggle("active", this.playMode === SE_PLAY_LOOP);
 		this.el.btnOnce.classList.toggle("active", this.playMode === SE_PLAY_ONCE);
 		this.el.btnStop.classList.toggle("active", this.playMode === SE_PLAY_STOP);
 	},
 
+	// Plays by the sprite's own play type through the game's own animation step. Loop plays on
+	// without end, and a one shot type that finishes starts over. Play once runs to the first end
+	// of the type and stops there.
 	frame(now) {
 		if (this.playMode === SE_PLAY_STOP || !this.image) return;
-		const total = this.validFrameCount();
-		if (total <= 1) {
+		if (!this.animates()) {
 			this.setPlayMode(SE_PLAY_STOP);
 			return;
 		}
@@ -1307,21 +1590,16 @@ const SpriteEditor = {
 		}
 		const dt = Math.min(0.1, (now - this.lastTick) / 1000);
 		this.lastTick = now;
+		const total = this.validFrameCount();
 		const speed = Number.isFinite(this.form.imageSpeed) && this.form.imageSpeed >= 0 ? this.form.imageSpeed : 0;
+		const rec = { frameCount: total, playType: this.form.playType, imageSpeed: speed };
+		const head = this.playhead;
+		head.ifr = this.framePos;
+		head.spd = 1;
 		const prevIdx = Math.floor(this.framePos);
-		let nextPos = this.framePos + speed * SE_GAME_FPS * dt;
-
-		if (this.playMode === SE_PLAY_ONCE) {
-			if (nextPos >= total - 1) {
-				this.framePos = total - 1;
-				this.playMode = SE_PLAY_STOP;
-				this.lastTick = 0;
-			} else {
-				this.framePos = nextPos;
-			}
-		} else {
-			this.framePos = nextPos % total;
-		}
+		const ended = advanceAnimation(head, rec, dt * SE_GAME_FPS);
+		this.framePos = head.ifr;
+		if (ended) this.onPlayEnded(total);
 
 		const nextIdx = Math.floor(this.framePos);
 		if (nextIdx !== prevIdx || this.playMode === SE_PLAY_STOP) {
@@ -1331,31 +1609,52 @@ const SpriteEditor = {
 		}
 	},
 
+	// The play type's end was reached. A one shot type stopped itself: play once stays where it
+	// stopped and loop starts it over from the first frame. The looping types go on in loop; in
+	// play once a loop that wrapped is shown on its last frame and a ping pong that turned stays.
+	onPlayEnded(total) {
+		const head = this.playhead;
+		const once = this.playMode === SE_PLAY_ONCE;
+		if (head.spd === 0) {
+			if (once) {
+				this.playMode = SE_PLAY_STOP;
+				this.lastTick = 0;
+			} else {
+				head.spd = 1;
+				this.framePos = 0;
+			}
+			return;
+		}
+		if (!once) return;
+		if (this.form.playType === PLAY_LOOP) this.framePos = total - 1;
+		this.playMode = SE_PLAY_STOP;
+		this.lastTick = 0;
+	},
+
+	// The description to write: only the fields that differ from their defaults are put in, so a
+	// looping sprite has no play type, one without names has none, and a sprite that does not
+	// animate has no speed. A mask of none is written with the numbers of the shape it keeps.
 	buildRecordToSave() {
 		const f = this.form;
+		const circle = f.maskShape === "circle";
 		const mask = Object.assign({}, f.maskExtra);
-		if (f.maskKind === "circle") {
-			mask.kind = "circle";
+		mask.kind = f.maskKind;
+		if (circle) {
 			mask.r = f.maskR;
-			mask.x = f.maskX;
-			mask.y = f.maskY;
 		} else {
-			mask.kind = "rect";
 			mask.w = f.maskW;
 			mask.h = f.maskH;
-			mask.x = f.maskX;
-			mask.y = f.maskY;
 		}
-		return {
-			w: f.w,
-			h: f.h,
-			frames: f.frames,
-			ox: f.ox,
-			oy: f.oy,
-			mask: mask,
-			image_speed: f.imageSpeed,
-			group: this.current.group
-		};
+		mask.x = f.maskX;
+		mask.y = f.maskY;
+		if (f.maskRotates && !circle) mask.rotates = true;
+		const rec = { w: f.w, h: f.h, frames: f.frames, ox: f.ox, oy: f.oy, mask: mask };
+		if (f.playType !== PLAY_LOOP) rec.play_type = f.playType;
+		const names = seParseFrameNames(f.frameNames);
+		if (names.length > 0) rec.frame_names = names;
+		if (this.keepsSpeed()) rec.image_speed = f.imageSpeed;
+		rec.group = this.current.group;
+		return rec;
 	},
 
 	async save() {

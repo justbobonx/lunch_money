@@ -119,6 +119,9 @@ const EdRoom = {
 		if (spri.spi === undefined) cfg.spi = cls !== undefined && cls.defaultSprite !== undefined ? cls.defaultSprite : ED_BLANK_SPRITE;
 
 		const rec = new lpSprite(cfg);
+		// the entry keeps the speed the file has, since that is what is written back; a state
+		// sprite is kept still by the editor's own drawing instead
+		rec.spd = cfg.spd !== undefined ? cfg.spd : LP_SPRITE_DEFAULTS.spd;
 		rec.saved = spri;
 		rec.isobj = spri.isobj;
 		rec.objinit = spri.objinit;
@@ -145,7 +148,9 @@ const EdRoom = {
 	// class and setup, the stand in shaped objects draw through, the letters of a blank marker and
 	// the box used for culling. Run after anything about the entry changes.
 	refresh(rec) {
+		const spd = rec.spd;
 		Draw.setSprite(rec, rec.spi);
+		rec.spd = spd;
 		const cls = rec.isobj !== undefined ? objectType(rec.isobj) : undefined;
 		rec.cls = cls;
 		if (rec.objinit !== rec.initText) {

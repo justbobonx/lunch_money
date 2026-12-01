@@ -131,8 +131,14 @@ class lpSprite {
 		this.spi = null;
 		this.ifr = 0;
 		this.spd = 1;
-		// called with the sprite whenever its animation runs past its last frame or before its first
+		// called with the sprite whenever its animation reaches the end its play type watches for
 		this.onAnimEnd = null;
+		// which way a ping pong sprite is going, one forward and minus one back
+		this.animdir = 1;
+		// the play type this placed sprite plays by when it is not its sprite's; none means its
+		// sprite's, whichever sprite it is set to, so changing the sprite changes how it plays,
+		// while one that was set stays through every change of sprite
+		this.play_type = null;
 
 		// where it is, and how far back from there the picture is drawn, so a footprint can sit
 		// apart from its picture
@@ -186,7 +192,7 @@ class lpSprite {
 const LP_SPRITE_DEFAULTS = new lpSprite();
 
 // What a room file saves for everything it places. A missing one takes the default.
-const LP_SAVED_FIELDS = ["spi", "ifr", "spd", "x", "y", "exoffx", "exoffy", "x_sc", "y_sc", "ang", "col", "alpha",
+const LP_SAVED_FIELDS = ["spi", "ifr", "spd", "play_type", "x", "y", "exoffx", "exoffy", "x_sc", "y_sc", "ang", "col", "alpha",
 	"tiledx", "tiledy", "tile_loop"];
 
 const Draw = {
@@ -458,34 +464,25 @@ const Draw = {
 	},
 
 	// Moves a placed sprite's animation on by a number of updates, at the asset's own pace times its
-	// speed, wrapping around both ways. Running past either end calls its end of animation function
-	// when it has one. The world moves objects on by one each update; the frame drawing moves decor
+	// speed and by its asset's play type, and calls its end of animation function when that reports
+	// the type's end. The world moves objects on by one each update; the frame drawing moves decor
 	// pictures on by the updates the frame covers, right after drawing each.
 	animate(s, steps) {
 		if (!s.spi) return;
-		const rec = Sprites.get(s.spi);
-		const n = rec.frameCount;
-		if (!(n > 0)) return;
-		s.ifr += s.spd * rec.imageSpeed * steps;
-		let ended = false;
-		if (s.ifr >= n) {
-			s.ifr -= n * Math.floor(s.ifr / n);
-			ended = true;
-		}
-		if (s.ifr < 0) {
-			s.ifr += n * Math.ceil(-s.ifr / n);
-			ended = true;
-		}
-		if (ended && s.onAnimEnd !== null) s.onAnimEnd(s);
+		if (advanceAnimation(s, Sprites.get(s.spi), steps) && s.onAnimEnd !== null) s.onAnimEnd(s);
 	},
 
 	// Sets a placed sprite's asset and works out what drawing needs from it: odd sizes for flipped
 	// drawing, and for tiled ones the tile size, flips and where tiling starts so the stretched area
 	// is covered from the origin out. These are worked out here once, not as it draws, so a later
-	// change of stretch only shows once the asset is set again.
+	// change of stretch only shows once the asset is set again. A placed sprite that plays as the
+	// state type also starts stopped: whatever speed it had, even one a room saved, is put to
+	// nothing, and code that gives it a speed afterwards plays it. One set to play some other way
+	// keeps its speed, whatever its sprite's own type is.
 	setSprite(s, name) {
 		s.spi = name;
 		const rec = Sprites.get(name);
+		if (rec && effectivePlayType(s, rec) === PLAY_STATE) s.spd = 0;
 		const tw = rec ? rec.w : 0;
 		const th = rec ? rec.h : 0;
 		s.xodd = (tw * Math.abs(s.x_sc)) % 2 !== 0;

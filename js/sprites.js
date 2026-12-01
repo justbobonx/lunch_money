@@ -22,6 +22,25 @@ const SPRITE_ALWAYS_LOAD = ["sBgBlox3", "sBgBlox_btm_out", "s_msg_done"];
 // size used for any level sprite that is neither in the index nor guessed
 const UNKNOWN_SPRITE_SIZE = 16;
 
+// How a sprite's frames play. Loop is the default and is left out of the files. Ping pong bounces
+// between the ends. Once and hold plays through and stays on the last frame. Once and reset plays
+// through, goes back to the first frame and stops. State frames are poses the code picks or plays
+// by hand: a placed sprite of this type starts stopped, so it sits still in the editors and in the
+// game until code gives it a speed. After that it plays like a looping sprite, at its own pace
+// times that speed, until the code stops it again.
+const PLAY_LOOP = "loop";
+const PLAY_PINGPONG = "pingpong";
+const PLAY_ONCE_HOLD = "once_hold";
+const PLAY_ONCE_RESET = "once_reset";
+const PLAY_STATE = "state";
+const PLAY_TYPES = [PLAY_LOOP, PLAY_PINGPONG, PLAY_ONCE_HOLD, PLAY_ONCE_RESET, PLAY_STATE];
+
+// the mask kind that keeps a shape's numbers in the file but gives the sprite no collision
+const MASK_KIND_NONE = "none";
+
+// how far inside its last edge a ping pong sprite that lands on it is kept, in frames
+const PINGPONG_EDGE_GAP = 0.000001;
+
 // Sprites a room can place that are not in the converted set, with a guessed size and a mask
 // of the whole picture, so they show as a faint box until their art arrives.
 const SPRITE_GUESSES = {};
@@ -36,13 +55,80 @@ function spriteSourceFromAddress() {
 }
 
 // A stored mask is measured from the frame's top left. The rest of the game uses the same box
-// or circle measured from the origin, so the loader shifts it once here.
+// or circle measured from the origin, so the loader shifts it once here. A mask set to none
+// becomes no mask at all, whatever numbers it keeps.
 function maskFromStored(mask, ox, oy) {
-	if (!mask) return mask;
+	if (!mask || mask.kind === MASK_KIND_NONE) return null;
 	const out = Object.assign({}, mask);
 	if (out.x !== undefined) out.x = out.x - ox;
 	if (out.y !== undefined) out.y = out.y - oy;
 	return out;
+}
+
+// The play type a placed sprite plays by: its own, when one was set on it, otherwise its sprite's.
+// A set one that is not a known type is ignored.
+function effectivePlayType(s, rec) {
+	return PLAY_TYPES.includes(s.play_type) ? s.play_type : rec.playType;
+}
+
+// Moves a playing sprite on by a number of updates, at its record's own pace times the sprite's
+// speed, as the play type of the placed sprite says. The playing sprite is anything holding a frame number, a
+// direction and a speed, so the game, the room editor and the sprite editor all step the same
+// way. Tells whether the type's end was reached, for the caller to act on. A record of one frame,
+// or a sprite at no speed never moves and never reaches an end. A state sprite is stepped the
+// same as a looping one; that it starts stopped is done where a sprite is set on a placed sprite.
+//   loop: wraps round either end, reaching an end at each wrap
+//   ping pong: turns at each end, reaching one at each turn; its end frames each show about
+//     twice as long, as the turn comes past them
+//   once and hold, and once and reset: stops the sprite by setting its speed to nothing, on the
+//     last frame for hold, or the first when running backwards, and on the first for reset
+function advanceAnimation(s, rec, steps) {
+	const n = rec.frameCount;
+	if (!(n > 1)) return false;
+	const rate = s.spd * rec.imageSpeed * steps;
+	if (rate === 0) return false;
+	const type = effectivePlayType(s, rec);
+	if (type === PLAY_PINGPONG) return advancePingpong(s, n, rate);
+	if (type === PLAY_ONCE_HOLD || type === PLAY_ONCE_RESET) return advanceOnce(s, n, rate, type === PLAY_ONCE_HOLD);
+	return advanceLoop(s, n, rate);
+}
+
+function advanceLoop(s, n, rate) {
+	let ended = false;
+	s.ifr += rate;
+	if (s.ifr >= n) {
+		s.ifr -= n * Math.floor(s.ifr / n);
+		ended = true;
+	}
+	if (s.ifr < 0) {
+		s.ifr += n * Math.ceil(-s.ifr / n);
+		ended = true;
+	}
+	return ended;
+}
+
+// The frame number runs along a track twice the frame count long, the first half forward and the
+// second back, so any step size turns the right number of times.
+function advancePingpong(s, n, rate) {
+	const lap = n * 2;
+	const here = Math.min(Math.max(s.ifr, 0), n);
+	const before = s.animdir > 0 ? here : lap - here;
+	const after = before + rate;
+	const turned = Math.floor(after / n) !== Math.floor(before / n);
+	const onTrack = after - lap * Math.floor(after / lap);
+	s.animdir = onTrack < n ? 1 : -1;
+	// a turn landing exactly on the last edge is kept just inside it, so it shows the last frame
+	s.ifr = Math.min(onTrack < n ? onTrack : lap - onTrack, n - PINGPONG_EDGE_GAP);
+	return turned;
+}
+
+function advanceOnce(s, n, rate, hold) {
+	s.ifr += rate;
+	if (s.ifr >= n) s.ifr = hold ? n - 1 : 0;
+	else if (s.ifr < 0) s.ifr = 0;
+	else return false;
+	s.spd = 0;
+	return true;
 }
 
 // Every sprite name a saved room places, found by reading the text, so they can be loaded first.
@@ -103,11 +189,9 @@ const Sprites = {
 			this.records[name] = {
 				name: name, w: g.w, h: g.h, ox: 0, oy: 0,
 				mask: { kind: "rect", w: g.w, h: g.h, x: 0, y: 0, rotates: false },
-				imageSpeed: 1, frameCount: 1, frames: null, image: null, state: "guessed", guessed: true
+				imageSpeed: 0, playType: PLAY_LOOP, frameNames: [], frameCount: 1, frames: null, image: null, state: "guessed", guessed: true
 			};
 		}
-		// the no mask sprite exists so carried things stop colliding
-		this.records.sNoMask = { name: "sNoMask", w: 1, h: 1, ox: 0, oy: 0, mask: null, imageSpeed: 0, frameCount: 1, frames: null, image: null, state: "none", guessed: false };
 
 		const eager = new Set([...(wanted || []), ...SPRITE_ALWAYS_LOAD]);
 		if (this.mode === "loose") {
@@ -128,9 +212,14 @@ const Sprites = {
 	makeRecord(name, s, group) {
 		const frames = [];
 		for (let i = 0; i < s.frames; i++) frames.push([i * s.w, 0, s.w, s.h]);
+		const playType = PLAY_TYPES.includes(s.play_type) ? s.play_type : PLAY_LOOP;
 		return {
 			name: name, w: s.w, h: s.h, ox: s.ox, oy: s.oy,
-			mask: maskFromStored(s.mask, s.ox, s.oy), imageSpeed: s.image_speed, frameCount: s.frames, frames: frames,
+			mask: maskFromStored(s.mask, s.ox, s.oy),
+			// a missing speed is none
+			imageSpeed: s.image_speed === undefined ? 0 : s.image_speed,
+			playType: playType, frameNames: Array.isArray(s.frame_names) ? s.frame_names : [],
+			frameCount: s.frames, frames: frames,
 			image: null, group: group, state: "index", guessed: false
 		};
 	},
@@ -177,7 +266,7 @@ const Sprites = {
 			s = this.records[name] = {
 				name: name, w: n, h: n, ox: 0, oy: 0,
 				mask: { kind: "rect", w: n, h: n, x: 0, y: 0 },
-				imageSpeed: 1, frameCount: 1, frames: null, image: null, state: "unknown",
+				imageSpeed: 0, playType: PLAY_LOOP, frameNames: [], frameCount: 1, frames: null, image: null, state: "unknown",
 				guessed: true, unknown: true
 			};
 		}

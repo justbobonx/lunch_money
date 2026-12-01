@@ -14,7 +14,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 0,
@@ -37,7 +36,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 33,
@@ -60,7 +58,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 42,
@@ -83,7 +80,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 51,
@@ -106,7 +102,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 84,

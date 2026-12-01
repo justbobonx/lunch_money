@@ -41,7 +41,6 @@
 - Blood that stops on a solid with no lifetime stays until revive or a room switch, keeping its burst alive with it.
 - The top down death splatter never runs: the original never sets how much to splatter.
 - Angles still use GM's convention: degrees, counterclockwise, with y down (pointDirection, lengthdir and everything built on them). Convert to radians and the usual JS direction later.
-- Spaze: a falling ship is always taken out once the hit check runs, even when the shot missed and it has not reached the bottom, so ships vanish as soon as they move or a shot is in the air. The original did this too.
 - Spaze: a ship that hits a shield still counts toward the next round. Pressing fire again pulls the shot back to the gun. There is no win.
 
 ### Changes from the original
@@ -80,6 +79,10 @@
   - Destroying the cabinet also removes its game and its snow. The original tried to remove the game from the wrong value and left the snow behind.
   - A cleared Munchie board runs the cabinet's win script, given by the script that made it or by the room it is placed in, each time a board is cleared. The original had no hook.
   - The unused throwaway picture and the empty destroy calls are gone.
+  - Spaze's hit check now tests whether the ship was actually hit, so ships fall. The original assigned one in the test and always took the ship out.
+  - Spaze's wait after a spawn uses the number of ships before the new one is added, as in the original.
+  - Spaze starts at round zero, so every ten kills raises the level from the start, as in the original. X after a death starts again from there.
+  - DodgeEm plays a full race: the straight road scrolls with speed, cars ahead in the five steer columns, a red distance line at the top, and a full line wins (it flashes, waits, runs the cabinet's win script, then starts a harder race, capped). A curve picture is shown now and then, visual only. X after a death starts the current race again. The original had only steering and speed.
 
 ### Notes
 
@@ -126,7 +129,6 @@
 - Particles use plain random, while the rest of the port uses its seeded generator; switch them if replays ever matter.
 - Puzzle box at 32 pixel tiles: the big guy sprites (s_pb_box_guys_32) look better, so allow a box with 32 pixel cells. The tile size is one setting, but it needs 32 pixel empty cell and circuit sprites, and colour, letter and number tiles if those modes go big too.
 - Puzzle box money exchanger type: tiles of 1, 5, 10, 50, 100, 500 and 1000 that merge up into the next value, with a 1000 popping. Needs its own number tiles, which Bob will draw.
-- DodgeEm is unfinished, as in the original: only the car's steering and speed. The road pictures (sMBGDodgeEm, sMBGDodgeEm_cur_r) are packed and ready.
 - sGameBoxH, a wide cabinet picture, is packed and unused.
 - The arcade cabinet in OutForMilk sits in the swamp.bg layer, so it may be decoration you cannot use.
 

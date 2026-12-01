@@ -92,27 +92,38 @@ function packFormatSheetJson(val) {
 	return JSON.stringify(val);
 }
 
-// Orders source sprite fields consistently when writing loose sprite files.
+// The optional sprite fields, in file order. A sprite that has none of them leaves them out, so
+// a plain looping sprite with a speed carries only its speed, and a still one nothing at all.
+// Play type is written when it is not loop, state included (it starts stopped, for code to play).
+const PACK_OPTIONAL_FIELDS = ["play_type", "frame_names", "image_speed"];
+
+// Just the optional fields a sprite has, in file order.
+function packOptionalFields(rec) {
+	const out = {};
+	for (const k of PACK_OPTIONAL_FIELDS) if (rec[k] !== undefined) out[k] = rec[k];
+	return out;
+}
+
+// Orders source sprite fields consistently when writing loose sprite files. A mask of kind none
+// keeps the numbers of the shape it had, a circle's when it has a radius, otherwise a rectangle's.
 function packOrderSourceRecord(rec) {
 	const m = rec.mask || { kind: "rect", w: rec.w, h: rec.h, x: 0, y: 0 };
 	let mask;
-	if (m.kind === "circle") {
-		mask = { kind: "circle", r: m.r, x: m.x, y: m.y };
+	if (m.kind === "circle" || (m.kind === "none" && m.r !== undefined)) {
+		mask = { kind: m.kind, r: m.r, x: m.x, y: m.y };
 	} else {
-		mask = { kind: "rect", w: m.w, h: m.h, x: m.x, y: m.y };
+		mask = { kind: m.kind === "none" ? "none" : "rect", w: m.w, h: m.h, x: m.x, y: m.y };
 	}
 	if (m.rotates !== undefined) mask.rotates = m.rotates;
 	if (m.gm_kind !== undefined) mask.gm_kind = m.gm_kind;
-	return {
+	return Object.assign({
 		w: rec.w,
 		h: rec.h,
 		frames: rec.frames,
 		ox: rec.ox,
 		oy: rec.oy,
-		mask: mask,
-		image_speed: rec.image_speed,
-		group: rec.group
-	};
+		mask: mask
+	}, packOptionalFields(rec), { group: rec.group });
 }
 
 function packMakeChunk(type, payload) {
@@ -356,16 +367,14 @@ const EdPacker = {
 			for (const name of Object.keys(sprites)) {
 				const rec = sprites[name].rec;
 				if (index[name]) console.warn("sprite name", name, "is in both", index[name].group, "and", group);
-				index[name] = {
+				index[name] = Object.assign({
 					w: rec.w,
 					h: rec.h,
 					frames: rec.frames,
 					ox: rec.ox,
 					oy: rec.oy,
-					mask: rec.mask,
-					image_speed: rec.image_speed,
-					group: group
-				};
+					mask: rec.mask
+				}, packOptionalFields(rec), { group: group });
 			}
 		}
 		await store.writeText(PACK_INDEX_FILE, JSON.stringify({ sprites: index }));
@@ -463,15 +472,13 @@ const EdPacker = {
 					sheetRgba.set(strip.data.subarray(srcRow, srcRow + copyW * 4), dstRow);
 				}
 			}
-			records[name] = {
+			records[name] = Object.assign({
 				w: rec.w,
 				h: rec.h,
 				ox: rec.ox,
 				oy: rec.oy,
-				mask: rec.mask,
-				image_speed: rec.image_speed,
-				frames: frames
-			};
+				mask: rec.mask
+			}, packOptionalFields(rec), { frames: frames });
 		}
 		const pngBytes = await this.encodePng(width, height, sheetRgba);
 		const jsonText = packFormatSheetJson({ image_file: label + ".png", sprites: records });

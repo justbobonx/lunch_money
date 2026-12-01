@@ -13,7 +13,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.5,
 "frames":[
 [
 0,
@@ -36,7 +35,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 3,
@@ -58,7 +56,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.5,
 "frames":[
 [
 6,
@@ -81,7 +78,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 9,
@@ -104,7 +100,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 12,
@@ -127,7 +122,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 17,
@@ -150,7 +144,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 20,
@@ -173,7 +166,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 23,
@@ -196,7 +188,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 26,
@@ -218,7 +209,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 29,
@@ -240,7 +230,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.5,
 "frames":[
 [
 32,
@@ -262,7 +251,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 35,
@@ -284,7 +272,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 52,
@@ -306,7 +293,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 65,
@@ -328,7 +314,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 78,
@@ -350,7 +335,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 83,
@@ -372,7 +356,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 88,
@@ -394,7 +377,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 93,
@@ -416,7 +398,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.5,
 "frames":[
 [
 98,
@@ -438,7 +419,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.5,
 "frames":[
 [
 101,
@@ -460,7 +440,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.5,
 "frames":[
 [
 104,
@@ -482,7 +461,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.5,
 "frames":[
 [
 113,
@@ -504,7 +482,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 132,
@@ -526,7 +503,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 149,
@@ -548,7 +524,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.5,
 "frames":[
 [
 152,
@@ -570,7 +545,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 154,
@@ -592,7 +566,6 @@
 "x":0,
 "y":3
 },
-"image_speed":0.5,
 "frames":[
 [
 163,
@@ -614,7 +587,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 172,
@@ -637,7 +609,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 175,
@@ -659,7 +630,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 178,
@@ -681,7 +651,6 @@
 "x":0,
 "y":1
 },
-"image_speed":0.5,
 "frames":[
 [
 180,
@@ -703,7 +672,6 @@
 "x":0,
 "y":0
 },
-"image_speed":0.5,
 "frames":[
 [
 197,

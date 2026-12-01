@@ -10,7 +10,7 @@ const ED_KEY_ORDERS = {
 		"curlyri", "last_ob_flt", "last_sp_flt", "autogen_boundry_layers", "room_init", "camx"],
 	layer: ["disabled", "group", "locked", "wd", "loop_x", "plx_y", "visible", "zsort", "spriteList", "loop_y", "plx_x",
 		"name", "gui"],
-	entry: ["ang", "exoffx", "spd", "objinit", "ifr", "alpha", "tiledx", "x", "tile_loop", "col", "groups", "y_sc",
+	entry: ["ang", "exoffx", "spd", "play_type", "objinit", "ifr", "alpha", "tiledx", "x", "tile_loop", "col", "groups", "y_sc",
 		"exoffy", "x_sc", "isobj", "y", "spi", "paths", "name", "tiledy"],
 	group: ["bd_sprite", "bgcolor", "folded", "grp_init", "loop_x", "bd_sprite_i", "size", "visible", "pre_grp_vis",
 		"type", "loop_y", "name", "colheaderi"],
@@ -290,6 +290,8 @@ const EdFile = {
 			col: { v: col, dflt: "FFFFFF" },
 			alpha: { v: rec.alpha, dflt: 1 },
 			spd: { v: rec.spd === 0 ? "0" : rec.spd, dflt: 1 },
+			// only a play type that differs from the sprite's own is written
+			play_type: { v: rec.play_type !== null && rec.play_type !== Sprites.get(rec.spi).playType ? rec.play_type : undefined },
 			ifr: { v: rec.start_ifr, dflt: 0 },
 			isobj: { v: rec.isobj },
 			objinit: { v: rec.objinit, block: true, fresh: rec.initFresh },

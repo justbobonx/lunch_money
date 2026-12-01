@@ -11,6 +11,7 @@
   "x": 0,
   "y": 33
  },
+ "play_type": "state",
  "image_speed": 0.333333,
  "group": "ship_doors"
 }

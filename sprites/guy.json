@@ -14,7 +14,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 0,
@@ -37,7 +36,6 @@
 "y":0,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 14,
@@ -131,7 +129,6 @@
 "y":3,
 "rotates":true
 },
-"image_speed":0.133333,
 "frames":[
 [
 154,
@@ -211,7 +208,6 @@
 "y":9,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 224,
@@ -234,7 +230,6 @@
 "y":7,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 238,
@@ -390,7 +385,6 @@
 "x":3,
 "y":9
 },
-"image_speed":0.166667,
 "frames":[
 [
 517,
@@ -412,7 +406,6 @@
 "x":4,
 "y":9
 },
-"image_speed":0.133333,
 "frames":[
 [
 531,
@@ -462,7 +455,6 @@
 "x":5,
 "y":3
 },
-"image_speed":0.25,
 "frames":[
 [
 573,
@@ -677,7 +669,6 @@
 "x":5,
 "y":2
 },
-"image_speed":0.133333,
 "frames":[
 [
 811,
@@ -854,7 +845,6 @@
 "y":3,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 1035,
@@ -877,7 +867,6 @@
 "y":3,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 1049,
@@ -899,7 +888,6 @@
 "x":1,
 "y":1
 },
-"image_speed":0.5,
 "frames":[
 [
 1063,
@@ -922,7 +910,6 @@
 "y":3,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 1069,
@@ -1105,7 +1092,6 @@
 "y":9,
 "rotates":true
 },
-"image_speed":0.166667,
 "frames":[
 [
 1307,
@@ -1128,7 +1114,6 @@
 "y":9,
 "rotates":true
 },
-"image_speed":0.166667,
 "frames":[
 [
 1321,
@@ -1151,7 +1136,6 @@
 "y":3,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 1335,
@@ -1173,7 +1157,6 @@
 "x":5,
 "y":3
 },
-"image_speed":0.25,
 "frames":[
 [
 1349,
@@ -1195,7 +1178,6 @@
 "x":1,
 "y":0
 },
-"image_speed":0.25,
 "frames":[
 [
 1363,
@@ -1217,7 +1199,6 @@
 "x":5,
 "y":3
 },
-"image_speed":0.25,
 "frames":[
 [
 1377,
@@ -1240,7 +1221,6 @@
 "y":3,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 1391,
@@ -1263,7 +1243,6 @@
 "y":3,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 1405,
@@ -1325,7 +1304,6 @@
 "x":5,
 "y":3
 },
-"image_speed":0.166667,
 "frames":[
 [
 1476,

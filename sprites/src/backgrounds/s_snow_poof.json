@@ -11,6 +11,7 @@
   "x": 0,
   "y": 0
  },
+ "play_type": "once_hold",
  "image_speed": 0.2,
  "group": "backgrounds"
 }

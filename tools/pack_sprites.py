@@ -15,6 +15,13 @@ from PIL import Image
 MAX_SHEET_SIDE = 2048
 # blank pixels between frames so neighbours never bleed into each other
 GAP = 1
+# the optional sprite fields, in file order; a sprite that lacks one leaves it out everywhere
+# play type is written when it is not loop, state included (it starts stopped, for code to play)
+OPTIONAL_FIELDS = ("play_type", "frame_names", "image_speed")
+
+
+def optional_fields(rec):
+    return {k: rec[k] for k in OPTIONAL_FIELDS if k in rec}
 
 
 def read_src(src_dir):
@@ -40,7 +47,8 @@ def write_index(src_dir, groups):
         for name, (rec, _) in sprites.items():
             if name in index:
                 print("warning: sprite name", name, "is in both", index[name]["group"], "and", group)
-            index[name] = {k: rec[k] for k in ("w", "h", "frames", "ox", "oy", "mask", "image_speed")}
+            index[name] = {k: rec[k] for k in ("w", "h", "frames", "ox", "oy", "mask")}
+            index[name].update(optional_fields(rec))
             index[name]["group"] = group
     json.dump({"sprites": index}, open(os.path.join(src_dir, "index.json"), "w"), separators=(",", ":"))
     return index
@@ -100,8 +108,9 @@ def write_sheet(sprites_dir, label, names, placements, sprites):
         strip = Image.open(png).convert("RGBA")
         for i, f in enumerate(placements[name]):
             sheet.paste(strip.crop((i * rec["w"], 0, (i + 1) * rec["w"], rec["h"])), (f[0], f[1]))
-        records[name] = {"w": rec["w"], "h": rec["h"], "ox": rec["ox"], "oy": rec["oy"], "mask": rec["mask"],
-                         "image_speed": rec["image_speed"], "frames": placements[name]}
+        records[name] = {"w": rec["w"], "h": rec["h"], "ox": rec["ox"], "oy": rec["oy"], "mask": rec["mask"]}
+        records[name].update(optional_fields(rec))
+        records[name]["frames"] = placements[name]
     sheet.save(os.path.join(sprites_dir, label + ".png"))
     json.dump({"image_file": label + ".png", "sprites": records}, open(os.path.join(sprites_dir, label + ".json"), "w"), indent=0, separators=(",", ":"))
     return width, height

@@ -108,6 +108,7 @@
 				"spi":"sTree3",
 				"name":"42CC1"
 			},{
+				"play_type":"loop",
 				"x":343.798169,
 				"y":126.618759,
 				"spi":"sExplode1",

@@ -14,7 +14,6 @@
 "y":1,
 "rotates":true
 },
-"image_speed":0.25,
 "frames":[
 [
 0,
@@ -116,6 +115,7 @@
 "x":18,
 "y":2
 },
+"play_type":"state",
 "image_speed":0.5,
 "frames":[
 [

@@ -2,12 +2,12 @@
 	"layer_groups":{
 		
 	},
-	"camy":120,
-	"camw":544,
+	"camy":180,
+	"camw":352,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":340,
+	"camh":220,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -789,6 +789,11 @@
 			"wd":320,
 			"visible":1,
 			"spriteList":[{
+				"x":0,
+				"y":300,
+				"spi":"s_sheep_eat",
+				"name":"18D690"
+			},{
 				"x":138.000537,
 				"y":301,
 				"spi":"sTreePine11",
@@ -833,14 +838,24 @@
 				"y":301,
 				"spi":"sTreePine111",
 				"name":"083A5_2"
+			},{
+				"x":25.078049,
+				"y":299.886179,
+				"spi":"s_cardinal_eat",
+				"name":"18D691"
+			},{
+				"x":-24.027642,
+				"y":299.886179,
+				"spi":"s_cardinal_eat",
+				"name":"18D692"
 			}],
 			"plx_x":1.05,
 			"name":"forgrd"
 		}
 	],
-	"curlyri":"4",
+	"curlyri":"5",
 	"last_ob_flt":"part",
-	"last_sp_flt":"doo",
+	"last_sp_flt":"eat",
 	"autogen_boundry_layers":null,
 	"room_init":»{
 		"load_script": [],
@@ -849,5 +864,5 @@
 			[ ".updateCam" ]
 		]
 	}«,
-	"camx":-268
+	"camx":-172
 }

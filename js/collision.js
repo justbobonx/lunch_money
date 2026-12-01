@@ -31,6 +31,9 @@ function computeMaskShape(o, x, y) {
 	const name = (o.mask !== null && o.mask !== undefined) ? o.mask : o.spi;
 	if (name === null || name === undefined) return null;
 	const spr = Sprites.get(name);
+	// A sprite with no mask gives no shape, so the object is skipped by every test, not tested
+	// and found clear. A sprite whose mask is set to none loads with no mask, which is how an
+	// object is given no collision at all.
 	if (!spr || !spr.mask) return null;
 	const m = spr.mask;
 	const sx = o.x_sc;

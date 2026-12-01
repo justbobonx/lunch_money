@@ -11,6 +11,7 @@
   "x": 0,
   "y": 20
  },
+ "play_type": "state",
  "image_speed": 0.5,
  "group": "ship"
 }
