@@ -153,22 +153,22 @@ const GB_DODGE_SPEED_MAX = 100;
 const GB_DODGE_CAR_Y = 15;
 const GB_DODGE_CAR_W = 3;
 const GB_DODGE_CAR_H = 4;
-// other cars, tinted from this list, spawn in this band and close in by the gap in speeds
+// other cars, tinted from this list, appear at the first road row once you are moving fast enough, and close in by a share of that speed
 const GB_DODGE_TINTS = ["#e54444", "#44e544", "#e5e544", "#e544e5", "#44e5e5", "#e58c44"];
-const GB_DODGE_SPAWN_Y_MIN = 8;
-const GB_DODGE_SPAWN_Y_MAX = 10;
+const GB_DODGE_SPAWN_Y = 6;
+const GB_DODGE_SPAWN_MIN_SPEED = 20;
 const GB_DODGE_SPAWN_WAIT = 45;
 const GB_DODGE_SPAWN_PER_LEVEL = 5;
 const GB_DODGE_SPAWN_WAIT_MIN = 14;
 const GB_DODGE_CARS_BASE = 3;
 const GB_DODGE_CARS_PER_LEVEL = 1;
 const GB_DODGE_CARS_CAP = 6;
-const GB_DODGE_TRAFFIC_SPEED_MIN = 25;
-const GB_DODGE_TRAFFIC_SPEED_MAX = 70;
+const GB_DODGE_TRAFFIC_FRAC_MIN = 0.5;
+const GB_DODGE_TRAFFIC_FRAC_MAX = 0.75;
 const GB_DODGE_CLOSE_SCALE = 120;
 const GB_DODGE_CLOSE_PER_LEVEL = 8;
 const GB_DODGE_CLOSE_SCALE_MIN = 70;
-// distance that fills the red line, the win wait and flash, and the curve timing
+// distance that fills the red line, the win wait and flash; curve timing is kept but the road stays straight for now
 const GB_DODGE_RACE_LENGTH = 480;
 const GB_DODGE_BAR = "#ff0000";
 const GB_DODGE_WIN_WAIT = 200;
@@ -738,7 +738,7 @@ class oGbGameDodgeEm extends oGbGame {
 		this.roadFrame = 0;
 		this.curveSide = 0;
 		this.curveLeft = 0;
-		this.curveWait = this.roll.irandomRange(GB_DODGE_CURVE_WAIT_MIN, GB_DODGE_CURVE_WAIT_MAX);
+		this.curveWait = 0;
 	}
 
 	// how many other cars may be out, and how long to wait between them, tighter in later rounds but capped
@@ -762,13 +762,13 @@ class oGbGameDodgeEm extends oGbGame {
 	}
 
 	spawnCar() {
-		if (this.pace <= 0 || (this.spawnWait > 0 && --this.spawnWait > 0)) return;
+		if (this.pace < GB_DODGE_SPAWN_MIN_SPEED || (this.spawnWait > 0 && --this.spawnWait > 0)) return;
 		if (this.cars.length >= this.carCap()) return;
 		const open = [];
 		for (const lane of GB_DODGE_LANES) {
 			let free = true;
 			for (const car of this.cars) {
-				if (Math.abs(car[0] - lane) < GB_DODGE_CAR_W && car[1] < GB_DODGE_SPAWN_Y_MAX + GB_DODGE_CAR_H) {
+				if (Math.abs(car[0] - lane) < GB_DODGE_CAR_W && car[1] < GB_DODGE_SPAWN_Y + GB_DODGE_CAR_H) {
 					free = false;
 					break;
 				}
@@ -779,8 +779,8 @@ class oGbGameDodgeEm extends oGbGame {
 		this.tintAt = (this.tintAt + 1) % GB_DODGE_TINTS.length;
 		this.cars.push([
 			open[this.roll.irandom(open.length - 1)],
-			this.roll.irandomRange(GB_DODGE_SPAWN_Y_MIN, GB_DODGE_SPAWN_Y_MAX),
-			this.roll.irandomRange(GB_DODGE_TRAFFIC_SPEED_MIN, GB_DODGE_TRAFFIC_SPEED_MAX),
+			GB_DODGE_SPAWN_Y,
+			this.roll.randomRange(GB_DODGE_TRAFFIC_FRAC_MIN, GB_DODGE_TRAFFIC_FRAC_MAX),
 			GB_DODGE_TINTS[this.tintAt]
 		]);
 		this.spawnWait = this.spawnGap();
@@ -802,22 +802,11 @@ class oGbGameDodgeEm extends oGbGame {
 		const close = this.closeScale();
 		for (let i = 0; i < this.cars.length; i++) {
 			const car = this.cars[i];
-			car[1] += (this.pace - car[2]) / close;
-			if (car[1] > GB_SCREEN_H || car[1] + GB_DODGE_CAR_H < 0) {
+			car[1] += this.pace * (1 - car[2]) / close;
+			if (car[1] > GB_SCREEN_H) {
 				this.cars.splice(i, 1);
 				i--;
 			}
-		}
-
-		if (this.curveLeft > 0) {
-			this.curveLeft--;
-			if (this.curveLeft === 0) {
-				this.curveSide = 0;
-				this.curveWait = this.roll.irandomRange(GB_DODGE_CURVE_WAIT_MIN, GB_DODGE_CURVE_WAIT_MAX);
-			}
-		} else if (--this.curveWait <= 0) {
-			this.curveSide = this.roll.irandom(1) === 0 ? -1 : 1;
-			this.curveLeft = GB_DODGE_CURVE_HOLD;
 		}
 
 		this.spawnCar();
@@ -841,14 +830,7 @@ class oGbGameDodgeEm extends oGbGame {
 	picture() {
 		const flash = this.win && Math.floor(this.step / GB_DODGE_FLASH_UPDATES) % 2 > 0;
 		const tint = flash ? GB_DODGE_ROAD_FLASH : NO_TINT;
-		if (this.curveSide < 0) {
-			// flip around the right edge so the bent road still covers the screen
-			Draw.spriteExt(GB_DODGE_CURVE, 0, this.x + GB_SCREEN_W, this.y, -1, 1, 0, tint, 1);
-		} else if (this.curveSide > 0) {
-			Draw.spriteExt(GB_DODGE_CURVE, 0, this.x, this.y, 1, 1, 0, tint, 1);
-		} else {
-			Draw.spriteExt(GB_DODGE_ROAD, this.roadFrame, this.x, this.y, 1, 1, 0, tint, 1);
-		}
+		Draw.spriteExt(GB_DODGE_ROAD, this.roadFrame, this.x, this.y, 1, 1, 0, tint, 1);
 		if (!this.win) {
 			for (const car of this.cars) {
 				Draw.spriteExt(GB_DODGE_CAR, 0, this.x + car[0], this.y + car[1], 1, 1, 0, car[3], 1);
