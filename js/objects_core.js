@@ -233,8 +233,7 @@ class oAniSpark extends oBgObject {
 		this.step = rng.irandom(SPARK_FIRST_WAIT);
 		this.once = false;
 		this.onAnimEnd = (self) => {
-			self.spd = 0;
-			self.ifr = SPARK_REST_FRAME;
+			// the play type already stops it on the last, rest frame
 			if (self.once) {
 				self.destroy();
 				return;
@@ -657,7 +656,6 @@ oRope.defaultSprite = "rope";
 class oLyrDoor extends oIaBgObject {
 	constructor() {
 		super();
-		this.spd = 0;
 		this.ifr = 0;
 		this.open = false;
 		this.locked = false;
@@ -755,7 +753,6 @@ class oLyrDoor extends oIaBgObject {
 class oDoor extends oIaBgObject {
 	constructor() {
 		super();
-		this.spd = 0;
 		this.conRoom = undefined;
 		this.roomEntInst = undefined;
 	}

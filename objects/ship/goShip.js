@@ -32,7 +32,6 @@ const ANALYZER_LINES = ["This would be used to analyse\nstuff you found on the p
 class oShipDoor extends oSolidGr {
 	constructor() {
 		super();
-		this.spd = 0;
 		this.ifr = 0;
 		this.open = false;
 		this.locked = false;
@@ -106,10 +105,8 @@ class oShipLocker extends oIaObject {
 		this.inv.stows = true;
 	}
 
-	// Its frames are only ever set by hand, whatever speed its room entry gives.
 	init() {
 		super.init();
-		this.spd = 0;
 		this.inv.name = this.inv_name;
 		if (this.stocked) return;
 		this.stocked = true;
@@ -148,12 +145,6 @@ class oShipConsole extends oIaObject {
 		this.warming = false;
 	}
 
-	// Its frames are only ever set by hand, whatever speed its room entry gives.
-	init() {
-		super.init();
-		this.spd = 0;
-	}
-
 	acton(action, who) {
 		if (this.warming || Math.floor(this.ifr) !== CONSOLE_OFF_FRAME) return;
 		this.ifr = CONSOLE_ON_FRAME;
@@ -175,12 +166,6 @@ oShipConsole.defaultSprite = "s_ship_bridge_console";
 // A potted plant anyone can flip between its two looks. Kept from the original: it does not
 // remember which look it had once the room loads again, see saved object state.
 class oShipPottedPlant extends oIaObject {
-	// Its frames are only ever set by hand, whatever speed its room entry gives.
-	init() {
-		super.init();
-		this.spd = 0;
-	}
-
 	acton(action, who) {
 		this.ifr = (Math.floor(this.ifr) + 1) % FLIP_FRAMES;
 	}
@@ -190,12 +175,6 @@ oShipPottedPlant.defaultSprite = "s_ship_potted_plant";
 // The science room's analyzer, a stand-in for something to come. Acting on it switches it on or
 // off, and switching it on says what it would be for, waiting on a button.
 class oShipAnalizer extends oIaObject {
-	// Its frames are only ever set by hand, whatever speed its room entry gives.
-	init() {
-		super.init();
-		this.spd = 0;
-	}
-
 	acton(action, who) {
 		this.ifr = (Math.floor(this.ifr) + 1) % FLIP_FRAMES;
 		if (this.ifr !== ANALYZER_ON_FRAME) return;

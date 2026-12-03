@@ -91,7 +91,6 @@ class oTankTop extends oGround {
 	constructor() {
 		super();
 		this.initMoveable();
-		this.spd = 0;
 		this.tank = null;
 	}
 

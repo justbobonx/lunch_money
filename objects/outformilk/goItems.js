@@ -117,7 +117,6 @@ class oRocketpack extends oIaBgObject {
 		this.holdable = true;
 		this.itemOn = 0;
 		this.gname = "ROCKET PACK";
-		this.spd = 0;
 		// lift added to the holder each update, and updates between puffs
 		this.lift = 0.2;
 		this.cooloff = 3;
@@ -256,7 +255,6 @@ class oGun extends oIaBgObject {
 		this.initPickupable();
 		this.holdable = true;
 		this.gname = "PISTOL";
-		this.spd = 0;
 		this.cooloff = 8;
 		this.cooling = 0;
 		// the muzzle in front and up, and the bullet's speed
@@ -329,7 +327,6 @@ class oFlamer extends oIaBgObject {
 		this.initPickupable();
 		this.holdable = true;
 		this.gname = "FLAME THROWER";
-		this.spd = 0;
 		this.cooloff = 3;
 		this.cooling = 0;
 		// a flame starts this far ahead plus up to the spread, and this far up plus up to the spread
@@ -409,7 +406,6 @@ oMagnet.defaultSprite = "s_magnet";
 class oTnt extends oIaBgObject {
 	constructor() {
 		super();
-		this.spd = 0;
 		this.initPickupable();
 		this.initMoveable();
 		this.lit = 0;
@@ -588,7 +584,6 @@ oBullet.defaultSprite = "s_bullet_sm";
 class oArrow extends oBgObject {
 	constructor() {
 		super();
-		this.spd = 0;
 		this.initMoveable();
 		this.grav = 0.03;
 		// updates left stuck, and how long a stuck arrow takes to fade
@@ -726,7 +721,6 @@ oExplode1.defaultSprite = "sExplode1";
 class oChest extends oIaBgObject {
 	constructor() {
 		super();
-		this.spd = 0;
 		this.locked = 0;
 		this.open = 0;
 		this.no_close = 0;

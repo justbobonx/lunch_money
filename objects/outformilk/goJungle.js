@@ -31,11 +31,6 @@ class oJgLogShooter extends oGround {
 		this.spd = 0;
 		this.ifr = this.closedFrame;
 		this.on = true;
-		// the firing animation stops once it comes round to the closed frame
-		this.onAnimEnd = (self) => {
-			self.spd = 0;
-			self.ifr = self.closedFrame;
-		};
 	}
 
 	update() {
@@ -64,7 +59,6 @@ class oJgLogShooter extends oGround {
 class oJgLog extends oObject {
 	constructor() {
 		super();
-		this.spd = 0;
 		this.initMoveable();
 		this.rollst = 0;
 		this.on = true;

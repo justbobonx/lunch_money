@@ -3,7 +3,6 @@
 class oSnow1 extends oBaseObject {
 	constructor() {
 		super();
-		this.spd = 0;
 		this.poofed = 0;
 		// settles for this many updates after someone leaves before it can puff again
 		this.puffCooldown = 5;

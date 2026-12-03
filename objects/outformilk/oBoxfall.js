@@ -21,7 +21,6 @@ class oBoxFall extends oGround {
 		this.xspd = rng.randomRange(-this.drift, this.drift);
 		this.yspd = rng.randomRange(-this.drift, this.drift);
 		this.rspd = (this.yspd / 3 + rng.random(this.spinExtra)) * (rng.random(10) < 5 ? -1 : 1);
-		this.spd = 0;
 		this.ifr = 0;
 		this.life = this.fullLife;
 	}

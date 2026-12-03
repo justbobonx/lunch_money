@@ -46,7 +46,6 @@ class oBike extends oIaBgObject {
 		this.fric = BIKE_FRICTION;
 		this.canClimb = true;
 		this.climbH = BIKE_CLIMB_HEIGHT;
-		this.spd = 0;
 		// whoever is riding and the controls taken from them, both empty with nobody on
 		this.rider = null;
 		this.con = null;
