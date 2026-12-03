@@ -1,8 +1,7 @@
 // Keyboard and gamepad state, and the controller the player reads every frame.
 // The controller is a straight port of the original: arrow keys or left stick to move,
 // X jump, C grab, Z use, S drop, V start, F select, D and A shoulders, numpad aims.
-// A few button lines in the original group their checks oddly, so the gamepad half
-// still reads while the controller is switched off. That is kept as it was.
+// Switching the controller off silences every key, stick and button.
 
 // stick travel ignored around the center
 const STICK_DEAD_ZONE = 0.3;
@@ -226,9 +225,9 @@ class Controller {
 		this.dirks_used = !off && (Input.key("ArrowUp") || Input.key("ArrowDown") || Input.key("ArrowLeft") || Input.key("ArrowRight"));
 
 		this.iUp = !off && (Input.key("ArrowUp") || this.ljV < -this.joyPressThresh);
-		this.iUpP = !off && Input.keyPressed("ArrowUp") || (this.ljV < -this.joyPressThresh && this.lastLjV >= -this.joyPressThresh);
+		this.iUpP = !off && (Input.keyPressed("ArrowUp") || (this.ljV < -this.joyPressThresh && this.lastLjV >= -this.joyPressThresh));
 		this.iDown = !off && (Input.key("ArrowDown") || this.ljV > this.joyPressThresh);
-		this.iDownP = !off && Input.keyPressed("ArrowDown") || (this.ljV > this.joyPressThresh && this.lastLjV <= this.joyPressThresh);
+		this.iDownP = !off && (Input.keyPressed("ArrowDown") || (this.ljV > this.joyPressThresh && this.lastLjV <= this.joyPressThresh));
 		this.iLeft = !off && (Input.key("ArrowLeft") || this.ljH < -this.joyPressThresh);
 		this.iLeftP = !off && (Input.keyPressed("ArrowLeft") || (this.ljH < -this.joyPressThresh && this.lastLjH >= -this.joyPressThresh));
 		this.iRight = !off && (Input.key("ArrowRight") || this.ljH > this.joyPressThresh);
@@ -251,28 +250,28 @@ class Controller {
 
 		// action buttons
 		this.iBtnA = !off && (Input.keyPressed("KeyX") || (this.gpced && Input.buttonPressed(PAD_FACE1)));
-		this.iBtnAd = !off && Input.key("KeyX") || (this.gpced && Input.button(PAD_FACE1));
-		this.iBtnAr = !off && Input.keyReleased("KeyX") || (this.gpced && Input.buttonReleased(PAD_FACE1));
+		this.iBtnAd = !off && (Input.key("KeyX") || (this.gpced && Input.button(PAD_FACE1)));
+		this.iBtnAr = !off && (Input.keyReleased("KeyX") || (this.gpced && Input.buttonReleased(PAD_FACE1)));
 
 		this.iBtnB = !off && (Input.keyPressed("KeyC") || (this.gpced && Input.buttonPressed(PAD_FACE2)));
-		this.iBtnBd = !off && Input.key("KeyC") || (this.gpced && Input.button(PAD_FACE2));
-		this.iBtnBr = !off && Input.keyReleased("KeyC") || (this.gpced && Input.buttonReleased(PAD_FACE2));
+		this.iBtnBd = !off && (Input.key("KeyC") || (this.gpced && Input.button(PAD_FACE2)));
+		this.iBtnBr = !off && (Input.keyReleased("KeyC") || (this.gpced && Input.buttonReleased(PAD_FACE2)));
 
 		this.iBtnX = !off && (Input.keyPressed("KeyZ") || (this.gpced && Input.buttonPressed(PAD_FACE3)));
-		this.iBtnXd = !off && Input.key("KeyZ") || (this.gpced && Input.button(PAD_FACE3));
-		this.iBtnXr = !off && Input.keyReleased("KeyZ") || (this.gpced && Input.buttonReleased(PAD_FACE3));
+		this.iBtnXd = !off && (Input.key("KeyZ") || (this.gpced && Input.button(PAD_FACE3)));
+		this.iBtnXr = !off && (Input.keyReleased("KeyZ") || (this.gpced && Input.buttonReleased(PAD_FACE3)));
 
-		this.iBtnY = !off && Input.keyPressed("KeyS") || (this.gpced && Input.buttonPressed(PAD_FACE4));
-		this.iBtnYd = !off && Input.key("KeyS") || (this.gpced && Input.button(PAD_FACE4));
-		this.iBtnYr = !off && Input.keyReleased("KeyS") || (this.gpced && Input.buttonReleased(PAD_FACE4));
+		this.iBtnY = !off && (Input.keyPressed("KeyS") || (this.gpced && Input.buttonPressed(PAD_FACE4)));
+		this.iBtnYd = !off && (Input.key("KeyS") || (this.gpced && Input.button(PAD_FACE4)));
+		this.iBtnYr = !off && (Input.keyReleased("KeyS") || (this.gpced && Input.buttonReleased(PAD_FACE4)));
 
-		this.iBtnSt = !off && Input.keyPressed("KeyV") || (this.gpced && Input.buttonPressed(PAD_START));
-		this.iBtnSl = !off && Input.keyPressed("KeyF") || (this.gpced && Input.buttonPressed(PAD_SELECT));
-		this.iBtnSld = !off && Input.key("KeyF") || (this.gpced && Input.button(PAD_SELECT));
+		this.iBtnSt = !off && (Input.keyPressed("KeyV") || (this.gpced && Input.buttonPressed(PAD_START)));
+		this.iBtnSl = !off && (Input.keyPressed("KeyF") || (this.gpced && Input.buttonPressed(PAD_SELECT)));
+		this.iBtnSld = !off && (Input.key("KeyF") || (this.gpced && Input.button(PAD_SELECT)));
 
 		this.iBtnR = !off && (Input.keyPressed("KeyD") || (this.gpced && Input.buttonPressed(PAD_SHOULDER_R)));
-		this.iBtnRd = !off && Input.key("KeyD") || (this.gpced && Input.button(PAD_SHOULDER_R));
-		this.iBtnRr = !off && Input.keyReleased("KeyD") || (this.gpced && Input.buttonReleased(PAD_SHOULDER_R));
+		this.iBtnRd = !off && (Input.key("KeyD") || (this.gpced && Input.button(PAD_SHOULDER_R)));
+		this.iBtnRr = !off && (Input.keyReleased("KeyD") || (this.gpced && Input.buttonReleased(PAD_SHOULDER_R)));
 
 		this.iBtnL = !off && (Input.keyPressed("KeyA") || (this.gpced && Input.buttonPressed(PAD_SHOULDER_L)));
 		this.iBtnLd = !off && (Input.key("KeyA") || (this.gpced && Input.button(PAD_SHOULDER_L)));
