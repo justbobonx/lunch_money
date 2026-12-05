@@ -60,6 +60,8 @@ const NPC_HEADING_COLOR = "#ffffaa";
 // The debug revive leaves these alone: where it is, its name, its layer, and whether it is gone or
 // switched off.
 const REVIVE_KEEP_FIELDS = ["x", "y", "name", "mylayer", "destroyed", "pdis"];
+// fields kept on the prototype, missed by a walk of own keys
+const REVIVE_PLACE_FIELDS = ["ang", "x_sc", "y_sc", "spi", "mask"];
 
 // ---------------------------------------------------------------- mixins
 
@@ -546,6 +548,7 @@ class oBaseObject {
 		if (this.timers.length === 0) this.timers = null;
 	}
 }
+installPlaceAccessors(oBaseObject.prototype);
 Object.assign(oBaseObject.prototype, Collision);
 Object.assign(oBaseObject.prototype, Movers);
 
@@ -1349,6 +1352,9 @@ class oChar extends oActor {
 
 		// every default as a freshly made one of the same class has them
 		const fresh = new this.constructor();
+		for (const key of REVIVE_PLACE_FIELDS) {
+			this[key] = fresh[key];
+		}
 		for (const key of Object.keys(fresh)) {
 			if (REVIVE_KEEP_FIELDS.indexOf(key) < 0) this[key] = fresh[key];
 		}

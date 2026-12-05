@@ -88,10 +88,7 @@ class oDoggie extends oActor {
 
 		// look for someone to follow with a wide awareness area
 		if (this.following && this.followObj === null) {
-			const omi = this.mask;
-			this.mask = "awareMask50";
-			this.followObj = this.instancePlace(this.x, this.y, oActor);
-			this.mask = omi;
+			this.followObj = this.instancePlace(this.x, this.y, oActor, "awareMask50");
 			if (this.followObj !== null) {
 				this.barks = 2;
 			}

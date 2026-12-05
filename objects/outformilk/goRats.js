@@ -51,6 +51,8 @@ class oNpc_Chaser extends oActor {
 	}
 
 	update() {
+		this.step++;
+
 		this.locObj(this.target);
 
 		this.calcOnFloorAtWall();

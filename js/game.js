@@ -5,7 +5,7 @@
 // once what was asked of them, until their own stages exist.
 
 // the most steps run to catch up after a slow frame
-const MAX_CATCHUP_STEPS = 5;
+const MAX_CATCHUP_STEPS = 2;
 // every file read asks the server whether it changed, so edits show without clearing the cache
 const FILE_FETCH_CACHE = "no-cache";
 

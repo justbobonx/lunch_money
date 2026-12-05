@@ -2,9 +2,34 @@
 // Masks come from the sprite record: a rectangle with an offset from the origin, or a circle.
 // Bounding boxes are whole pixels and include both edges, like the original.
 // Objects that are not active or are destroyed never collide, and an object never hits itself.
+//
+// The world's objects are filed in a grid of cells, each cell a list made when something first
+// lands there and dropped when it empties. A check only looks in the cells the asked shape
+// covers, plus a short list of things too large for the grid. Changing an object's spot, turn,
+// scale, sprite or mask only marks it; the next check files it again if its cells changed.
+// Things with no shape are filed nowhere. Positions past the room, including negative ones,
+// use their own cells. A place check can name a mask for the asker without changing the
+// object's own. The grid is cleared when a room is built or entered again.
 
 // turned shapes closer than this along an axis only touch, so they do not count as overlapping
 const SHAPE_TOUCH_TOLERANCE = 0.00001;
+
+// size of each grid cell, in pixels
+const GRID_CELL_SIZE = 64;
+// an object whose box covers more cells than this is kept on the short list instead
+const GRID_HUGE_CELL_COUNT = 16;
+// packs a column and a row, including negative ones, into one number
+const GRID_KEY_SPAN = 1048576;
+const GRID_KEY_BIAS = 524288;
+
+function gridKey(c, r) {
+	return (c + GRID_KEY_BIAS) * GRID_KEY_SPAN + (r + GRID_KEY_BIAS);
+}
+
+// the world the grid and the changed list live on, set when the world is made
+let collisionWorld = null;
+// counts up for each object as it is first made, so checks can keep creation order
+let collisionBornSeq = 1;
 
 // Turns an object's mask at a given spot into a shape: a whole pixel box,
 // plus a polygon when a turning mask is rotated, or a circle.
@@ -27,8 +52,16 @@ function maskShape(o, x, y) {
 	return shape;
 }
 
-function computeMaskShape(o, x, y) {
-	const name = (o.mask !== null && o.mask !== undefined) ? o.mask : o.spi;
+// When a mask name is given, that sprite's mask is used at the spot, and the object's own
+// mask and the kept shape are left alone. A given empty name uses the object's sprite, as
+// setting the object's mask to nothing would.
+function computeMaskShape(o, x, y, maskOverride) {
+	let name;
+	if (maskOverride !== undefined) {
+		name = maskOverride !== null ? maskOverride : o.spi;
+	} else {
+		name = (o.mask !== null && o.mask !== undefined) ? o.mask : o.spi;
+	}
 	if (name === null || name === undefined) return null;
 	const spr = Sprites.get(name);
 	// A sprite with no mask gives no shape, so the object is skipped by every test, not tested
@@ -179,39 +212,295 @@ function matchesType(o, what) {
 	return o === what;
 }
 
+// Hidden store for the place fields, the filed cells, and the creation number.
+function placeState(o) {
+	let st = o._hit;
+	if (st) return st;
+	st = {
+		x: 0,
+		y: 0,
+		ang: 0,
+		x_sc: 1,
+		y_sc: 1,
+		spi: null,
+		mask: null,
+		dirty: false,
+		tracked: false,
+		c0: null,
+		c1: null,
+		r0: null,
+		r1: null,
+		huge: false,
+		stamp: 0,
+		born: collisionBornSeq++
+	};
+	Object.defineProperty(o, "_hit", {
+		value: st,
+		writable: true,
+		enumerable: false,
+		configurable: true
+	});
+	return st;
+}
+
+function attachCollisionWorld(world) {
+	collisionWorld = world;
+}
+
+// Clears the grid and marks every live object to be filed again.
+function rebuildCollisionGrid(world) {
+	world.hitCells = new Map();
+	world.hitHuge = [];
+	world.hitChanged = [];
+	world.hitCheckId = 0;
+	attachCollisionWorld(world);
+	const inst = world.instances;
+	for (let i = 0; i < inst.length; i++) {
+		const o = inst[i];
+		const st = placeState(o);
+		st.c0 = null;
+		st.c1 = null;
+		st.r0 = null;
+		st.r1 = null;
+		st.huge = false;
+		st.dirty = true;
+		st.tracked = true;
+		world.hitChanged.push(o);
+	}
+}
+
+// An object has joined the world's live list, so later checks will file it.
+function trackCollision(o) {
+	const st = placeState(o);
+	st.tracked = true;
+	if (!st.dirty) {
+		st.dirty = true;
+		if (collisionWorld) collisionWorld.hitChanged.push(o);
+	}
+}
+
+// Takes an object out of the grid and the short list. Leaves pictures and other
+// things that were never filed alone.
+function unfileCollision(o) {
+	const st = o._hit;
+	if (!st || !collisionWorld) return;
+	st.tracked = false;
+	st.dirty = false;
+	unfileObject(collisionWorld, o);
+}
+
+function unfileObject(world, o) {
+	const st = o._hit;
+	if (!st) return;
+	if (st.huge) {
+		const i = world.hitHuge.indexOf(o);
+		if (i >= 0) world.hitHuge.splice(i, 1);
+		st.huge = false;
+	} else if (st.c0 !== null) {
+		const cells = world.hitCells;
+		for (let row = st.r0; row <= st.r1; row++) {
+			for (let col = st.c0; col <= st.c1; col++) {
+				const key = gridKey(col, row);
+				const bucket = cells.get(key);
+				if (!bucket) continue;
+				const j = bucket.indexOf(o);
+				if (j >= 0) bucket.splice(j, 1);
+				if (bucket.length === 0) cells.delete(key);
+			}
+		}
+	}
+	st.c0 = null;
+	st.c1 = null;
+	st.r0 = null;
+	st.r1 = null;
+}
+
+// Whole pixel boxes include both edges, so a box that ends on a cell's first pixel
+// is filed in that cell, and a search that reaches that pixel looks there too.
+// A box whose far edge has crossed its near edge, from a flip or a tiny turned
+// mask, is still filed in the cells those edges span.
+function cellRange(l, t, r, b) {
+	const size = GRID_CELL_SIZE;
+	return {
+		c0: Math.floor(Math.min(l, r) / size),
+		c1: Math.floor(Math.max(l, r) / size),
+		r0: Math.floor(Math.min(t, b) / size),
+		r1: Math.floor(Math.max(t, b) / size)
+	};
+}
+
+function flushHitChanges() {
+	const world = collisionWorld;
+	if (!world) return;
+	const list = world.hitChanged;
+	for (let i = 0; i < list.length; i++) {
+		const o = list[i];
+		const st = placeState(o);
+		st.dirty = false;
+		if (!st.tracked || o.destroyed) {
+			unfileObject(world, o);
+			continue;
+		}
+		const s = maskShape(o, o.x, o.y);
+		if (!s) {
+			unfileObject(world, o);
+			continue;
+		}
+		const rg = cellRange(s.l, s.t, s.r, s.b);
+		const count = (rg.c1 - rg.c0 + 1) * (rg.r1 - rg.r0 + 1);
+		const huge = count > GRID_HUGE_CELL_COUNT;
+		if (huge === st.huge && st.c0 === rg.c0 && st.c1 === rg.c1 && st.r0 === rg.r0 && st.r1 === rg.r1) continue;
+		unfileObject(world, o);
+		st.c0 = rg.c0;
+		st.c1 = rg.c1;
+		st.r0 = rg.r0;
+		st.r1 = rg.r1;
+		st.huge = huge;
+		if (huge) {
+			world.hitHuge.push(o);
+		} else {
+			const cells = world.hitCells;
+			for (let row = rg.r0; row <= rg.r1; row++) {
+				for (let col = rg.c0; col <= rg.c1; col++) {
+					const key = gridKey(col, row);
+					let bucket = cells.get(key);
+					if (!bucket) {
+						bucket = [];
+						cells.set(key, bucket);
+					}
+					bucket.push(o);
+				}
+			}
+		}
+	}
+	list.length = 0;
+}
+
+// Walks every object filed in the cells this box covers, and the short list, once each.
+function eachInRange(l, t, r, b, fn) {
+	flushHitChanges();
+	const world = collisionWorld;
+	if (!world || !world.hitCells) return;
+	const rg = cellRange(l, t, r, b);
+	world.hitCheckId++;
+	if (world.hitCheckId > 2000000000) {
+		world.hitCheckId = 1;
+		const inst = world.instances;
+		for (let i = 0; i < inst.length; i++) {
+			const o = inst[i];
+			if (o._hit) o._hit.stamp = 0;
+		}
+	}
+	const id = world.hitCheckId;
+	const cells = world.hitCells;
+	for (let row = rg.r0; row <= rg.r1; row++) {
+		for (let col = rg.c0; col <= rg.c1; col++) {
+			const bucket = cells.get(gridKey(col, row));
+			if (!bucket) continue;
+			for (let i = 0; i < bucket.length; i++) {
+				const o = bucket[i];
+				const st = o._hit;
+				if (!st || st.stamp === id) continue;
+				st.stamp = id;
+				fn(o);
+			}
+		}
+	}
+	const huge = world.hitHuge;
+	for (let i = 0; i < huge.length; i++) {
+		const o = huge[i];
+		const st = o._hit;
+		if (!st || st.stamp === id) continue;
+		st.stamp = id;
+		fn(o);
+	}
+}
+
+function askerShape(o, x, y, maskOverride) {
+	if (maskOverride !== undefined) return computeMaskShape(o, x, y, maskOverride);
+	return maskShape(o, x, y);
+}
+
+function bornOf(o) {
+	return o._hit ? o._hit.born : 0;
+}
+
+// Puts getters on the base object for the fields that move or change a mask, with
+// the values kept hidden on the object so a walk of its own keys does not see them.
+// A set only stores the value and, the first time, marks the object and puts it
+// on the world's changed list.
+function installPlaceAccessors(proto) {
+	const names = ["x", "y", "ang", "x_sc", "y_sc", "spi", "mask"];
+	for (let i = 0; i < names.length; i++) {
+		const name = names[i];
+		Object.defineProperty(proto, name, {
+			enumerable: true,
+			configurable: true,
+			get: function () {
+				return placeState(this)[name];
+			},
+			set: function (v) {
+				const st = placeState(this);
+				st[name] = v;
+				if (!st.dirty) {
+					st.dirty = true;
+					if (collisionWorld) collisionWorld.hitChanged.push(this);
+				}
+			}
+		});
+	}
+}
+
 // The place and position checks, mixed onto the base object so every object can ask them.
 // Guess: when several objects qualify, the first one returned is the earliest created.
-// Guess: ordered lists sort by distance from the tested spot to each object's origin.
+// Guess: ordered lists sort by distance from the tested spot to each object's origin,
+// and when distances match, the earlier created one comes first.
 const Collision = {
-	placeMeeting(x, y, what) {
-		return this.instancePlace(x, y, what) !== null;
+	placeMeeting(x, y, what, mask) {
+		return this.instancePlace(x, y, what, mask) !== null;
 	},
 
-	instancePlace(x, y, what) {
+	instancePlace(x, y, what, mask) {
 		if (what === null || what === undefined) return null;
-		const me = maskShape(this, x, y);
+		flushHitChanges();
+		const me = askerShape(this, x, y, mask);
 		if (!me) return null;
-		for (const o of game.instances) {
-			if (o === this || !o.active || o.destroyed || !matchesType(o, what)) continue;
+		let best = null;
+		let bestBorn = Infinity;
+		eachInRange(me.l, me.t, me.r, me.b, (o) => {
+			if (o === this || !o.active || o.destroyed || !matchesType(o, what)) return;
 			const s = maskShape(o, o.x, o.y);
-			if (s && shapesOverlap(me, s)) return o;
-		}
-		return null;
+			if (s && shapesOverlap(me, s)) {
+				const b = bornOf(o);
+				if (b < bestBorn) {
+					bestBorn = b;
+					best = o;
+				}
+			}
+		});
+		return best;
 	},
 
 	// Appends every hit to the list and returns how many were found.
-	instancePlaceList(x, y, what, list, ordered) {
+	instancePlaceList(x, y, what, list, ordered, mask) {
 		if (what === null || what === undefined) return 0;
-		const me = maskShape(this, x, y);
+		flushHitChanges();
+		const me = askerShape(this, x, y, mask);
 		if (!me) return 0;
 		const found = [];
-		for (const o of game.instances) {
-			if (o === this || !o.active || o.destroyed || !matchesType(o, what)) continue;
+		eachInRange(me.l, me.t, me.r, me.b, (o) => {
+			if (o === this || !o.active || o.destroyed || !matchesType(o, what)) return;
 			const s = maskShape(o, o.x, o.y);
 			if (s && shapesOverlap(me, s)) found.push(o);
-		}
+		});
 		if (ordered) {
-			found.sort((a, b) => pointDistance(x, y, a.x, a.y) - pointDistance(x, y, b.x, b.y));
+			found.sort((a, b) => {
+				const d = pointDistance(x, y, a.x, a.y) - pointDistance(x, y, b.x, b.y);
+				if (d !== 0) return d;
+				return bornOf(a) - bornOf(b);
+			});
+		} else {
+			found.sort((a, b) => bornOf(a) - bornOf(b));
 		}
 		for (const o of found) list.push(o);
 		return found.length;
@@ -219,12 +508,22 @@ const Collision = {
 
 	// First object of the type covering a point, optionally skipping the asker.
 	collisionPoint(px, py, what, precise, notme) {
-		for (const o of game.instances) {
-			if ((notme && o === this) || !o.active || o.destroyed || !matchesType(o, what)) continue;
+		flushHitChanges();
+		if (what === null || what === undefined) return null;
+		let best = null;
+		let bestBorn = Infinity;
+		eachInRange(px, py, px, py, (o) => {
+			if ((notme && o === this) || !o.active || o.destroyed || !matchesType(o, what)) return;
 			const s = maskShape(o, o.x, o.y);
-			if (s && pointInShape(s, px, py)) return o;
-		}
-		return null;
+			if (s && pointInShape(s, px, py)) {
+				const b = bornOf(o);
+				if (b < bestBorn) {
+					bestBorn = b;
+					best = o;
+				}
+			}
+		});
+		return best;
 	},
 
 	positionMeeting(px, py, what) {
@@ -233,19 +532,29 @@ const Collision = {
 
 	// Appends every object of the type whose box comes within a radius of a point, never the
 	// asker, and returns how many were found. Boxes only, turns and circles ignored. Ordered lists
-	// sort by distance from the point to each object's origin.
+	// sort by distance from the point to each object's origin, and when distances match, the
+	// earlier created one comes first.
+	// The reach test treats the far box edge as the next pixel, so the search grows by one pixel
+	// and does not miss a box that only meets that far edge.
 	collisionCircleList(cx, cy, r, what, list, ordered) {
+		flushHitChanges();
 		const found = [];
-		for (const o of game.instances) {
-			if (o === this || !o.active || o.destroyed || !matchesType(o, what)) continue;
+		eachInRange(cx - r - 1, cy - r - 1, cx + r, cy + r, (o) => {
+			if (o === this || !o.active || o.destroyed || !matchesType(o, what)) return;
 			const s = maskShape(o, o.x, o.y);
-			if (!s) continue;
+			if (!s) return;
 			const dx = cx - clamp(cx, s.l, s.r + 1);
 			const dy = cy - clamp(cy, s.t, s.b + 1);
 			if (dx * dx + dy * dy <= r * r) found.push(o);
-		}
+		});
 		if (ordered) {
-			found.sort((a, b) => pointDistance(cx, cy, a.x, a.y) - pointDistance(cx, cy, b.x, b.y));
+			found.sort((a, b) => {
+				const d = pointDistance(cx, cy, a.x, a.y) - pointDistance(cx, cy, b.x, b.y);
+				if (d !== 0) return d;
+				return bornOf(a) - bornOf(b);
+			});
+		} else {
+			found.sort((a, b) => bornOf(a) - bornOf(b));
 		}
 		for (const o of found) list.push(o);
 		return found.length;

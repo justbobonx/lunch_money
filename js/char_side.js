@@ -153,10 +153,7 @@ class oCharSide extends oChar {
 	// or it is a one way floor, or we were already overlapping it.
 	// The last test uses the current mask again, not the standing one, as in the original.
 	checkOkToStand() {
-		const omi = game.guy.mask;
-		game.guy.mask = "guy_stand";
-		const hobj = game.guy.instancePlace(game.guy.x, game.guy.y, oObject);
-		game.guy.mask = omi;
+		const hobj = game.guy.instancePlace(game.guy.x, game.guy.y, oObject, "guy_stand");
 		return hobj === null || hobj.thruUp || game.guy.placeMeeting(game.guy.x, game.guy.y, hobj);
 	}
 
@@ -168,13 +165,10 @@ class oCharSide extends oChar {
 	checkSetHanging(iUp) {
 		this.hangingObj = null;
 		if (this.canHang) {
-			const omi = this.mask;
-			this.mask = this.skin_hang_wch;
-			let hawt = this.instancePlace(this.x + this.facing, this.y, oObject);
-			const hawb = this.instancePlace(this.x + this.facing, this.y + 2, hawt);
-			const hawbt = this.instancePlace(this.x + sign(this.xspd), this.y, oBgObject);
-			const hawbb = this.instancePlace(this.x + sign(this.xspd), this.y + 2, hawbt);
-			this.mask = omi;
+			let hawt = this.instancePlace(this.x + this.facing, this.y, oObject, this.skin_hang_wch);
+			const hawb = this.instancePlace(this.x + this.facing, this.y + 2, hawt, this.skin_hang_wch);
+			const hawbt = this.instancePlace(this.x + sign(this.xspd), this.y, oBgObject, this.skin_hang_wch);
+			const hawbb = this.instancePlace(this.x + sign(this.xspd), this.y + 2, hawbt, this.skin_hang_wch);
 
 			// already inside it means we are passing through, so no hang
 			if (hawt !== null && this.placeMeeting(this.x, this.y, hawt)) hawt = null;
@@ -888,12 +882,9 @@ class oCharSide extends oChar {
 		}
 
 		this.lookObjs.length = 0;
-		const omi = this.mask;
-		this.mask = "guy_stand_ia_bb";
-		this.instancePlaceList(this.x, this.y, oIaObject, this.lookObjs, true);
-		this.instancePlaceList(this.x, this.y, oIaBgObject, this.lookObjs, true);
-		this.instancePlaceList(this.x, this.y, oActor, this.lookObjs, true);
-		this.mask = omi;
+		this.instancePlaceList(this.x, this.y, oIaObject, this.lookObjs, true, "guy_stand_ia_bb");
+		this.instancePlaceList(this.x, this.y, oIaBgObject, this.lookObjs, true, "guy_stand_ia_bb");
+		this.instancePlaceList(this.x, this.y, oActor, this.lookObjs, true, "guy_stand_ia_bb");
 
 		this.curlooki = 0;
 		for (; this.curlooki < this.lookObjs.length; this.curlooki++) {

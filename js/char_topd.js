@@ -691,17 +691,12 @@ class oCharTopd extends oChar {
 			if (!lo.destroyed) lo.inview = null;
 		}
 		this.lookObjs.length = 0;
-		const omi = this.mask;
-		this.mask = this.look_mask;
-		this.x += 4 * this.facing;
-		this.y += 3 * this.facingy;
-		this.instancePlaceList(this.x, this.y - this.z, oIaObject, this.lookObjs, true);
-		this.instancePlaceList(this.x, this.y - this.z, oIaBgObject, this.lookObjs, true);
-		this.instancePlaceList(this.x, this.y - this.z, oActor, this.lookObjs, true);
-		this.instancePlaceList(this.x, this.y - this.z, oIaSolidGr, this.lookObjs, true);
-		this.x -= 4 * this.facing;
-		this.y -= 3 * this.facingy;
-		this.mask = omi;
+		const lookx = this.x + 4 * this.facing;
+		const looky = this.y + 3 * this.facingy - this.z;
+		this.instancePlaceList(lookx, looky, oIaObject, this.lookObjs, true, this.look_mask);
+		this.instancePlaceList(lookx, looky, oIaBgObject, this.lookObjs, true, this.look_mask);
+		this.instancePlaceList(lookx, looky, oActor, this.lookObjs, true, this.look_mask);
+		this.instancePlaceList(lookx, looky, oIaSolidGr, this.lookObjs, true, this.look_mask);
 		if (this.lookObjs.length > 0) {
 			this.lookObjs[0].inview = this;
 		}

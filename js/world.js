@@ -143,6 +143,12 @@ class lp_Group {
 
 class World {
 	constructor() {
+		// the grid the overlap tests use, empty until a room is built
+		this.hitChanged = [];
+		this.hitHuge = [];
+		this.hitCells = new Map();
+		this.hitCheckId = 0;
+		attachCollisionWorld(this);
 		// every live object in creation order, which is also the order they update in
 		this.instances = [];
 		this.rooms = [];
@@ -474,6 +480,7 @@ class World {
 			else this.forgetObject(obj);
 		}
 		this.instances.length = 0;
+		rebuildCollisionGrid(this);
 		this.carryOver.length = 0;
 		this.allObjects = Object.create(null);
 		this.obj_groups = Object.create(null);
@@ -588,6 +595,7 @@ class World {
 		obj.configure(cfg === undefined ? {} : cfg);
 		if (obj.name !== undefined) obj.name = this.uniqueName(obj.name);
 		this.instances.push(obj);
+		trackCollision(obj);
 		if (layer !== undefined) this.layerInsert(layer, obj, idx);
 		if (!this.placingRoom) obj.init();
 		return obj;
@@ -602,6 +610,7 @@ class World {
 		o.destroyed = true;
 		const i = this.instances.indexOf(o);
 		if (i >= 0) this.instances.splice(i, 1);
+		unfileCollision(o);
 	}
 
 	// Makes this character the one the player controls and the camera follows.
@@ -874,6 +883,7 @@ class World {
 
 		rm.wd = smap.roomw !== undefined ? smap.roomw : DEFAULT_ROOM_W;
 		rm.ht = rm.wd * 9 / 16;
+		rebuildCollisionGrid(this);
 		// the colour the screen clears to; the original saved it but always cleared to black
 		rm.bd_color = smap.bd_color !== undefined ? "#" + smap.bd_color : SCREEN_CLEAR_COLOR;
 		rm.bd_sprite = undefined;
@@ -1130,6 +1140,7 @@ class World {
 			// switching on again fires triggers
 			this.roomSetEnabled(this.curroom, 1);
 		} else {
+			rebuildCollisionGrid(this);
 			this.setCharAsGuy(this.curroom.mainchar);
 			this.roomSetEnabled(this.curroom, 1);
 			this.reviveGuy();

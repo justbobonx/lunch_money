@@ -64,10 +64,7 @@ class oShipDoor extends oSolidGr {
 		}
 
 		// the sensor is a wider mask on the same spot, so look through it for a moment
-		const ownMask = this.mask;
-		this.mask = this.sensorMask;
-		const senseOn = this.instancePlace(this.x, this.y, oActor) !== null;
-		this.mask = ownMask;
+		const senseOn = this.instancePlace(this.x, this.y, oActor, this.sensorMask) !== null;
 
 		if (!this.locked && senseOn) {
 			if (!this.open) this.set_open(1, 1);
