@@ -171,10 +171,10 @@ const EdRoom = {
 			if (cls.prototype.draw === oSpriteTiler.prototype.draw) oSpriteTiler.prototype.init.call(rec.look);
 		}
 
-		// Objects with no sprite and sprites the game lacks get two letters of their name over their
-		// marker, as the original editor's picker did.
+		// Only a sprite the game cannot find gets two letters of its name over its marker, so words in
+		// the room always mean something is missing. Blank ground shows just its box and fill.
 		const sr = Sprites.get(rec.spi);
-		rec.blank = rec.spi === ED_BLANK_SPRITE || sr.guessed ? (rec.isobj !== undefined ? rec.isobj : rec.spi).substring(1, 3) : "";
+		rec.blank = sr.guessed ? (rec.isobj !== undefined ? rec.isobj : rec.spi).substring(1, 3) : "";
 
 		// The box around the picture, from its origin, stretched and turned. Signs add the box of
 		// their text.

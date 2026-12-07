@@ -11,7 +11,7 @@
 const ED_PANEL_FONT_FILE = "assets/fonts/m5x7.ttf";
 const ED_PANEL_FONT_NAME = "m5x7";
 const ED_PANEL_FONT_PX = 16;
-const ED_PANEL_FONT_SCALE = 1;
+const ED_PANEL_FONT_SCALE = 2;
 // where the panel opens from the mouse, in page pixels, as the original's
 const ED_PANEL_OFFSET_X = 6;
 const ED_PANEL_OFFSET_Y = -15;
@@ -24,8 +24,9 @@ const ED_PANEL_KEY_W = 64;
 const ED_PANEL_VALUE_W = 110;
 const ED_PANEL_CHECK_SIZE = 7;
 const ED_PANEL_SWATCH_W = 14;
-const ED_PANEL_RAW_W = 200;
 const ED_PANEL_RAW_ROWS = 14;
+// how many lines tall the big box for one table value is
+const ED_PANEL_VALUE_ROWS = 8;
 // colours, and how see through the panel's back is
 const ED_PANEL_BACK_COLOR = "#12121a";
 const ED_PANEL_BACK_ALPHA = 0.85;
@@ -280,6 +281,13 @@ const EdPanel = {
 	// the names of the holders the fields were laid out for, so a rename into or out of a group
 	// lays them out again
 	builtFor: "",
+	// where the title was dragged to, kept while this panel stays open, or nothing
+	dragSpot: null,
+	// a title drag in progress: how far the pointer is from the panel's corner
+	drag: null,
+	// the big box opened on a table value, or nothing: the small input it replaced, the box,
+	// the remove button beside that row, and the text escape puts back
+	bigEdit: null,
 
 	// Makes the panel, hidden, with its look and font, and the closing by escape.
 	install() {
@@ -294,7 +302,7 @@ const EdPanel = {
 			+ " padding: " + px(ED_PANEL_PAD) + "; color: " + ED_PANEL_TEXT_COLOR + ";"
 			+ " font-family: \"" + ED_PANEL_FONT_NAME + "\", monospace; font-size: " + px(ED_PANEL_FONT_PX) + "; line-height: " + px(ED_PANEL_LINE_H) + ";"
 			+ " -webkit-font-smoothing: none; -moz-osx-font-smoothing: grayscale; font-smooth: never; text-rendering: optimizeSpeed; }\n"
-			+ "#ed_panel .title { color: " + ED_PANEL_TITLE_COLOR + "; white-space: nowrap; margin-bottom: " + px(ED_PANEL_GAP / 2) + "; }\n"
+			+ "#ed_panel .title { color: " + ED_PANEL_TITLE_COLOR + "; white-space: nowrap; margin-bottom: " + px(ED_PANEL_GAP / 2) + "; cursor: move; user-select: none; }\n"
 			+ "#ed_panel .grid { display: grid; grid-template-columns: auto auto auto; column-gap: " + px(ED_PANEL_GAP) + "; align-items: center; }\n"
 			+ "#ed_panel .label { color: " + ED_PANEL_LABEL_COLOR + "; white-space: nowrap; }\n"
 			+ "#ed_panel .read { color: " + ED_PANEL_READ_COLOR + "; white-space: nowrap; }\n"
@@ -327,7 +335,9 @@ const EdPanel = {
 			+ "#ed_panel input[type=color]::-moz-color-swatch { border: 0; border-radius: 0; }\n"
 			+ "#ed_panel button { border: " + p + " solid " + ED_PANEL_LINE_COLOR + "; padding: 0 " + px(2) + "; cursor: pointer; }\n"
 			+ "#ed_panel button:hover, #ed_panel button:focus { color: " + ED_PANEL_FOCUS_COLOR + "; border-color: " + ED_PANEL_FOCUS_COLOR + "; }\n"
-			+ "#ed_panel textarea { display: block; width: " + px(ED_PANEL_RAW_W) + "; resize: both; white-space: pre; tab-size: 4; }\n";
+			+ "#ed_panel textarea { display: block; width: 100%; resize: both; white-space: pre; tab-size: 4; }\n"
+			+ "#ed_panel textarea.big { grid-column: 1 / -1; }\n"
+			+ "#ed_panel .rowend { grid-column: 3; }\n";
 		document.head.appendChild(style);
 
 		const el = this.el = document.createElement("div");
@@ -340,6 +350,10 @@ const EdPanel = {
 			return d;
 		};
 		this.title = part("div", "title");
+		this.title.addEventListener("pointerdown", (e) => this.startDrag(e));
+		this.title.addEventListener("pointermove", (e) => this.moveDrag(e));
+		this.title.addEventListener("pointerup", (e) => this.endDrag(e));
+		this.title.addEventListener("pointercancel", (e) => this.endDrag(e));
 		this.grid = part("div", "grid");
 		this.head = part("div", "head");
 		const label = document.createElement("span");
@@ -357,11 +371,16 @@ const EdPanel = {
 		this.spriteList.id = "ed_panel_sprites";
 		document.body.appendChild(el);
 
-		// escape closes, dropping a change still being typed
+		// escape cancels the big box on a table value if one is open, otherwise closes the panel
+		// and drops a change still being typed
 		window.addEventListener("keydown", (e) => {
 			if (!this.isOpen || e.key !== "Escape") return;
 			e.preventDefault();
 			e.stopImmediatePropagation();
+			if (this.bigEdit !== null) {
+				this.cancelBig();
+				return;
+			}
 			this.close(false);
 		}, true);
 	},
@@ -373,7 +392,10 @@ const EdPanel = {
 			this.close(true);
 			return;
 		}
+		// swapping to another thing while the panel is open keeps a spot the title was dragged to
+		const held = this.isOpen ? this.dragSpot : null;
 		this.close(true);
+		this.dragSpot = held;
 		const el = this.el;
 		const dpr = window.devicePixelRatio || 1;
 		el.style.setProperty("--p", ED_PANEL_FONT_SCALE * Math.max(1, Math.round(dpr)) / dpr + "px");
@@ -396,12 +418,40 @@ const EdPanel = {
 		el.style.display = "block";
 		this.fill();
 		this.table(null);
-		el.style.left = "0px";
-		el.style.top = "0px";
+		if (this.dragSpot !== null) this.placeAt(this.dragSpot.left, this.dragSpot.top);
+		else this.placeAt(x + ED_PANEL_OFFSET_X, y + ED_PANEL_OFFSET_Y);
+	},
+
+	// Puts the panel at a page spot, kept inside the window.
+	placeAt(left, top) {
+		const el = this.el;
 		const w = el.offsetWidth;
 		const h = el.offsetHeight;
-		el.style.left = Math.max(0, Math.min(x + ED_PANEL_OFFSET_X, window.innerWidth - w)) + "px";
-		el.style.top = Math.max(0, Math.min(y + ED_PANEL_OFFSET_Y, window.innerHeight - h)) + "px";
+		el.style.left = Math.max(0, Math.min(left, window.innerWidth - w)) + "px";
+		el.style.top = Math.max(0, Math.min(top, window.innerHeight - h)) + "px";
+	},
+
+	startDrag(e) {
+		if (e.button !== 0) return;
+		const r = this.el.getBoundingClientRect();
+		this.drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, left: r.left, top: r.top };
+		this.title.setPointerCapture(e.pointerId);
+		e.preventDefault();
+	},
+
+	moveDrag(e) {
+		if (this.drag === null) return;
+		this.placeAt(e.clientX - this.drag.dx, e.clientY - this.drag.dy);
+		const r = this.el.getBoundingClientRect();
+		if (r.left !== this.drag.left || r.top !== this.drag.top) {
+			this.dragSpot = { left: r.left, top: r.top };
+		}
+	},
+
+	endDrag(e) {
+		if (this.drag === null) return;
+		this.drag = null;
+		if (this.title.hasPointerCapture(e.pointerId)) this.title.releasePointerCapture(e.pointerId);
 	},
 
 	// Closes, putting on or dropping a change still being typed.
@@ -417,6 +467,9 @@ const EdPanel = {
 		this.el.style.display = "none";
 		this.targets = [];
 		this.primary = null;
+		this.dragSpot = null;
+		this.drag = null;
+		this.bigEdit = null;
 	},
 
 	// At the end of each step: a press on the room or the overlay closes the panel, unless that press
@@ -437,6 +490,42 @@ const EdPanel = {
 			this.fill();
 			if (!this.block.contains(document.activeElement)) this.table(null);
 		}
+	},
+
+	// Swaps a table value's one line input for a big text box under that row, as wide as the panel.
+	// The box uses the same commit as the small input. Enter adds a line; control enter or leaving
+	// puts it on. The text put back by escape is what the box opened with.
+	expandValue(input, rm, edit, modelShown, mixed, commit, field) {
+		if (this.bigEdit !== null) {
+			if (this.bigEdit.inline === input) return;
+			this.cancelBig();
+		}
+		const wasDirty = input.dataset.dirty === "1";
+		const text = wasDirty ? input.value : modelShown;
+		delete input.dataset.dirty;
+		input.remove();
+		const area = field("textarea", "big", input.dataset.slot, text, mixed, commit);
+		area.rows = ED_PANEL_VALUE_ROWS;
+		if (wasDirty) area.dataset.dirty = "1";
+		rm.classList.add("rowend");
+		rm.after(area);
+		edit.el = area;
+		this.bigEdit = { inline: input, area: area, rm: rm, edit: edit, original: text };
+		area.focus();
+	},
+
+	// Puts the small input back and drops what was typed in the big box.
+	cancelBig() {
+		const b = this.bigEdit;
+		if (b === null) return;
+		delete b.area.dataset.dirty;
+		this.bigEdit = null;
+		b.inline.value = b.original;
+		b.rm.classList.remove("rowend");
+		b.rm.before(b.inline);
+		b.area.remove();
+		b.edit.el = b.inline;
+		b.inline.focus();
 	},
 
 	say(text) {
@@ -637,6 +726,7 @@ const EdPanel = {
 		const kind = ED_PANEL_KINDS[this.kind];
 		const block = this.block;
 		block.textContent = "";
+		this.bigEdit = null;
 		const holders = kind.holders(this.targets, this.primary);
 		this.head.style.display = holders.length > 0 ? "" : "none";
 		if (holders.length === 0) return;
@@ -740,13 +830,14 @@ const EdPanel = {
 					input.addEventListener("change", () => this.applyBlock([{ key: key, value: input.checked }], undefined, "v:" + key));
 				} else {
 					const shown = !same ? "" : type === "json" ? JSON.stringify(v0) : String(v0);
-					input = field("input", "value", "v:" + key, shown, !same, (text, next) => {
+					const edit = { el: null };
+					const commit = (text, next) => {
 						let v = text;
 						if (type === "num") {
 							v = Number(text.trim());
 							if (text.trim() === "" || !Number.isFinite(v)) {
 								this.say(key + " holds a number; \"" + text + "\" is not one");
-								input.dataset.dirty = "1";
+								edit.el.dataset.dirty = "1";
 								return;
 							}
 						}
@@ -754,11 +845,17 @@ const EdPanel = {
 							v = text.trim() === "" ? null : game.parseHandWritten(text, key);
 							if (v === null || typeof v !== "object" || Array.isArray(v) !== Array.isArray(v0)) {
 								this.say(key + " holds " + (Array.isArray(v0) ? "a list in brackets" : "a map in braces") + "; that text isn't one");
-								input.dataset.dirty = "1";
+								edit.el.dataset.dirty = "1";
 								return;
 							}
 						}
 						this.applyBlock([{ key: key, value: v }], undefined, next);
+					};
+					input = field("input", "value", "v:" + key, shown, !same, commit);
+					edit.el = input;
+					input.addEventListener("dblclick", (e) => {
+						e.preventDefault();
+						this.expandValue(input, rm, edit, shown, !same, commit, field);
 					});
 				}
 				grid.appendChild(input);

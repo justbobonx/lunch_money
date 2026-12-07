@@ -7,7 +7,7 @@ const GRUMBLE_NEAR = 35;
 // written in blue-green-red order, so the matching red-green-blue is this, not a straight swap
 // of the digits.
 const GRUMBLE_POP_OFFX = 0;
-const GRUMBLE_POP_OFFY = -22;
+const GRUMBLE_POP_OFFY = -1;
 const GRUMBLE_POP_COLOR = "#ffcccc";
 // A fade time below zero leaves the message up until a real fade is set.
 const GRUMBLE_HOLD_FADE = -1;
