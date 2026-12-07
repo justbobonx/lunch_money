@@ -76,6 +76,10 @@ const INVIEW_PULSE = 0.2;
 // how quickly the pulse goes, in turns of the wave per second
 const INVIEW_PULSE_SPEED = 2;
 
+// How many layer pixels past the edge of what a layer shows a sprite's box may reach and still be
+// drawn, so an outline, a position rounded to whole pixels or the part pixel of a stretch is never cut
+const CULL_MARGIN = 4;
+
 // sprites missing from the converted set are a faint box of their guessed size in their blend colour
 const MISSING_PICTURE_ALPHA = 0.35;
 
@@ -235,6 +239,8 @@ const Draw = {
 	curroomzoom: 0,
 	totSpriteCnt: 0,
 	totSpriteDrwn: 0,
+	// how many of this frame's sprites were left undrawn for being wholly out of view
+	totSpriteCulled: 0,
 	// smoothed frames per second for the overlay
 	fpsHist: 0,
 	lastFrameTime: 0,
@@ -461,6 +467,59 @@ const Draw = {
 		// Every copy sits a whole step from the first, so snapping the first places them all.
 		this.spriteGrid(s.spi, s.ifr, bx + snap(xo - stx), by + snap(yo - sty), Math.ceil(s.t_spw / jinc), Math.ceil(s.t_sph / kinc),
 			jinc, kinc, flipx, flipy, s.ang, s.col, s.alpha);
+	},
+
+	// Whether a placed sprite, drawn by the one sprite draw, lies wholly outside a view given in
+	// layer pixels, so drawing it can be skipped. Its box is worked out as the draw places it: the
+	// rounded spot less its draw offset, the frame stretched with flips about its origin, and for a
+	// tiled one every copy from the first to the last. A turned one is held in the circle around its
+	// origin that any turn stays inside. A height lifts the box both ways. Looping tiles slide with
+	// the camera and are never skipped, nor is anything whose sprite is not known yet.
+	offView(s, view) {
+		if (!s.spi || s.tile_loop) return false;
+		const rec = Sprites.peek(s.spi);
+		if (!rec) return false;
+		let stepx = 0;
+		let stepy = 0;
+		let across = 1;
+		let down = 1;
+		let stx = 0;
+		let sty = 0;
+		let xs = s.x_sc;
+		let ys = s.y_sc;
+		if (s.tiled) {
+			stx = s.tiledx ? s.t_stx : 0;
+			sty = s.tiledy ? s.t_sty : 0;
+			stepx = s.tiledx ? s.t_w : s.t_spw;
+			stepy = s.tiledy ? s.t_h : s.t_sph;
+			// a zero step is never drawn
+			if (!(stepx > 0) || !(stepy > 0)) return false;
+			across = Math.ceil(s.t_spw / stepx);
+			down = Math.ceil(s.t_sph / stepy);
+			if (s.tiledx) xs = s.t_flipx;
+			if (s.tiledy) ys = s.t_flipy;
+		}
+		const startx = Math.floor(s.x) - Math.floor(s.exoffx) + Math.floor(-this.curdrawoffx - stx);
+		const starty = Math.floor(s.y) - Math.floor(s.exoffy) + Math.floor(-this.curdrawoffy - sty);
+		const lift = Math.abs(s.z || 0);
+		let left;
+		let right;
+		let top;
+		let bottom;
+		if (s.ang !== 0) {
+			const reach = Math.hypot(rec.w * Math.abs(xs), rec.h * Math.abs(ys));
+			left = -reach;
+			right = reach;
+			top = -reach;
+			bottom = reach;
+		} else {
+			left = Math.min(-rec.ox * xs, (rec.w - rec.ox) * xs);
+			right = Math.max(-rec.ox * xs, (rec.w - rec.ox) * xs);
+			top = Math.min(-rec.oy * ys, (rec.h - rec.oy) * ys);
+			bottom = Math.max(-rec.oy * ys, (rec.h - rec.oy) * ys);
+		}
+		return startx + (across - 1) * stepx + right < view.l - CULL_MARGIN || startx + left > view.r + CULL_MARGIN
+			|| starty + (down - 1) * stepy + bottom + lift < view.t - CULL_MARGIN || starty + top - lift > view.b + CULL_MARGIN;
 	},
 
 	// A grid of copies of one frame, across and down by the steps, each placed, stretched, turned,
@@ -848,6 +907,7 @@ const Draw = {
 
 		this.totSpriteCnt = 0;
 		this.totSpriteDrwn = 0;
+		this.totSpriteCulled = 0;
 
 		// The mouse is found on every layer by the same stretch and scroll the layer draws with,
 		// so parallax layers line up. Its spot on each layer is kept for the area test after.
@@ -965,6 +1025,14 @@ const Draw = {
 
 			const loopX = lyr.loop_x;
 			const loopY = lyr.loop_y;
+			// What the canvas shows of this layer, in layer pixels. Shake and zoom move and shrink it.
+			// Only plain layers skip what is out of view: parallax and looping ones move their things
+			// as they go, a masked one is drawn on a canvas of its own, and a gui one is never scrolled.
+			const view = {
+				l: -destx * lyrw / destw, t: -desty * lyrh / desth,
+				r: (DISPLAY_W - destx) * lyrw / destw, b: (DISPLAY_H - desty) * lyrh / desth
+			};
+			const cullable = !(buffered || paraxing || loopX || loopY || lyr.gui);
 			const lpStx = cam.x - loopX / 2;
 			const lpSty = cam.y - loopY / 2;
 
@@ -999,13 +1067,20 @@ const Draw = {
 				}
 
 				if (!obj.visible || obj.disabled) continue;
-				this.totSpriteDrwn++;
-				// objects draw themselves, by default through the same sprite draw as pictures
-				if (obj instanceof oBaseObject) {
-					obj.draw();
+				const picture = !(obj instanceof oBaseObject);
+				if (cullable && (picture || obj.draw === oBaseObject.prototype.draw) && this.offView(obj, view)) {
+					// not drawn, but a picture still moves on so it stays in step with the ones showing
+					this.totSpriteCulled++;
+					if (picture && !g.simPaused) this.animate(obj, this.frameSteps);
 				} else {
-					this.lpSprite(obj);
-					if (!g.simPaused) this.animate(obj, this.frameSteps);
+					this.totSpriteDrwn++;
+					// objects draw themselves, by default through the same sprite draw as pictures
+					if (picture) {
+						this.lpSprite(obj);
+						if (!g.simPaused) this.animate(obj, this.frameSteps);
+					} else {
+						obj.draw();
+					}
 				}
 				if (SHOW_UNPORTED_MARKERS && obj.constructor.ported === false) this.unportedMarker(obj);
 			}
@@ -1171,7 +1246,7 @@ const Draw = {
 		const on = (v) => (v ? 1 : 0);
 		const lines = [
 			Math.round(this.fpsHist) + "  T:" + f1(g.frames / GAME_FPS) + "  s:" + this.totSpriteCnt + "/" + this.totSpriteDrwn
-				+ " (i:" + g.instances.length + ")"
+				+ " cull:" + this.totSpriteCulled + " (i:" + g.instances.length + ")"
 		];
 		if (guy) {
 			lines.push(f1(guy.x) + "," + f1(guy.y) + " Xs:" + f2(guy.xspd) + " Ys:" + f2(guy.yspd)
