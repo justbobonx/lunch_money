@@ -656,37 +656,44 @@ const Draw = {
 	// A box of any size built from a small sprite: its corners stay as they are, the single pixel
 	// row and column through its middle stretch to fill the edges and the inside. In the draw
 	// colour and fade, at a room position. A box smaller than the sprite draws nothing.
+	// Its edges first move to whole layer pixels, so a height that is not whole cannot leave a
+	// gap between the middle and the bottom. The far corner takes whatever of the picture is left
+	// after the near corner and the middle row or column, so an even-sized picture is used in full.
 	bgSquare(fx, fy, fw, fh, sprite) {
 		if (sprite === undefined) sprite = "sBgBlox";
 		const rec = Sprites.peek(sprite);
 		if (!rec) return;
 		const sprw = rec.w;
 		const sprh = rec.h;
-		if (fw < sprw || fh < sprh) return;
+		const x0 = Math.floor(fx);
+		const y0 = Math.floor(fy);
+		const x1 = Math.floor(fx + fw);
+		const y1 = Math.floor(fy + fh);
+		if (x1 - x0 < sprw || y1 - y0 < sprh) return;
 
 		const cornw = Math.floor(sprw / 2);
-		const cornw1 = cornw + 1;
-		const cornwx2 = cornw * 2;
 		const cornh = Math.floor(sprh / 2);
-		const cornh1 = cornh + 1;
-		const cornhx2 = cornh * 2;
+		const farw = sprw - cornw - 1;
+		const farh = sprh - cornh - 1;
+		const midw = (x1 - x0) - cornw - farw;
+		const midh = (y1 - y0) - cornh - farh;
 		const cc = this.color;
 		const ca = this.alpha;
 
 		// corners: top left, top right, bottom left, bottom right
-		this.spritePartExt(sprite, 0, 0, 0, cornw, cornh, fx, fy, 1, 1, cc, ca);
-		this.spritePartExt(sprite, 0, cornw1, 0, cornw, cornh, fx + fw - cornw, fy, 1, 1, cc, ca);
-		this.spritePartExt(sprite, 0, 0, cornh1, cornw, cornh, fx, fy + fh - cornh, 1, 1, cc, ca);
-		this.spritePartExt(sprite, 0, cornw1, cornh1, cornw, cornh, fx + fw - cornw, fy + fh - cornh, 1, 1, cc, ca);
+		this.spritePartExt(sprite, 0, 0, 0, cornw, cornh, x0, y0, 1, 1, cc, ca);
+		this.spritePartExt(sprite, 0, cornw + 1, 0, farw, cornh, x1 - farw, y0, 1, 1, cc, ca);
+		this.spritePartExt(sprite, 0, 0, cornh + 1, cornw, farh, x0, y1 - farh, 1, 1, cc, ca);
+		this.spritePartExt(sprite, 0, cornw + 1, cornh + 1, farw, farh, x1 - farw, y1 - farh, 1, 1, cc, ca);
 
 		// edges: top, bottom, left, right
-		this.spritePartExt(sprite, 0, cornw, 0, 1, cornh, fx + cornw, fy, fw - cornwx2, 1, cc, ca);
-		this.spritePartExt(sprite, 0, cornw, cornh1, 1, cornh, fx + cornw, fy + fh - cornh, fw - cornwx2, 1, cc, ca);
-		this.spritePartExt(sprite, 0, 0, cornh, cornw, 1, fx, fy + cornh, 1, fh - cornhx2, cc, ca);
-		this.spritePartExt(sprite, 0, cornw1, cornh, cornw, 1, fx + fw - cornw, fy + cornh, 1, fh - cornhx2, cc, ca);
+		this.spritePartExt(sprite, 0, cornw, 0, 1, cornh, x0 + cornw, y0, midw, 1, cc, ca);
+		this.spritePartExt(sprite, 0, cornw, cornh + 1, 1, farh, x0 + cornw, y1 - farh, midw, 1, cc, ca);
+		this.spritePartExt(sprite, 0, 0, cornh, cornw, 1, x0, y0 + cornh, 1, midh, cc, ca);
+		this.spritePartExt(sprite, 0, cornw + 1, cornh, farw, 1, x1 - farw, y0 + cornh, 1, midh, cc, ca);
 
 		// inside
-		this.spritePartExt(sprite, 0, cornw, cornh, 1, 1, fx + cornw, fy + cornh, fw - cornwx2, fh - cornhx2, cc, ca);
+		this.spritePartExt(sprite, 0, cornw, cornh, 1, 1, x0 + cornw, y0 + cornh, midw, midh, cc, ca);
 	},
 
 	// A box between two corners, both included, in the draw colour and fade.

@@ -7,6 +7,8 @@
 // What a plain say shows: updates before it fades and updates the fade takes.
 const SAY_FADE_START = 60;
 const SAY_FADE_TIME = 10;
+// How much lower words sit when they have no box, so they line up where the box would have begun.
+const SAY_NO_BOX_LOWER = 2;
 // A message across the screen: how far above the camera's spot, how long before it fades, the
 // fade, its backing colour, and its font.
 const SAY_SCREEN_OFFY = -40;
@@ -119,6 +121,28 @@ function scriptCheck(check, x, y, actor, caller) {
 	return false;
 }
 
+// A slot in a say action: the value if one was given, otherwise the usual one.
+function scriptSaySlot(ca, i, fallback) {
+	if (ca.length <= i || ca[i] === undefined || ca[i] === null) return fallback;
+	return ca[i];
+}
+
+// Shown above the sayer, the actor when none is named, for a while and fading, not waited on.
+// The same values whether the box is drawn or not. When the box is off, the words sit a little
+// lower so they line up where the box would have begun. A value left out uses the usual fade
+// and no drift. The last value, if given, is a sideways drift. Kept from the original: a sayer
+// that cannot be found means nothing is said.
+function scriptSay(runner, ca, withBox) {
+	const who = scriptLookup(scriptSaySlot(ca, 2, runner.actor), runner.actor, runner.trigger);
+	const msg = Hooks.popMessage(who, ca[1], scriptSaySlot(ca, 3, undefined), scriptSaySlot(ca, 4, undefined), {
+		fadestart: scriptSaySlot(ca, 5, SAY_FADE_START), fadetime: SAY_FADE_TIME,
+		floatspdx: scriptSaySlot(ca, 7, 0), floatspdy: scriptSaySlot(ca, 6, 0),
+		drawbg: withBox
+	});
+	if (msg !== undefined && !withBox) msg.y += SAY_NO_BOX_LOWER;
+	runner.nexta = true;
+}
+
 // One function per action name, run with the runner as this and the action as its value.
 // An action that is done sets nexta so the next one runs in the same update, one that holds
 // leaves it off and is run again next update.
@@ -220,14 +244,9 @@ const ScriptOps = {
 
 	// ------------------------------------------------------------ messages
 
-	// Shown above the sayer, the actor when none is named, for a while and fading, not waited on.
-	// Kept from the original: a sayer that cannot be found means nothing is said.
+	// a boxed message above the sayer
 	say(ca) {
-		Hooks.popMessage(scriptLookup(ca.length > 2 ? ca[2] : this.actor, this.actor, this.trigger), ca[1], ca[3], ca[4], {
-			fadestart: ca.length > 5 ? ca[5] : SAY_FADE_START, fadetime: SAY_FADE_TIME,
-			floatspdx: 0, floatspdy: ca.length > 6 ? ca[6] : 0, drawbg: true
-		});
-		this.nexta = true;
+		scriptSay(this, ca, true);
 	},
 
 	// Shown until a button moves it on, with the player's controls off meanwhile, and waited on.
@@ -248,15 +267,9 @@ const ScriptOps = {
 		this.pause();
 	},
 
-	// with no backing, so a little lower, and drifting when given speeds
+	// the same, with no box, sitting a little lower
 	sayNB(ca) {
-		const msg = Hooks.popMessage(scriptLookup(ca.length > 2 ? ca[2] : this.actor, this.actor, this.trigger), ca[1]);
-		if (msg !== undefined) {
-			msg.y += 2;
-			if (ca.length > 3) msg.floatspdx = ca[3];
-			if (ca.length > 4) msg.floatspdy = ca[4];
-		}
-		this.nexta = true;
+		scriptSay(this, ca, false);
 	},
 
 	// big text over the camera's spot, all at once

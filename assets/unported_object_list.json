@@ -139,7 +139,6 @@
 		"oGround": "oObject",
 		"oGroundStandable": "oGround",
 		"oGroupBounds": "oTrigScript",
-		"oGrumble": "oIaObject",
 		"oGun": "oIaBgObject",
 		"oGuyPlacer": null,
 		"oHoldObject": "oIaBgObject",

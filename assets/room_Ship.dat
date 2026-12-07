@@ -2,12 +2,12 @@
 	"layer_groups":{
 		
 	},
-	"camy":-10,
-	"camw":416,
+	"camy":105.395418,
+	"camw":128,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":260,
+	"camh":80,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -5940,7 +5940,7 @@
 				{
 					"objinit":»{
 					  "actonScript": [
-					    [ "sayNB", "Transporter\nactivate!!", "main_char", -40, -20, 30 ],
+					    [ "sayNB", "Transporter\nactivate!!", "main_char", -10, -5, 30 ],
 							[ "setVis", "ship_teleport_disc_1", "toggle" ],
 					    [ "wait", 40 ]
 					  ]
@@ -6378,10 +6378,10 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"28",
+	"curlyri":"29",
 	"last_ob_flt":"sc",
 	"last_sp_flt":"sc",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":47
+	"camx":780.327421
 }
