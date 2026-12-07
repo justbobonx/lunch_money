@@ -631,7 +631,7 @@
 							[".exec_obj","actor","pose","wow"],
 							[".setInstVar","actor","presenting",30],
 							[".createObj", "oHoneycomb", 170, -156, "bee_tree_hc","actor"],
-							["giveNew", "oHoneycomb", "main", 1],
+							["give_obj", "oHoneycomb", "main", 1],
 							["wait",120],
 							[".exec_obj","actor","pose",0],
 							["conOn"]

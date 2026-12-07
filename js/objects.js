@@ -241,6 +241,20 @@ class Inventory {
 		obj.carriedBy = null;
 	}
 
+	// Takes an item out of this inventory and out of the hand, leaving it otherwise as it is:
+	// still hidden or showing, still held by someone or not. Used when an item is given away, so
+	// it leaves the giver's list even if the receiver has not taken it yet, and does not show it
+	// again if the receiver already switched it off or destroyed it.
+	detach(obj) {
+		if (!obj) return;
+		if (this.owner.carrying === obj) {
+			this.put_away_held();
+			this.owner.carrying = null;
+			this.cur_held_i = -1;
+		}
+		this.remove(obj);
+	}
+
 	// Lets go of the item in hand and gives it back. The owner's speed carries on into it, a push
 	// onward, and side on a little lift, which only shows on things that move themselves.
 	drop_held() {
@@ -1456,10 +1470,19 @@ class oChar extends oActor {
 				}
 				this.carrying.mask = omi;
 			}
-			// release drops it, or gives it to whoever is in reach and wants it
+			// release gives it to the one thing in view, the one drawn with the outline, as long as
+			// no one else is holding it, the same pick as looking and picking up; with nothing in
+			// view it drops
 			if (this.con.iBtnYr) {
-				if (this.lookObjs.length > 0) {
-					if (this.lookObjs[0].acton("give", this, { item: this.carrying })) {
+				const gobj = this.lookObjs.find((o) => o.inview);
+				if (gobj && !gobj.carriedBy) {
+					// remembered first, since the receiver may take it out of the hand itself
+					const given = this.carrying;
+					if (gobj.acton("give", this, { item: given })) {
+						// a successful give takes the item out of the giver's inventory list too,
+						// not just the hand, even when the receiver does not drop it itself.
+						// If the receiver already did, it is no longer in the list and nothing more happens.
+						this.inv.detach(given);
 						this.carrying = null;
 						this.cur_held_i = -1;
 					}

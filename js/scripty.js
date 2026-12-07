@@ -33,9 +33,9 @@ const SCRIPT_CALLS = {
 		game.guy.killTwoBursts(amount, time, dirminmax, dirspdminmax, dir2minmax, dir2spdminmax, leavevis, soundfx)
 };
 
-// Actions the data uses whose systems are later stages: the spotlight, one time effects, sound,
-// copying groups, and the other characters' giving and taking. Each logs once and is passed over.
-const SCRIPT_OPS_NOT_YET = ["setSpotlight", "add_onefx", "playBgSound", "copyGroup", "give", "take"];
+// Actions the data uses whose systems are later stages: the spotlight, one time effects, sound
+// and copying groups. Each logs once and is passed over.
+const SCRIPT_OPS_NOT_YET = ["setSpotlight", "add_onefx", "playBgSound", "copyGroup"];
 
 // A value against another by a comparison's name. On and off count as one and zero.
 function scriptValIs(a, comp, b) {
@@ -500,28 +500,70 @@ const ScriptOps = {
 		this.nexta = true;
 	},
 
-	// A new object of a kind put straight into someone's hands, gone again if they cannot take it,
-	// and with one more value the player shows it off.
-	giveNew(ca) {
+	// Puts an object of a kind into someone's hands, and with one more value the player shows it off.
+	// A last value says where the item comes from: "new" (the default) makes a fresh one, gone again
+	// if they cannot take it; "inv" moves one of that kind out of the actor's own inventory. If the
+	// actor has none of that kind, nothing is given and a note is logged.
+	give_obj(ca) {
 		const towho = scriptLookup(ca[2], this.actor, this.trigger);
+		let source = "new";
+		let present = false;
+		if (ca.length > 4) {
+			present = true;
+			source = ca[4];
+		} else if (ca.length > 3) {
+			if (ca[3] === "inv" || ca[3] === "new") source = ca[3];
+			else present = true;
+		}
+
 		if (objectType(ca[1]) === undefined) {
 			Hooks.todo("script giving an unknown object " + ca[1]);
+		} else if (source === "inv") {
+			const from = this.actor;
+			const obj = from && from.inv ? from.inv.find_obj(ca[1]) : undefined;
+			if (!obj) {
+				Hooks.todo("script giving " + ca[1] + " from an inventory that has none");
+			} else if (towho && towho.inv) {
+				from.inv.detach(obj);
+				if (towho.inv.pickup(obj) === undefined) {
+					from.inv.pickup(obj);
+					Hooks.todo("script could not give " + ca[1] + " to the receiver");
+				}
+			}
 		} else if (towho && towho.inv) {
 			const obj = game.createObject(ca[1], {});
 			if (towho.inv.pickup(obj) === undefined) obj.destroy();
 		}
-		if (ca.length > 3) game.guy.presenting = PRESENT_HELD_UPDATES;
+		if (present) game.guy.presenting = PRESENT_HELD_UPDATES;
 		this.nexta = true;
 	},
 
-	// Takes the item in hand away for good. The one holding it is whoever last acted on the actor,
-	// as a character being given something remembers, else the actor. The original only looked at
-	// the actor, which for a character being given something holds nothing.
+	// Takes the item that was given away. The one who gave it is whoever last acted on the actor,
+	// as a character being given something remembers, else the actor. The item is the one named
+	// when the give happened, so it is still found after the giver's hand and inventory list were
+	// cleared, even after a wait. With no such item, the item in the giver's hand.
+	// A second value "keep" puts the item in the taker's own inventory; "trash", the default,
+	// destroys it. If the taker has no inventory, a warning is logged and the item is trashed.
 	take_obj(ca) {
-		const holder = (this.actor && this.actor.actwho) || this.actor;
-		if (holder && holder.inv) {
-			const obj = holder.inv.drop_held();
-			if (obj) obj.destroy();
+		const giver = (this.actor && this.actor.actwho) || this.actor;
+		let obj = null;
+		const pars = this.actor && this.actor.actpars;
+		if (pars && pars.item) obj = pars.item;
+		else if (giver && giver.carrying) obj = giver.carrying;
+
+		if (obj && !obj.destroyed) {
+			if (giver && giver.inv) giver.inv.detach(obj);
+			const keep = ca.length > 1 && ca[1] === "keep";
+			const taker = this.actor;
+			if (keep && taker && taker.inv) {
+				if (taker.inv.pickup(obj) === undefined) {
+					Hooks.todo("script could not keep " + obj.constructor.name + " in the taker's inventory");
+					obj.destroy();
+				}
+			} else {
+				if (keep) Hooks.todo("script take_obj keep, but the taker has no inventory");
+				obj.destroy();
+			}
 		}
 		this.nexta = true;
 	},

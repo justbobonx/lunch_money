@@ -35,7 +35,7 @@
 				[ "sayWfB", "I love to garden." ],
 				[ "walkTo", "saveLoc" ],
 				[ "sayWfB", "Have a flower." ],
-				[ "giveNew", "oFlower", "main", 1],
+				[ "give_obj", "oFlower", "main", 1],
 				[ "wait",120],
 				[ "conOn" ]
 			] ],

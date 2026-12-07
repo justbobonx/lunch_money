@@ -71,8 +71,8 @@ class oGrumble extends oIaObject {
 				this.grrMsg = null;
 				this.gotHoney = 1;
 			}
-			// Letting go of the item onto this one uses the current carry drop, and the item is
-			// then removed. A fuller give and take still to come.
+			// The item is dropped out of the giver's hand and list here, and then destroyed.
+			// The giver's successful give also takes it out of the list, which finds it already gone.
 			const obj = who.inv.drop_held();
 			if (obj) obj.destroy();
 			this.wait = GRUMBLE_GIVE_WAIT;

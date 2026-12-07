@@ -818,3 +818,245 @@ class oChest extends oIaBgObject {
 	}
 }
 oChest.defaultSprite = "sChest";
+
+// ---------------------------------------------------------------- top down balls and the waste bin
+
+// A top down ball's default shadow, its roll slowing on the ground (share of speed kept each
+// update, and the speed below which it stops), and gravity while in the air.
+const BALL_TOPD_SHADOW = "s_ball_sh";
+const BALL_TOPD_ROLL_FRICTION = 0.9;
+const BALL_TOPD_ROLL_STOP_SPEED = 0.1;
+const BALL_TOPD_GRAVITY = 0.1;
+// Thrown: speed along the way the thrower faces, and the lift, plus a small extra lift.
+const BALL_TOPD_THROW_SPEED = 1;
+const BALL_TOPD_THROW_HEIGHT = 1;
+const BALL_TOPD_THROW_LIFT = 0.2;
+// Moving up and down the screen covers a little less ground than moving across, a perspective touch.
+const BALL_TOPD_Y_MOVE_SHARE = 0.9;
+// Bouncing off a wall loses this much speed. Landing loses this much of the bounce and of the
+// sideways speed, and a bounce slower than the stop speed ends.
+const BALL_TOPD_WALL_BOUNCE_LOSS = 0.1;
+const BALL_TOPD_LAND_BOUNCE_KEEP = 0.7;
+const BALL_TOPD_LAND_SIDE_KEEP = 0.8;
+const BALL_TOPD_LAND_STOP_SPEED = 0.2;
+// The spin jumps a quarter turn on each landing, and on the ground turns with the rolling speed.
+// The drawn angle snaps to quarter turns.
+const BALL_TOPD_LAND_SPIN = 90;
+const BALL_TOPD_ROLL_SPIN = 3;
+const BALL_TOPD_SPIN_STEP = 90;
+// A hit with no strength or direction given: this strength, away from the hitter.
+const BALL_TOPD_HIT_STRENGTH = 2;
+// Kicked by walking into it, when the ball is kickable: the kicker's speed times this, in a
+// direction blended toward the way from the kicker to the ball by this share, and a small hop.
+// Only a kicker within this height difference kicks.
+const BALL_TOPD_KICK_SPEED_FACTOR = 2;
+const BALL_TOPD_KICK_AWAY_SHARE = 0.7;
+const BALL_TOPD_KICK_HOP = 0.6;
+const BALL_TOPD_KICK_HEIGHT_RANGE = 2;
+
+// A wad of trash rolls a little longer and is thrown more weakly.
+const WADO_TRASH_ROLL_FRICTION = 0.95;
+const WADO_TRASH_THROW_SPEED = 0.5;
+const WADO_TRASH_THROW_HEIGHT = 0.5;
+
+const COCONUT_SHADOW = "s_coconut_sh";
+
+// An angle brought into the range from minus one eighty to just under one eighty.
+function angleWithin180(a) {
+	return ((((a + 180) % 360) + 360) % 360) - 180;
+}
+
+// A top down ball you can pick up and throw. On the ground it rolls to a stop, in the air it
+// falls. It bounces off walls, off angled walls along their angle, and off the ground, spinning
+// a quarter turn each landing and rolling its spin along the ground. A shadow sits on the ground
+// under it. A hit sends it off. When it is kickable, walking into it kicks it.
+class oBallTopd extends oIaBgObject {
+	constructor() {
+		super();
+		this.initMoveable();
+		this.initPickupable();
+		this.spd = 0;
+		this.rot = 0;
+		this.roll_fric = BALL_TOPD_ROLL_FRICTION;
+		this.kickable = 0;
+		this.climbH = 0;
+		this.throw_spd = BALL_TOPD_THROW_SPEED;
+		this.throw_ht = BALL_TOPD_THROW_HEIGHT;
+		this.shadowSprite = BALL_TOPD_SHADOW;
+	}
+
+	use(who, user) {
+		if (!this.carriedBy) return;
+		const thrower = this.carriedBy;
+		thrower.inv.drop_held();
+
+		// the throw replaces the drop, from the thrower's spot and a little above
+		this.x = thrower.x;
+		this.y = thrower.y;
+		this.z = thrower.z + 2;
+
+		const throwdir = pointDirection(0, 0, thrower.facing, thrower.facingy);
+		this.xspd = thrower.xspd + lengthdirX(this.throw_spd, throwdir);
+		this.yspd = thrower.yspd + lengthdirY(this.throw_spd, throwdir);
+		this.zspd = thrower.zspd + BALL_TOPD_THROW_LIFT + this.throw_ht;
+	}
+
+	acton(action, who, pars) {
+		if (action === "hit") {
+			const str = pars !== undefined && pars !== null && pars.str !== undefined ? pars.str : BALL_TOPD_HIT_STRENGTH;
+			const dir = pars !== undefined && pars !== null && pars.dir !== undefined
+				? pars.dir : pointDirection(who.x, who.y, this.x, this.y);
+			this.xspd = lengthdirX(str, dir);
+			this.yspd = lengthdirY(str, dir);
+		}
+	}
+
+	update() {
+		this.calcOnFloorAtWallTopd();
+
+		if (this.onFloor) {
+			this.xspd = Math.abs(this.xspd) < BALL_TOPD_ROLL_STOP_SPEED ? 0
+				: sign(this.xspd) * Math.max(Math.abs(this.xspd) * this.roll_fric, 0);
+			this.yspd = Math.abs(this.yspd) < BALL_TOPD_ROLL_STOP_SPEED ? 0
+				: sign(this.yspd) * Math.max(Math.abs(this.yspd) * this.roll_fric, 0);
+		} else {
+			this.zspd -= BALL_TOPD_GRAVITY;
+		}
+
+		if (this.kickable) {
+			const kicker = this.instancePlace(this.x, this.y, oActor);
+			if (kicker !== null && Math.abs(kicker.z - this.z) < BALL_TOPD_KICK_HEIGHT_RANGE) {
+				const fromdir = pointDirection(kicker.x, kicker.y, this.x, this.y);
+				const fromspd = pointDistance(0, 0, kicker.xspd, kicker.yspd);
+				let kickdir = pointDirection(0, 0, kicker.xspd, kicker.yspd);
+				kickdir = angleAvg(kickdir, fromdir, BALL_TOPD_KICK_AWAY_SHARE);
+				this.xspd = lengthdirX(fromspd * BALL_TOPD_KICK_SPEED_FACTOR, kickdir);
+				this.yspd = lengthdirY(fromspd * BALL_TOPD_KICK_SPEED_FACTOR, kickdir);
+				this.zspd = BALL_TOPD_KICK_HOP;
+			}
+		}
+
+		if (this.carriedBy) {
+			this.xspd = 0;
+			this.yspd = 0;
+			this.zspd = 0;
+		}
+
+		this.moveThroughObjectsTopd(this.xspd, this.yspd * BALL_TOPD_Y_MOVE_SHARE, this.zspd);
+
+		// an angled wall sends the ball off along the wall's face
+		let anghit = null;
+		if (this.hitWall && this.hitWallObj && this.hitWallObj.ang) {
+			anghit = this.hitWallObj.ang + sign(this.xspd) * 90;
+		} else if (this.hitWally && this.hitWallyObj && this.hitWallyObj.ang) {
+			anghit = this.hitWallyObj.ang + sign(this.yspd) * 90;
+		}
+
+		if (anghit !== null) {
+			anghit = angleWithin180(anghit);
+			const mybang = pointDirection(0, 0, -this.xspd, -this.yspd);
+			const newbang = angleAdd(anghit, -angleDifference(mybang, anghit));
+			const myaspd = pointDistance(0, 0, this.xspd, this.yspd);
+			this.xspd = lengthdirX(myaspd, newbang);
+			this.yspd = lengthdirY(myaspd, newbang);
+		} else {
+			if (this.hitWall) {
+				this.xspd = -sign(this.xspd) * Math.max(Math.abs(this.xspd) - BALL_TOPD_WALL_BOUNCE_LOSS, 0);
+			}
+			if (this.hitWally) {
+				this.yspd = -sign(this.yspd) * Math.max(Math.abs(this.yspd) - BALL_TOPD_WALL_BOUNCE_LOSS, 0);
+			}
+		}
+
+		if (this.hitFloor) {
+			this.zspd = Math.abs(this.zspd) < BALL_TOPD_LAND_STOP_SPEED ? 0
+				: -sign(this.zspd) * Math.max(Math.abs(this.zspd) * BALL_TOPD_LAND_BOUNCE_KEEP, 0);
+			this.xspd = sign(this.xspd) * Math.max(Math.abs(this.xspd) * BALL_TOPD_LAND_SIDE_KEEP, 0);
+			this.yspd = sign(this.yspd) * Math.max(Math.abs(this.yspd) * BALL_TOPD_LAND_SIDE_KEEP, 0);
+			this.rot += BALL_TOPD_LAND_SPIN;
+		}
+
+		if (this.onFloor) {
+			this.rot = this.rot - BALL_TOPD_ROLL_SPIN * (this.xspd + this.yspd);
+		}
+
+		const step = BALL_TOPD_SPIN_STEP;
+		this.ang = this.rot - ((((this.rot % step) + step) % step));
+	}
+
+	// its shadow on the ground unless held, and itself lifted by its height
+	draw() {
+		if (this.shadowSprite && !this.carriedBy) {
+			Draw.spriteExt(this.shadowSprite, this.ifr, this.x, this.y, 1, 1, 0, NO_TINT, 1);
+		}
+		this.y -= this.z;
+		super.draw();
+		this.y += this.z;
+	}
+}
+mixin(oBallTopd, Pickupable);
+oBallTopd.defaultSprite = "sBall";
+
+// A coconut: a top down ball with the coconut shadow.
+class oCoconut extends oBallTopd {
+	constructor() {
+		super();
+		this.shadowSprite = COCONUT_SHADOW;
+	}
+}
+oCoconut.defaultSprite = "s_coconut";
+
+// A wad of trash: a top down ball that rolls a little longer and is thrown more weakly.
+class oWadoTrash extends oBallTopd {
+	constructor() {
+		super();
+		this.roll_fric = WADO_TRASH_ROLL_FRICTION;
+		this.throw_spd = WADO_TRASH_THROW_SPEED;
+		this.throw_ht = WADO_TRASH_THROW_HEIGHT;
+	}
+}
+oWadoTrash.defaultSprite = "s_wad_o_trash";
+
+// A waste bin. Giving it something takes that item out of the giver's hand and list, switches the
+// item off and keeps it in the bin. Picking from the bin hands the picker a random item from it.
+// When the bin is gone, so are the items it holds.
+class oWasteB extends oIaObject {
+	constructor() {
+		super();
+		this.cangive = 1;
+		this.holding = [];
+	}
+
+	pickup(upper) {
+		if (this.holding.length === 0) return;
+		const grabi = rng.irandom(this.holding.length - 1);
+		const grab = this.holding.splice(grabi, 1)[0];
+		if (!grab || grab.destroyed) return;
+		upper.inv.pickup(grab);
+	}
+
+	acton(action, who, pars) {
+		if (action !== "give") return;
+		const obj = pars && pars.item ? pars.item : who.carrying;
+		if (!obj || obj.destroyed) return true;
+		// out of the giver's hand and list, its own mask back, as the original's drop did
+		if (who && who.inv) who.inv.release(obj);
+		// switched off: out of its layer and not shown, kept in the bin
+		if (obj.mylayer) game.layerRemove(obj.mylayer, obj);
+		obj.mylayer = null;
+		game.updateActive(obj);
+		obj.visible = false;
+		obj.carriedBy = null;
+		this.holding.push(obj);
+		return true;
+	}
+
+	destroy() {
+		for (const obj of this.holding) {
+			if (obj && !obj.destroyed) obj.destroy();
+		}
+		this.holding.length = 0;
+		super.destroy();
+	}
+}
+oWasteB.defaultSprite = "s_waste_b";
