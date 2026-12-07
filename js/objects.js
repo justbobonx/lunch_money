@@ -580,12 +580,10 @@ class oSolidGr extends oGround {
 		}
 		// a zero size would never finish
 		if (!(this.t_w > 0) || !(this.t_h > 0)) return;
-		for (let j = 0; j < this.t_spw; j += this.t_w) {
-			for (let k = 0; k < this.t_sph; k += this.t_h) {
-				Draw.spriteExt(this.spi, this.ifr, this.x + j - this.t_stx, this.y + k - this.t_sty,
-					this.t_flipx, this.t_flipy, this.ang, this.col, this.alpha);
-			}
-		}
+		// placed by room position with the layer scroll taken off, each copy a whole tile from the first
+		Draw.spriteGrid(this.spi, this.ifr, Math.floor(this.x - this.t_stx) - Math.floor(Draw.curdrawoffx),
+			Math.floor(this.y - this.t_sty) - Math.floor(Draw.curdrawoffy), Math.ceil(this.t_spw / this.t_w),
+			Math.ceil(this.t_sph / this.t_h), this.t_w, this.t_h, this.t_flipx, this.t_flipy, this.ang, this.col, this.alpha);
 	}
 }
 

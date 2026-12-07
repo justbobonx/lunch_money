@@ -1,5 +1,5 @@
 {
-	"curuid":"18D693",
+	"curuid":"191011",
 	"object_folders":["outformilk","ship","puzzleBox","gameBox"],
 	"rooms":[{
 		"name":"TestDev",
@@ -70,6 +70,9 @@
 	},{
 		"name":"PortTestPaths",
 		"index":22
+	},{
+		"name":"CityScape",
+		"index":23
 	}],
 	"camy":-10,
 	"camw":416,

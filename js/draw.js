@@ -226,6 +226,9 @@ const Draw = {
 
 	fonts: {},
 	tintCache: {},
+	// repeating fills for tiled sprites, by sprite name, each kept with the picture and frame list it
+	// was made from, so new art for that sprite throws all of them away
+	patternCache: {},
 	toldMissingFont: {},
 
 	// zoom of the last frame, a change rebuilds the layer canvases
@@ -455,12 +458,99 @@ const Draw = {
 		if (!(jinc > 0) || !(kinc > 0)) return;
 		const flipx = tx ? s.t_flipx : s.x_sc;
 		const flipy = ty ? s.t_flipy : s.y_sc;
-		for (let j = 0; j < s.t_spw; j += jinc) {
-			for (let k = 0; k < s.t_sph; k += kinc) {
-				this.spriteRaw(s.spi, s.ifr, bx + snap(j - stx + xo), by + snap(k - sty + yo),
-					flipx, flipy, s.ang, s.col, s.alpha);
+		// Every copy sits a whole step from the first, so snapping the first places them all.
+		this.spriteGrid(s.spi, s.ifr, bx + snap(xo - stx), by + snap(yo - sty), Math.ceil(s.t_spw / jinc), Math.ceil(s.t_sph / kinc),
+			jinc, kinc, flipx, flipy, s.ang, s.col, s.alpha);
+	},
+
+	// A grid of copies of one frame, across and down by the steps, each placed, stretched, turned,
+	// tinted and faded exactly as the one sprite draw would place it, the first at the spot given.
+	// Copies across are drawn before copies down, as one by one drawing did. When there is more
+	// than one copy and nothing is turned, the whole grid is one fill with a repeating pattern of
+	// the frame, made once and kept, which gives the same pixels for a fraction of the work.
+	// Anything the pattern cannot match, such as a turn or copies that overlap, is drawn one by one.
+	spriteGrid(name, subimg, x, y, across, down, stepx, stepy, xscale, yscale, rot, col, alpha) {
+		if (!(across > 0) || !(down > 0)) return;
+		const rec = Sprites.peek(name);
+		const fill = across * down > 1 && rot % 360 === 0 && rec && rec.image && rec.frames
+			? this.gridPattern(rec, subimg, across, down, stepx, stepy, xscale, yscale, col) : null;
+		if (fill === null) {
+			for (let j = 0; j < across; j++) {
+				for (let k = 0; k < down; k++) this.spriteRaw(name, subimg, x + j * stepx, y + k * stepy, xscale, yscale, rot, col, alpha);
 			}
+			return;
 		}
+		// The pattern's cells line up with the copies once the frame's origin is taken off, as the
+		// one sprite draw takes it off. Flipped, the copies run back from the first one.
+		const ctx = this.ctx;
+		this.resetTransform();
+		ctx.translate(x, y);
+		ctx.scale(xscale, yscale);
+		ctx.translate(-rec.ox, -rec.oy);
+		const place = ctx.getTransform();
+		const left = xscale < 0 ? -(across - 1) * fill.w : 0;
+		const top = yscale < 0 ? -(down - 1) * fill.h : 0;
+		const right = left + (across - 1) * fill.w + fill.fw;
+		const bottom = top + (down - 1) * fill.h + fill.fh;
+		// A picture's edges fall on whole canvas pixels however it is stretched, while a fill's
+		// edges blend where they fall part way into a pixel. So the fill is laid in canvas pixels,
+		// its edges rounded as a picture's are, with the pattern carrying the placing instead.
+		const ax = place.a * left + place.e;
+		const bx = place.a * right + place.e;
+		const ay = place.d * top + place.f;
+		const by = place.d * bottom + place.f;
+		const x0 = this.pixelEdge(Math.min(ax, bx));
+		const y0 = this.pixelEdge(Math.min(ay, by));
+		fill.pattern.setTransform(place);
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.globalAlpha = alpha;
+		ctx.fillStyle = fill.pattern;
+		ctx.fillRect(x0, y0, this.pixelEdge(Math.max(ax, bx)) - x0, this.pixelEdge(Math.max(ay, by)) - y0);
+		ctx.globalAlpha = 1;
+	},
+
+	// The canvas pixel line a picture's edge settles on: a pixel is covered when its middle is
+	// inside the picture, so an edge moves to the next line once it is past half a pixel.
+	pixelEdge(at) {
+		return Math.ceil(at - 0.5);
+	},
+
+	// The repeating pattern for a grid of one frame, or null when a pattern would not give the
+	// same pixels: a way with more than one copy has to step by whole pixels at its own size, and
+	// by no less than the frame, so copies never overlap, and a way with one copy has to be
+	// stretched by a whole number, as a part stretch samples its pixels a little differently in a
+	// pattern than in a single picture. The cell is one step each way with the
+	// frame, tinted, in its corner and the rest of the step left clear; a way with one copy takes
+	// the frame's own size. Kept by frame, tint and cell size, and made again for new art.
+	gridPattern(rec, subimg, across, down, stepx, stepy, xscale, yscale, col) {
+		const n = rec.frames.length;
+		let fi = Math.floor(subimg) % n;
+		if (fi < 0) fi += n;
+		const f = rec.frames[fi];
+		const fits = (count, step, scale, size) => (count === 1 ? Number.isInteger(scale)
+			: Math.abs(scale) === 1 && Number.isInteger(step) && step >= size);
+		if (!fits(across, stepx, xscale, f[2]) || !fits(down, stepy, yscale, f[3])) return null;
+		const w = across > 1 ? stepx : f[2];
+		const h = down > 1 ? stepy : f[3];
+
+		let kept = this.patternCache[rec.name];
+		if (!kept || kept.source !== rec.image || kept.frames !== rec.frames) {
+			kept = this.patternCache[rec.name] = { source: rec.image, frames: rec.frames, fills: {} };
+		}
+		const key = fi + "|" + (col || NO_TINT).toLowerCase() + "|" + w + "|" + h;
+		const had = kept.fills[key];
+		if (had) return had;
+		const cell = this.makeCanvas(w, h);
+		if (!cell) return null;
+		const g = cell.getContext("2d");
+		const tint = this.tinted(rec.name + "|" + fi, rec.image, f[0], f[1], f[2], f[3], col);
+		if (tint) g.drawImage(tint, 0, 0);
+		else g.drawImage(rec.image, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+		const pattern = this.ctx.createPattern(cell, "repeat");
+		if (!pattern) return null;
+		const made = { pattern: pattern, w: w, h: h, fw: f[2], fh: f[3] };
+		kept.fills[key] = made;
+		return made;
 	},
 
 	// Moves a placed sprite's animation on by a number of updates, at the asset's own pace times its
