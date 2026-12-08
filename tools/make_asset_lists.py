@@ -32,6 +32,22 @@ EDITOR_ONLY_OBJECTS = [
     "oRotTest",
 ]
 
+# Original classes the engine covers itself, such as the controllers, the game manager, the
+# console and inventory screens and sound, and dead markers no room places. They are never listed.
+ENGINE_OR_DEAD_OBJECTS = [
+    "oController",
+    "oGame",
+    "oCamPlacer",
+    "oConsoleView",
+    "oInventoryView",
+    "oInventoryViewNOT",
+    "oSoundGuy",
+    "oStart",
+    "obs_oCheckPoint",
+]
+
+NOT_LISTED_OBJECTS = EDITOR_ONLY_OBJECTS + ENGINE_OR_DEAD_OBJECTS
+
 root = sys.argv[1]
 objects_dir = sys.argv[2] if len(sys.argv) > 2 else "/workspace/gm2_legacy/objects"
 assets = os.path.join(root, "assets")
@@ -40,7 +56,7 @@ assets = os.path.join(root, "assets")
 tree = {}
 for p in sorted(glob.glob(os.path.join(objects_dir, "*", "*.yy"))):
     name = os.path.basename(p)[:-3]
-    if name in EDITOR_ONLY_OBJECTS:
+    if name in NOT_LISTED_OBJECTS:
         continue
     text = open(p, encoding="utf8").read()
     m = re.search(r'"parentObjectId"\s*:\s*\{\s*"name"\s*:\s*"([^"]+)"', text)

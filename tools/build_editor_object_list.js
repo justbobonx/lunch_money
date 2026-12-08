@@ -3,8 +3,8 @@
 // it shows, because the page cannot read the original project. It takes each original object's own
 // sprite and offers every class the port has, in its core files or its object folders, whatever
 // original folder the object sat in. The original editor's own classes, its player and its test
-// scrap are always left out, named in the list below, while marks placed in rooms, such as the
-// player start, stay in. Classes the original lacks come with no sprite of their own. Run it again
+// scrap, and original classes the engine covers or that are dead, are always left out, named in
+// the lists below, while marks placed in rooms, such as the player start, stay in. Classes the original lacks come with no sprite of their own. Run it again
 // when objects are added.
 //
 // usage: node tools/build_editor_object_list.js <gm2_legacy dir> [<lunch_money dir>]
@@ -36,6 +36,20 @@ const EDITOR_ONLY_OBJECTS = [
 	"oTxtObjProp",
 	"oRotTest"
 ];
+// original classes the engine covers itself, such as the controllers, the game manager, the
+// console and inventory screens and sound, and dead markers no room places
+const ENGINE_OR_DEAD_OBJECTS = [
+	"oController",
+	"oGame",
+	"oCamPlacer",
+	"oConsoleView",
+	"oInventoryView",
+	"oInventoryViewNOT",
+	"oSoundGuy",
+	"oStart",
+	"obs_oCheckPoint"
+];
+const NOT_LISTED_OBJECTS = EDITOR_ONLY_OBJECTS.concat(ENGINE_OR_DEAD_OBJECTS);
 const OUT_FILE = "assets/editor_objects.json";
 // where the port's classes are found: its core files and its object folders
 const PORT_DIRS = ["js", "objects"];
@@ -67,7 +81,7 @@ for (const name of fs.readdirSync(gmObjects)) {
 	const yy = path.join(gmObjects, name, name + ".yy");
 	if (!fs.existsSync(yy)) continue;
 	const text = fs.readFileSync(yy, "utf8");
-	if (EDITOR_ONLY_OBJECTS.includes(name)) {
+	if (NOT_LISTED_OBJECTS.includes(name)) {
 		skipped++;
 		continue;
 	}
@@ -77,7 +91,7 @@ for (const name of fs.readdirSync(gmObjects)) {
 
 let added = 0;
 for (const name of ported) {
-	if (objects[name] !== undefined) continue;
+	if (objects[name] !== undefined || NOT_LISTED_OBJECTS.includes(name)) continue;
 	objects[name] = null;
 	added++;
 }
@@ -86,5 +100,5 @@ const sorted = {};
 for (const name of Object.keys(objects).sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1))) sorted[name] = objects[name];
 const out = path.join(root, OUT_FILE);
 fs.writeFileSync(out, JSON.stringify({ objects: sorted }, null, "\t") + "\n");
-console.log(Object.keys(sorted).length + " objects, " + skipped + " editor objects left out, " + added + " only in the port");
+console.log(Object.keys(sorted).length + " objects, " + skipped + " left out, " + added + " only in the port");
 console.log("wrote " + out);
