@@ -15,11 +15,11 @@
 		"swamp":{
 			"bd_sprite":"s_swamp_bd",
 			"bgcolor":"336600",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":177,
 			"size":5,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"swamp",
 			"colheaderi":77
@@ -75,11 +75,11 @@
 		"farms":{
 			"bd_sprite":"s_bd_grass_long",
 			"bgcolor":"",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":778,
 			"size":5,
 			"visible":0,
-			"pre_grp_vis":1,
+			"pre_grp_vis":0,
 			"type":1,
 			"name":"farms",
 			"colheaderi":13
@@ -99,11 +99,11 @@
 		"cliffs":{
 			"bd_sprite":"s_bd_grass_1",
 			"bgcolor":"",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":570,
 			"size":4,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"cliffs",
 			"colheaderi":50
@@ -145,11 +145,11 @@
 		"haunt_for":{
 			"bd_sprite":"s_forest_bd",
 			"bgcolor":"",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":967,
 			"size":7,
 			"visible":0,
-			"pre_grp_vis":1,
+			"pre_grp_vis":0,
 			"type":1,
 			"name":"haunt_for",
 			"colheaderi":6
@@ -225,12 +225,12 @@
 			"colheaderi":43
 		}
 	},
-	"camy":-431,
-	"camw":544,
+	"camy":-150.612943,
+	"camw":633,
 	"roomw":320,
 	"bd_color":"228844",
 	"roomh":180,
-	"camh":340,
+	"camh":395.625,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -3971,7 +3971,7 @@
 		{
 			"group":"haunt_for",
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":1136,
 				"y":200,
@@ -5022,7 +5022,7 @@
 		{
 			"group":"farms",
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[],
 			"name":"farms.bd"
 		},
@@ -15948,7 +15948,7 @@
 		{
 			"group":"cliffs",
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"x":-848,
 				"col":"5599FF",
@@ -16812,7 +16812,7 @@
 		{
 			"group":"cliffs",
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"objinit":»{
 					"ht":5
@@ -24584,7 +24584,7 @@
 		{
 			"group":"swamp",
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"x":1583,
 				"col":"225500",
@@ -26267,7 +26267,7 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"7",
+	"curlyri":"79",
 	"last_ob_flt":"blankg",
 	"last_sp_flt":"road",
 	"autogen_boundry_layers":1,
@@ -26277,5 +26277,6 @@
 				[ "groupViz", "gHoneyTable", 0] ]
 		]		
 	}«,
-	"camx":396
+	"obj_defs_file":"OutForMilk_obj_defs.dat",
+	"camx":1443
 }

@@ -22,7 +22,7 @@
 		},
 		"_lyr_bs":{
 			"bgcolor":"",
-			"folded":0,
+			"folded":1,
 			"size":2,
 			"visible":0,
 			"pre_grp_vis":0,
@@ -41,13 +41,13 @@
 			"colheaderi":6
 		}
 	},
-	"camy":-171.662713,
-	"camw":992,
+	"camy":26.806782,
+	"camw":608,
 	"roomw":320,
-	"bd_color":"457C18",
+	"bd_color":"639E33",
 	"roomh":180,
-	"camh":620,
-	"curlyri":"4",
+	"camh":380,
+	"curlyri":"2",
 	"layers":[
 		{
 			"group":"a",
@@ -354,7 +354,6 @@
 		},
 		{
 			"group":"_lyr_bs",
-			"locked":1,
 			"wd":320,
 			"visible":0,
 			"spriteList":[{
@@ -391,7 +390,7 @@
 			"group":"_lyr_bs",
 			"locked":1,
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"objinit":»{"group": "a"}«,
 				"x":160,
@@ -425,5 +424,5 @@
 	],
 	"last_ob_flt":"rob",
 	"last_sp_flt":"solid",
-	"camx":-323.777351
+	"camx":-96.726168
 }
