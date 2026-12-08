@@ -742,6 +742,9 @@ class oTrigger extends oBaseObject {
 		this.whotriggered = null;
 		this.inTrigger = false;
 		this.triggered = false;
+		// set on a trigger that is not to fire again when its room or layer is switched back on
+		// or the player arrives on it from another room
+		this.no_trig_on_reenter = 0;
 		this.offsetToTriggerer = false;
 		this.offx = 0;
 		this.offy = -10;

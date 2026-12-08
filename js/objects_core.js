@@ -706,6 +706,8 @@ class oLyrDoor extends oIaBgObject {
 		// for coming in from other rooms
 		this.inTrigger = 0;
 		this.triggered = 0;
+		// a door is not to send the player through again when its room is come back to
+		this.no_trig_on_reenter = 1;
 		this.open_sensor = undefined;
 		this.sense_on = null;
 		this.manual_override = 0;

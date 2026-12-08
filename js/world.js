@@ -729,12 +729,18 @@ class World {
 
 	// Switches a layer on or off, or with no switch given just brings its objects in line with
 	// the room and layer. Each object is on only when the room, the layer and the object are.
-	// Triggers keep their state, so one never fires again until the guy leaves and comes back in.
+	// A trigger that ends up on forgets that someone was inside it, unless it is one that is not
+	// to fire again on coming back, so one the player is standing in fires again, as when a room
+	// is come back to.
 	layerSetEnabled(lyr, enabled) {
 		if (enabled !== undefined) lyr.disabled = enabled ? 0 : 1;
 		for (const spr of lyr.lsprites) {
 			if (!(spr instanceof oBaseObject)) continue;
 			this.updateActive(spr);
+			if (spr.active && spr.inTrigger !== undefined && !spr.no_trig_on_reenter) {
+				spr.inTrigger = false;
+				spr.triggered = false;
+			}
 		}
 	}
 
@@ -1248,8 +1254,9 @@ class World {
 
 		if (enterato) {
 			this.moveObjToLayer(guy, enterato.mylayer.name, undefined);
-			// coming in standing in a trigger counts as already in it
-			if (enterato.inTrigger !== undefined) {
+			// coming in standing in a trigger counts as already in it, only for a trigger that
+			// is not to fire again on coming back
+			if (enterato.inTrigger !== undefined && enterato.no_trig_on_reenter) {
 				enterato.inTrigger = 1;
 				enterato.triggered = 1;
 				enterato.whotriggered = guy;
