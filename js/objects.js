@@ -652,7 +652,8 @@ class oInvNone extends oIaBgObject {
 }
 mixin(oInvNone, Pickupable);
 
-// A climbable strip laid over a ladder or vines picture, hidden as in the original.
+// A climbable strip, hidden as in the original: a plain one is laid over art drawn elsewhere, and
+// kinds that carry their own picture turn drawing back on.
 class oClimbableObj extends oBgObject {
 	constructor() {
 		super();

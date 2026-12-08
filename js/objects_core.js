@@ -655,7 +655,23 @@ class oCrateMetal extends oIaObject {
 	}
 }
 
-class oLadder extends oClimbableObj {}
+// The plain climbable is a hidden strip laid over art drawn elsewhere. Ladders and vines carry
+// their own picture, so they turn drawing back on.
+class oLadder extends oClimbableObj {
+	constructor() {
+		super();
+		this.visible = true;
+	}
+}
+
+// Vines climb like a ladder but also let you move sideways while on them.
+class oVines extends oClimbableObj {
+	constructor() {
+		super();
+		this.visible = true;
+		this.twoway = false;
+	}
+}
 
 // A rope to hang from; the player hanging on it is kept on its middle.
 class oRope extends oBgObject {

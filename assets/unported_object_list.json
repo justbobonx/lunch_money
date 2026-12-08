@@ -136,7 +136,6 @@
 		"oTxtFldSpriteFilter": "oTextField",
 		"oTxtObjInit": "oTextField",
 		"oTxtObjProp": "oTextField",
-		"oVines": "oClimbableObj",
 		"oWallFaller": "oGround",
 		"oZap": null,
 		"o_le_sprite_sel": "oLeGuiObj",
