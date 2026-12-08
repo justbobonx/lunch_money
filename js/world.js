@@ -28,7 +28,8 @@ const WORLD_SCRIPTS_FILE = ROOM_DIR + WORLD_NAME + "_scripts.dat";
 const WORLD_GOALS_FILE = ROOM_DIR + WORLD_NAME + "_golas.dat";
 // where the debug overlay remembers being on or off between visits
 const DEBUG_OVERLAY_KEY = "lunch_money_debug_overlay";
-const ROOM_OBJECT_DEFS_SUFFIX = "_obj_defs.dat";
+// the room setting that names a room's object settings file, beside the room files
+const ROOM_OBJ_DEFS_FILE_KEY = "obj_defs_file";
 
 // The room play starts in. It overrides the world file's own start room, which is kept as the
 // fallback for a world that has no room of this name.
@@ -113,7 +114,7 @@ class Room {
 		this.last_layer_st = null;
 		// the room file's text, read before play so switching rooms needs no waiting
 		this.text = null;
-		// the room's object settings file text, when it has one
+		// the room's object settings file text, when it names one and it reads
 		this.objDefsText = null;
 		// set when the file was read again for the editor after the room was built, so the next
 		// time the player enters it the built copy goes and it is built again from the new file
@@ -204,9 +205,9 @@ class World {
 	// ------------------------------------------------------------ files
 
 	// Reads the world: its room list, every file in its object folders, the object parents, the world's
-	// script and goal files, then every room's file and object settings, so switching rooms needs no
-	// waiting. Optional files are always asked for, and one that won't read counts as absent. Each
-	// object file counts on the progress as it arrives.
+	// script and goal files, then every room's file and the object settings file it names, so switching
+	// rooms needs no waiting. The optional world files are always asked for, and one that won't read
+	// counts as absent. Each object file counts on the progress as it arrives.
 	// Gives back the text of the room play starts in so the sprites it places can be loaded first,
 	// every other room's sprites load when it is entered.
 	async loadFiles(readText, startName, loadScript, progress) {
@@ -287,7 +288,7 @@ class World {
 		await Promise.all(this.rooms.map(async (rm) => {
 			rm.text = await tryRead(ROOM_DIR + "room_" + rm.name + ".dat");
 			if (rm.text === null) console.log("room file missing: " + rm.name);
-			rm.objDefsText = await tryRead(ROOM_DIR + rm.name + ROOM_OBJECT_DEFS_SUFFIX);
+			await this.readObjectDefs(rm);
 		}));
 
 		const start = this.rooms[this.findRoomIndex(startName !== undefined ? startName : START_ROOM_NAME)];
@@ -305,7 +306,36 @@ class World {
 		} catch (e) {
 			console.warn("room " + rm.name + " could not be read again, using the copy in memory", e);
 		}
+		await this.readObjectDefs(rm);
 		await Sprites.ensure(this.roomSpriteNames(rmi));
+	}
+
+	// Reads the object settings file a room's file names, if it names one, so a room that names none
+	// never asks for a file. A named file that won't read is left out, with one warning naming the
+	// room and the file.
+	async readObjectDefs(rm) {
+		const file = this.objectDefsFile(rm);
+		rm.objDefsFile = file;
+		rm.objDefsText = null;
+		if (file === null) return;
+		try {
+			rm.objDefsText = await this.readText(ROOM_DIR + file);
+		} catch (e) {
+			console.warn("room " + rm.name + " names the object settings file " + ROOM_DIR + file + ", which could not be read");
+		}
+	}
+
+	// The object settings file named by a room's file, or none when it names none or can't be read.
+	objectDefsFile(rm) {
+		if (rm.text === null || rm.text === undefined) return null;
+		let smap;
+		try {
+			smap = this.parseRoom(rm.text);
+		} catch (e) {
+			return null;
+		}
+		const file = smap !== null && typeof smap === "object" ? smap[ROOM_OBJ_DEFS_FILE_KEY] : undefined;
+		return typeof file === "string" && file !== "" ? file : null;
 	}
 
 	// Every sprite name a room's file places, for loading before the room is entered.
@@ -544,7 +574,7 @@ class World {
 	// Reads a room's object settings file, which adds to the settings of earlier rooms.
 	loadObjectDefs(rm) {
 		if (rm.objDefsText === null || rm.objDefsText === undefined) return;
-		const defs = this.parseHandWritten(rm.objDefsText, rm.name + ROOM_OBJECT_DEFS_SUFFIX);
+		const defs = this.parseHandWritten(rm.objDefsText, ROOM_DIR + rm.objDefsFile);
 		if (defs) Object.assign(this.object_defs, defs);
 	}
 

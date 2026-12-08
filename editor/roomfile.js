@@ -7,7 +7,7 @@
 // gains takes its place from this; keys a file already has keep the order the file gave them.
 const ED_KEY_ORDERS = {
 	room: ["layer_groups", "camy", "camw", "roomw", "bd_color", "roomh", "camh", "grid_lock", "layers", "grid_size",
-		"curlyri", "last_ob_flt", "last_sp_flt", "autogen_boundry_layers", "room_init", "camx"],
+		"curlyri", "last_ob_flt", "last_sp_flt", "autogen_boundry_layers", "room_init", "obj_defs_file", "camx"],
 	layer: ["disabled", "group", "locked", "wd", "loop_x", "plx_y", "visible", "zsort", "spriteList", "loop_y", "plx_x",
 		"name", "gui"],
 	entry: ["ang", "exoffx", "spd", "play_type", "objinit", "ifr", "alpha", "tiledx", "x", "tile_loop", "col", "groups", "y_sc",
@@ -360,7 +360,9 @@ const EdFile = {
 			grid_size: { v: room.grid_size, assumed: ED_FILE_DEFAULT_GRID },
 			bd_color: { v: room.bd_color },
 			autogen_boundry_layers: { v: room.autogen },
-			room_init: { v: room.room_init !== undefined ? room.room_init : ED_EMPTY_BLOCK, block: true, assumed: ED_EMPTY_BLOCK, fresh: room.initFresh }
+			room_init: { v: room.room_init !== undefined ? room.room_init : ED_EMPTY_BLOCK, block: true, assumed: ED_EMPTY_BLOCK, fresh: room.initFresh },
+			// the room's object settings file, left out while the room names none
+			obj_defs_file: { v: room.obj_defs_file ? room.obj_defs_file : undefined }
 		});
 		return this.write(tree);
 	},

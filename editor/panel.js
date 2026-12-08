@@ -45,6 +45,20 @@ const ED_PANEL_ERROR_COLOR = "#ff6666";
 // what a value the open things differ in shows
 const ED_PANEL_MIXED_TEXT = "mixed";
 
+// The code boxes of the block half: one indent step, counted in spaces, which is one tab since
+// the data files indent with tabs; and their colours for quoted text, numbers, the words true, false
+// and null, keys, brackets, the fold arrows, a found matching bracket, selected text and the caret.
+const ED_PANEL_CODE_TAB = 4;
+const ED_PANEL_CODE_STRING_COLOR = "#99dd88";
+const ED_PANEL_CODE_NUMBER_COLOR = "#ffcc66";
+const ED_PANEL_CODE_KEYWORD_COLOR = "#ff88cc";
+const ED_PANEL_CODE_KEY_COLOR = "#88ccff";
+const ED_PANEL_CODE_BRACKET_COLOR = "#aaaabb";
+const ED_PANEL_CODE_FOLD_COLOR = "#8888a0";
+const ED_PANEL_CODE_MATCH_COLOR = "#ffff33";
+const ED_PANEL_CODE_SELECT_COLOR = "#2e3a5c";
+const ED_PANEL_CODE_CARET_COLOR = "#ffff33";
+
 // the kinds of layer group, as the player knows them
 const ED_PANEL_GROUP_TYPES = [
 	{ v: LGT_NON, label: "none" },
@@ -233,7 +247,11 @@ const ED_PANEL_KINDS = {
 			// left it off, so a room never saved with it on keeps its file as it was
 			{ key: "autogen", label: "auto bounds", type: "check", get: (r) => (r.autogen ? 1 : 0), set: (r, v) => {
 				r.autogen = v || r.data.autogen_boundry_layers ? v : r.data.autogen_boundry_layers;
-			} }
+			} },
+			// the object settings file beside the room files that adds to the room's objects; empty
+			// leaves it out, so the room loads no such file
+			{ key: "obj_defs_file", label: "object settings file", type: "text",
+				get: (r) => (r.obj_defs_file !== undefined ? String(r.obj_defs_file) : ""), set: (r, v) => { r.obj_defs_file = v === "" ? undefined : v; } }
 		],
 		holders: (ts) => ts,
 		getBlock: (r) => r.room_init,
@@ -337,7 +355,33 @@ const EdPanel = {
 			+ "#ed_panel button:hover, #ed_panel button:focus { color: " + ED_PANEL_FOCUS_COLOR + "; border-color: " + ED_PANEL_FOCUS_COLOR + "; }\n"
 			+ "#ed_panel textarea { display: block; width: 100%; resize: both; white-space: pre; tab-size: 4; }\n"
 			+ "#ed_panel textarea.big { grid-column: 1 / -1; }\n"
-			+ "#ed_panel .rowend { grid-column: 3; }\n";
+			+ "#ed_panel .rowend { grid-column: 3; }\n"
+			// The code boxes: the panel's font, size, line height and unsmoothed drawing, its text and
+			// back colours, no border of their own, the resize corner of the plain text boxes, a gutter
+			// in the panel's colours, and the colouring of the text, the fold arrows and a matching bracket.
+			+ "#ed_panel .CodeMirror { box-sizing: border-box; width: 100%; resize: both; overflow: hidden;"
+			+ " background: transparent; color: " + ED_PANEL_TEXT_COLOR + "; border: 0; border-bottom: " + p + " solid " + ED_PANEL_LINE_COLOR + ";"
+			+ " font-family: \"" + ED_PANEL_FONT_NAME + "\", monospace; font-size: " + px(ED_PANEL_FONT_PX) + "; line-height: " + px(ED_PANEL_LINE_H) + ";"
+			+ " -webkit-font-smoothing: none; -moz-osx-font-smoothing: grayscale; font-smooth: never; text-rendering: optimizeSpeed; }\n"
+			+ "#ed_panel .CodeMirror.raw { height: " + px(ED_PANEL_LINE_H * ED_PANEL_RAW_ROWS) + "; }\n"
+			+ "#ed_panel .CodeMirror.big { grid-column: 1 / -1; height: " + px(ED_PANEL_LINE_H * ED_PANEL_VALUE_ROWS) + "; }\n"
+			+ "#ed_panel .CodeMirror-focused { border-bottom-color: " + ED_PANEL_FOCUS_COLOR + "; background: " + ED_PANEL_FOCUS_BACK + "; }\n"
+			+ "#ed_panel .CodeMirror-lines { padding: " + px(1) + " 0; }\n"
+			+ "#ed_panel .CodeMirror pre.CodeMirror-line, #ed_panel .CodeMirror pre.CodeMirror-line-like { padding: 0 " + px(1) + "; }\n"
+			+ "#ed_panel .CodeMirror-gutters { background: transparent; border-right: " + p + " solid " + ED_PANEL_LINE_COLOR + "; }\n"
+			+ "#ed_panel .CodeMirror-scrollbar-filler, #ed_panel .CodeMirror-gutter-filler { background: transparent; }\n"
+			+ "#ed_panel .CodeMirror-cursor { border-left: " + p + " solid " + ED_PANEL_CODE_CARET_COLOR + "; }\n"
+			+ "#ed_panel .CodeMirror-selected, #ed_panel .CodeMirror-focused .CodeMirror-selected,"
+			+ " #ed_panel .CodeMirror-line::selection, #ed_panel .CodeMirror-line > span::selection,"
+			+ " #ed_panel .CodeMirror-line > span > span::selection { background: " + ED_PANEL_CODE_SELECT_COLOR + "; }\n"
+			+ "#ed_panel .CodeMirror .cm-string { color: " + ED_PANEL_CODE_STRING_COLOR + "; }\n"
+			+ "#ed_panel .CodeMirror .cm-number { color: " + ED_PANEL_CODE_NUMBER_COLOR + "; }\n"
+			+ "#ed_panel .CodeMirror .cm-atom, #ed_panel .CodeMirror .cm-keyword { color: " + ED_PANEL_CODE_KEYWORD_COLOR + "; }\n"
+			+ "#ed_panel .CodeMirror .cm-property { color: " + ED_PANEL_CODE_KEY_COLOR + "; }\n"
+			+ "#ed_panel .CodeMirror .cm-bracket { color: " + ED_PANEL_CODE_BRACKET_COLOR + "; }\n"
+			+ "#ed_panel .CodeMirror-foldgutter-open, #ed_panel .CodeMirror-foldgutter-folded { color: " + ED_PANEL_CODE_FOLD_COLOR + "; }\n"
+			+ "#ed_panel .CodeMirror-foldmarker { color: " + ED_PANEL_CODE_FOLD_COLOR + "; text-shadow: none; font-family: inherit; line-height: inherit; }\n"
+			+ "#ed_panel div.CodeMirror span.CodeMirror-matchingbracket { color: " + ED_PANEL_CODE_MATCH_COLOR + "; text-decoration: underline; }\n";
 		document.head.appendChild(style);
 
 		const el = this.el = document.createElement("div");
@@ -370,11 +414,19 @@ const EdPanel = {
 		this.spriteList = part("datalist", "");
 		this.spriteList.id = "ed_panel_sprites";
 		document.body.appendChild(el);
+		// a code box whose size changes, by its resize corner or the window, is laid out again
+		if (typeof ResizeObserver !== "undefined") {
+			new ResizeObserver(() => this.refreshCodeBoxes()).observe(el);
+		}
+		window.addEventListener("resize", () => { if (this.isOpen) this.refreshCodeBoxes(); });
 
 		// escape cancels the big box on a table value if one is open, otherwise closes the panel
 		// and drops a change still being typed
 		window.addEventListener("keydown", (e) => {
 			if (!this.isOpen || e.key !== "Escape") return;
+			// inside a code box of the whole block text escape is left to the code editor, so the panel
+			// stays open
+			if (this.bigEdit === null && e.target instanceof Element && e.target.closest(".CodeMirror") !== null) return;
 			e.preventDefault();
 			e.stopImmediatePropagation();
 			if (this.bigEdit !== null) {
@@ -420,6 +472,7 @@ const EdPanel = {
 		this.table(null);
 		if (this.dragSpot !== null) this.placeAt(this.dragSpot.left, this.dragSpot.top);
 		else this.placeAt(x + ED_PANEL_OFFSET_X, y + ED_PANEL_OFFSET_Y);
+		this.refreshCodeBoxes();
 	},
 
 	// Puts the panel at a page spot, kept inside the window.
@@ -452,6 +505,7 @@ const EdPanel = {
 		if (this.drag === null) return;
 		this.drag = null;
 		if (this.title.hasPointerCapture(e.pointerId)) this.title.releasePointerCapture(e.pointerId);
+		this.refreshCodeBoxes();
 	},
 
 	// Closes, putting on or dropping a change still being typed.
@@ -492,6 +546,48 @@ const EdPanel = {
 		}
 	},
 
+	// Lays every code box in the panel out again, after the panel is shown, moved or resized, since
+	// the code editor measures its text only when asked once it has a size.
+	refreshCodeBoxes() {
+		for (const w of this.el.querySelectorAll(".CodeMirror")) w.CodeMirror.refresh();
+	},
+
+	// Turns a plain text box of the block half into a code box with coloured text, fold arrows in a
+	// gutter and matching brackets shown, when the code editor library is loaded; without it the
+	// plain text box stays as it is. The code box sits in the plain box's place, keeps the plain
+	// box's text up to date as it is typed so the same commit reads it, marks it changed, puts it on
+	// with control enter or when it loses the focus, and takes the focus when the plain box is asked
+	// for it. Tab and the other editing keys are the code editor's own, in both boxes.
+	codeBox(area, go, big) {
+		if (typeof CodeMirror === "undefined") return;
+		// control enter puts the text on, as in the plain text box; every other key is the code
+		// editor's own
+		const extraKeys = { "Ctrl-Enter": () => go(area), "Cmd-Enter": () => go(area) };
+		const cm = CodeMirror.fromTextArea(area, {
+			mode: { name: "javascript", json: false },
+			lineNumbers: false,
+			gutters: ["CodeMirror-foldgutter"],
+			foldGutter: true,
+			matchBrackets: true,
+			indentWithTabs: true,
+			indentUnit: ED_PANEL_CODE_TAB,
+			tabSize: ED_PANEL_CODE_TAB,
+			lineWrapping: big,
+			extraKeys: extraKeys
+		});
+		const wrap = cm.getWrapperElement();
+		wrap.classList.add(big ? "big" : "raw");
+		cm.on("change", () => {
+			cm.save();
+			area.dataset.dirty = "1";
+		});
+		cm.on("blur", (editor, e) => {
+			cm.save();
+			if (!this.closing) go(e.relatedTarget);
+		});
+		area.focus = () => cm.focus();
+	},
+
 	// Swaps a table value's one line input for a big text box under that row, as wide as the panel.
 	// The box uses the same commit as the small input. Enter adds a line; control enter or leaving
 	// puts it on. The text put back by escape is what the box opened with.
@@ -509,6 +605,8 @@ const EdPanel = {
 		if (wasDirty) area.dataset.dirty = "1";
 		rm.classList.add("rowend");
 		rm.after(area);
+		this.codeBox(area, area.codeGo, true);
+		this.refreshCodeBoxes();
 		edit.el = area;
 		this.bigEdit = { inline: input, area: area, rm: rm, edit: edit, original: text };
 		area.focus();
@@ -523,6 +621,9 @@ const EdPanel = {
 		b.inline.value = b.original;
 		b.rm.classList.remove("rowend");
 		b.rm.before(b.inline);
+		// the code box, when the plain box was turned into one, sits right after it
+		const wrap = b.area.nextElementSibling;
+		if (wrap !== null && wrap.classList.contains("CodeMirror")) wrap.remove();
 		b.area.remove();
 		b.edit.el = b.inline;
 		b.inline.focus();
@@ -759,6 +860,8 @@ const EdPanel = {
 			input.addEventListener("blur", (e) => {
 				if (!this.closing) go(e.relatedTarget);
 			});
+			// once the box is in the panel, since the code box is put in right after it
+			if (tag === "textarea") input.codeGo = go;
 			return input;
 		};
 		const note = (text, cls) => {
@@ -797,6 +900,7 @@ const EdPanel = {
 			});
 			ta.rows = ED_PANEL_RAW_ROWS;
 			block.appendChild(ta);
+			this.codeBox(ta, ta.codeGo, false);
 			note("control enter or leaving puts it on; empty removes the block", "note");
 		} else {
 			if (unread.length > 0) note("can't read the block of " + unread.map(name).join(", ") + "; left alone, see its text", "msg");
@@ -930,6 +1034,7 @@ const EdPanel = {
 			const back = block.querySelector("[data-slot=\"" + CSS.escape(slot) + "\"]");
 			if (back !== null) back.focus();
 		}
+		this.refreshCodeBoxes();
 	},
 
 	// The keys offered for adding, with a value to show: those the open things' lists hold across

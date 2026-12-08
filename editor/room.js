@@ -46,6 +46,8 @@ const EdRoom = {
 			autogen: smap.autogen_boundry_layers,
 			room_init: smap.room_init,
 			initFresh: false,
+			// the object settings file the room names, beside the room files, if any
+			obj_defs_file: smap.obj_defs_file,
 			layers: [],
 			lgroups: {},
 			objGroups: {},
