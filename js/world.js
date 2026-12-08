@@ -14,12 +14,13 @@ const DEFAULT_WORLD = { rooms: [{ name: "TestDev" }], startroomi: 0 };
 // A generated list gives every original object's parent.
 const UNPORTED_OBJECT_FILE = "assets/unported_object_list.json";
 
-// The world file names the object folders it uses, and every world also loads these, the objects
-// placed in rooms only as marks for loading and editing. A generated list says which files each
-// folder under the object directory holds, since the page cannot list a folder either.
+// The world file names the object folders it uses, and every world also loads these: the objects
+// placed in rooms only as marks for loading and editing, and the shared objects any game can use.
+// A generated list says which files each folder under the object directory holds, since the page
+// cannot list a folder either.
 const OBJECT_DIR = "objects/";
 const OBJECT_FILE_LIST = OBJECT_DIR + "object_file_map.json";
-const ALWAYS_OBJECT_FOLDERS = ["editor"];
+const ALWAYS_OBJECT_FOLDERS = ["editor", "common"];
 
 // The original's name for the world, which names its script and goal files.
 // The goal file keeps the original's spelling.

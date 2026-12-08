@@ -1,4 +1,8 @@
 {
+	"common": [
+		"oSpriteField.js",
+		"oStars.js"
+	],
 	"editor": [
 		"oGuyPlacer.js"
 	],
@@ -16,9 +20,10 @@
 		"oBird.js",
 		"oBoxfall.js",
 		"oDoggie.js",
+		"oGolf.js",
 		"oGrumble.js",
+		"oSetPieces.js",
 		"oSnow.js",
-		"oStars.js",
 		"oTank.js"
 	],
 	"puzzleBox": [
