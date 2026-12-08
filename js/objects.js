@@ -652,9 +652,11 @@ class oInvNone extends oIaBgObject {
 }
 mixin(oInvNone, Pickupable);
 
+// A climbable strip laid over a ladder or vines picture, hidden as in the original.
 class oClimbableObj extends oBgObject {
 	constructor() {
 		super();
+		this.visible = false;
 		this.climbable = true;
 		this.jumpoff = true;
 		this.twoway = true;

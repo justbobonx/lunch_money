@@ -155,6 +155,26 @@ class oBlankGr extends oGround {
 	}
 }
 
+// Hidden ground top down characters can walk up onto when it is not much taller than they are,
+// and stand on. Its height comes from the room.
+class oGroundStandable extends oGround {
+	constructor() {
+		super();
+		this.visible = false;
+		this.standonable = 1;
+	}
+}
+
+// A hidden cliff edge top down: walking down into it drops you off it, and it never blocks
+// movement any other way.
+class oFallWall extends oGround {
+	constructor() {
+		super();
+		this.visible = false;
+		this.thruable = true;
+	}
+}
+
 // The bounds of an edge area, which is only for looks: the area's box, hidden ground as in the original.
 class oEdgeGroup extends oBlankGr {}
 oEdgeGroup.defaultSprite = "sBlankGn";
