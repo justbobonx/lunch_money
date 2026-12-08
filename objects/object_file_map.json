@@ -1,5 +1,6 @@
 {
 	"common": [
+		"oGuySide.js",
 		"oSpriteField.js",
 		"oStars.js"
 	],
@@ -24,7 +25,8 @@
 		"oGrumble.js",
 		"oSetPieces.js",
 		"oSnow.js",
-		"oTank.js"
+		"oTank.js",
+		"oTemSide.js"
 	],
 	"puzzleBox": [
 		"oPuzBox.js"

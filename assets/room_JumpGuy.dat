@@ -154,7 +154,7 @@
 				"name":"18B599"
 			},{
 				"objinit":»{
-				  "objtype": "oCharSide",
+				  "objtype": "oGuySide",
 				  "mainchar": 1,
 				  "skin": "guy"
 				} «,

@@ -1480,7 +1480,7 @@
 				"name":"ofm_bt_start_spot"
 			},{
 				"objinit":»{
-					"objtype": "oSdCharBeeTree",
+					"objtype": "oTemSideBee",
 					"mainchar": 1				  
 				}«,
 				"x":105,

@@ -49,7 +49,11 @@ const ENGINE_OR_DEAD_OBJECTS = [
 	"oStart",
 	"obs_oCheckPoint"
 ];
-const NOT_LISTED_OBJECTS = EDITOR_ONLY_OBJECTS.concat(ENGINE_OR_DEAD_OBJECTS);
+// original classes ported under other names, never offered under their own
+const RENAMED_OBJECTS = [
+	"oSdCharBeeTree"
+];
+const NOT_LISTED_OBJECTS = EDITOR_ONLY_OBJECTS.concat(ENGINE_OR_DEAD_OBJECTS, RENAMED_OBJECTS);
 const OUT_FILE = "assets/editor_objects.json";
 // where the port's classes are found: its core files and its object folders
 const PORT_DIRS = ["js", "objects"];

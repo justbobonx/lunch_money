@@ -4,6 +4,11 @@
 // Inventory: rows of the full inventory screen unless set, and what a drop passes on from the
 // owner, a push onward and side on a lift.
 const INV_DEFAULT_ROWS = 2;
+// The full inventory screen's backing when the owner gives none.
+const INV_DEFAULT_BG = "s_inv_bg";
+// A player character's inventory: how many places it has and the rows of its full screen.
+const CHAR_INV_SIZE = 12;
+const CHAR_INV_ROWS = 3;
 const INV_DROP_PUSH = 0.3;
 const INV_DROP_LIFT = 0.2;
 // The quick pick wheel: updates the item button is held before it opens, the distance between
@@ -145,8 +150,9 @@ class Inventory {
 		this.h = INV_DEFAULT_ROWS;
 		this.w = Math.ceil(size / this.h);
 		// the full inventory screen's backing sprite
-		this.bg = bg;
+		this.bg = bg !== undefined ? bg : INV_DEFAULT_BG;
 		this.owner = owner;
+		// the label on the full inventory screen, see the label below when none is given
 		this.name = name;
 		// keeps its items out of play, for holders with no hand
 		this.stows = false;
@@ -161,6 +167,13 @@ class Inventory {
 		// the wheel is open, and how long the item button has been held
 		this.in_inv_sel = 0;
 		this.bdown_time = 0;
+	}
+
+	// The label on the full inventory screen: its own name, else the owner's skin, so a character
+	// with no name for its inventory shows a reminder to give it one, else the owner's name.
+	label() {
+		if (this.name !== undefined) return this.name;
+		return this.owner.skin !== undefined ? this.owner.skin : this.owner.name;
 	}
 
 	set_height(h) {
@@ -1343,6 +1356,11 @@ class oChar extends oActor {
 		// keeps the same facing, as in strafing
 		this.lockface = 0;
 		this.presenting = 0;
+
+		// the default backing, and labelled by the skin until a character names it
+		this.inv = new Inventory(CHAR_INV_SIZE, undefined, this);
+		this.inv.set_height(CHAR_INV_ROWS);
+		this.inv_list = this.inv.inv_list;
 	}
 
 	init() {

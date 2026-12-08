@@ -660,7 +660,7 @@
 				},
 				{
 					"objinit":»{
-					  "objtype": "oCharSide",
+					  "objtype": "oGuySide",
 					  "mainchar": 1,
 					  "skin": "guy"
 					} «,

@@ -46,7 +46,12 @@ ENGINE_OR_DEAD_OBJECTS = [
     "obs_oCheckPoint",
 ]
 
-NOT_LISTED_OBJECTS = EDITOR_ONLY_OBJECTS + ENGINE_OR_DEAD_OBJECTS
+# Original classes ported under other names, never listed under their own.
+RENAMED_OBJECTS = [
+    "oSdCharBeeTree",
+]
+
+NOT_LISTED_OBJECTS = EDITOR_ONLY_OBJECTS + ENGINE_OR_DEAD_OBJECTS + RENAMED_OBJECTS
 
 root = sys.argv[1]
 objects_dir = sys.argv[2] if len(sys.argv) > 2 else "/workspace/gm2_legacy/objects"

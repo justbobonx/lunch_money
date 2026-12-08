@@ -122,10 +122,6 @@ class oCharTopd extends oChar {
 		this.carryofy_run = [-1, -0, -1, -0];
 		this.carryofy_jump = -1;
 
-		this.inv = new Inventory(12, "s_inv_ofm_bag", this, "Tem");
-		this.inv.set_height(3);
-		this.inv_list = this.inv.inv_list;
-
 		this.climbobj = null;
 		this.cur_held_i = -1;
 		this.shadowSprite = null;

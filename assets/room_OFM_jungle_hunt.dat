@@ -559,7 +559,7 @@
 				"name":"18CCF6"
 			},{
 				"objinit":»{
-					"objtype": "oSdCharBeeTree",
+					"objtype": "oTemSideJungle",
 					"mainchar": 1,
 				  "skin": "tem",
 					"maxjumph": 2,

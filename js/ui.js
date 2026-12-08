@@ -397,7 +397,7 @@ class InventoryScreen {
 				w: INVSCR_PAD + inv.w * INVSCR_PITCH + INVSCR_OWNER_STEP + INVSCR_SIDE_STRIP,
 				h: INVSCR_PAD + Math.max(Math.ceil(inv.size / inv.w), INVSCR_MIN_ROWS) * INVSCR_PITCH,
 				spi: inv.owner.spi, ifr: inv.owner.ifr,
-				name: inv.name !== undefined ? inv.name : inv.owner.name
+				name: inv.label()
 			};
 		});
 

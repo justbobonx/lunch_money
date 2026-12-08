@@ -71,7 +71,7 @@
 			"visible":1,
 			"spriteList":[{
 				"objinit":»{
-				  "objtype": "oCharSide",
+				  "objtype": "oTemSide",
 				  "mainchar": 1,
 				  "skin": "tem",
 					"canFight":1
@@ -83,7 +83,7 @@
 				"name":"main_char"
 			},{
 				"objinit":»{
-				  "objtype": "oCharSide",
+				  "objtype": "oGuySide",
 				  "mainchar": 1,
 				  "skin": "guy",
 					"canFight":1

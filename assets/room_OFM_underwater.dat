@@ -731,7 +731,7 @@
 			"visible":1,
 			"spriteList":[{
 				"objinit":»{
-					"objtype": "oSdCharBeeTree",
+					"objtype": "oTemSideSea",
 					"mainchar": 1
 				}«,
 				"x":414,

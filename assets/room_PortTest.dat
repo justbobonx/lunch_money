@@ -294,7 +294,7 @@
 			"name":"a.",
 			"spriteList":[{
 				"objinit":»{
-					"objtype": "oCharSide",
+					"objtype": "oGuySide",
 					"mainchar": 1,
 					"skin": "guy"
 				}«,

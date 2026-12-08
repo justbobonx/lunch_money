@@ -95,7 +95,6 @@
 		"oPlanet": "oGround",
 		"oPole": "oWallFaller",
 		"oRedButton": "oIaObject",
-		"oSdCharBeeTree": "oCharSide",
 		"oSeaLurker": "oActor",
 		"oShark": "oIaBgObject",
 		"oSlime": "oGround",

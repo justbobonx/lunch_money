@@ -1,5 +1,7 @@
 // The side view player: running, jumping, climbing ladders, hanging on ledges,
 // swimming, diving, rolling, sliding and crawling, then the move and the look around.
+// Only the engine of it: each character is a class of its own in an object folder, setting its
+// skin and values and answering what is done to it. Its masks are all named from its skin.
 // A bug for bug port: odd checks in the original are kept and called out where they are.
 // Sound, effects, the inventory and scripts are later stages and go through the hooks.
 
@@ -20,8 +22,11 @@ const SWIM_BOOST_MARGIN = 0.05;
 class oCharSide extends oChar {
 	constructor() {
 		super();
-		this.skin = "guy";
-		this.skin_hang_wch = "guy_hang_wch";
+		// the masks for the room to stand up, for what is in reach to look at and for a ledge at
+		// hand height, named from the skin once the room has given its own
+		this.stand_mask = null;
+		this.look_mask = null;
+		this.skin_hang_wch = null;
 
 		this.ch_side = 1;
 		this.ch_topd = 0;
@@ -30,7 +35,6 @@ class oCharSide extends oChar {
 		this.lastRjV = 0;
 
 		this.otherstate = false;
-		this.giveup = false;
 
 		this.canHang = true;
 		this.canDive = true;
@@ -41,7 +45,6 @@ class oCharSide extends oChar {
 
 		this.canFight = 0;
 		this.punching = 0;
-		this.punch_bullter = "guy_punch_bullet";
 
 		this.jumping = 0;
 		this.jumped = 1;
@@ -97,8 +100,6 @@ class oCharSide extends oChar {
 		this.slide_fric = 0.1;
 		this.swim_fric = 0.025;
 
-		this.swim_top_dist = 4;
-
 		this.dead = false;
 
 		this.lookObjs = [];
@@ -112,12 +113,6 @@ class oCharSide extends oChar {
 		this.drop_offx = 3;
 		this.drop_offy = 4;
 
-		this.inv = new Inventory(12, "s_inv_ofm_bag", this, "Tem");
-		this.inv.set_height(3);
-		this.inv_list = this.inv.inv_list;
-
-		this.in_inv_sel = 0;
-
 		this.xmoving = 0;
 		this.ymoving = 0;
 
@@ -127,34 +122,23 @@ class oCharSide extends oChar {
 		this.cur_held_i = -1;
 	}
 
-	// sets the stand sprite, the last spot stood still to where it was placed, then the hang check mask for this skin
+	// sets the stand sprite, the last spot stood still to where it was placed, then the masks for this skin
 	init() {
 		super.init();
 		// last spot we stood still, for saving and restoring
 		this.lastsx = this.x;
 		this.lastsy = this.y;
-		this.skin_hang_wch = Sprites.exists(this.skin + "_hang_wch") ? this.skin + "_hang_wch" : null;
+		this.stand_mask = this.skin + "_stand";
+		this.look_mask = this.skin + "_ia_bb";
+		this.skin_hang_wch = this.skin + "_hang_wch";
 	}
 
-	// Explosions and hits kill the main player and knock this one.
-	// The knock direction mixes the hitter's sideways speed with our own vertical speed, as in the original.
-	acton(action, who) {
-		if (action === "explode" || action === "hit") {
-			const dir = pointDirection(who.x, who.y, this.x + who.xspd, this.y + this.yspd);
-			const forcex = lengthdirX(2, dir);
-			const forcey = lengthdirY(2, dir);
-			game.guy.kill(200, 10, [-2 + forcex, 2 + forcex], [-2 + forcey, 1 + forcey], 1, "sndSplat", this);
-			this.xspd += who.xspd / 2;
-			this.yspd += who.yspd / 2;
-		}
-	}
-
-	// Whether the main player can stand up here: nothing solid in the standing mask,
+	// Whether we can stand up here: nothing solid in the standing mask,
 	// or it is a one way floor, or we were already overlapping it.
 	// The last test uses the current mask again, not the standing one, as in the original.
 	checkOkToStand() {
-		const hobj = game.guy.instancePlace(game.guy.x, game.guy.y, oObject, "guy_stand");
-		return hobj === null || hobj.thruUp || game.guy.placeMeeting(game.guy.x, game.guy.y, hobj);
+		const hobj = this.instancePlace(this.x, this.y, oObject, this.stand_mask);
+		return hobj === null || hobj.thruUp || this.placeMeeting(this.x, this.y, hobj);
 	}
 
 	// Grabs a ledge when falling and pressing into a hangable wall, or a hangable
@@ -844,7 +828,7 @@ class oCharSide extends oChar {
 
 		// a hard landing kills
 		if (this.hitFloor && this.yspd > this.dropFallKillSpd) {
-			game.guy.kill(45, 3, 0, 0, 1, "sndSplat", this);
+			this.kill(45, 3, 0, 0, 1, "sndSplat");
 		}
 
 		// background things we are over, pits kill, the first pit stops the check
@@ -852,7 +836,7 @@ class oCharSide extends oChar {
 		this.instancePlaceList(this.x, this.y, oBgObject, overs, true);
 		for (const bo of overs) {
 			if (bo.constructor === oPit) {
-				game.guy.killTwoBursts(200, 60, [60, 120], [0.5, 0.7], [70, 110], [0.5, 1.5], 0, undefined, this);
+				this.killTwoBursts(200, 60, [60, 120], [0.5, 0.7], [70, 110], [0.5, 1.5], 0);
 				break;
 			}
 		}
@@ -882,9 +866,9 @@ class oCharSide extends oChar {
 		}
 
 		this.lookObjs.length = 0;
-		this.instancePlaceList(this.x, this.y, oIaObject, this.lookObjs, true, "guy_stand_ia_bb");
-		this.instancePlaceList(this.x, this.y, oIaBgObject, this.lookObjs, true, "guy_stand_ia_bb");
-		this.instancePlaceList(this.x, this.y, oActor, this.lookObjs, true, "guy_stand_ia_bb");
+		this.instancePlaceList(this.x, this.y, oIaObject, this.lookObjs, true, this.look_mask);
+		this.instancePlaceList(this.x, this.y, oIaBgObject, this.lookObjs, true, this.look_mask);
+		this.instancePlaceList(this.x, this.y, oActor, this.lookObjs, true, this.look_mask);
 
 		this.curlooki = 0;
 		for (; this.curlooki < this.lookObjs.length; this.curlooki++) {
@@ -928,4 +912,3 @@ class oCharSide extends oChar {
 		this.update_sprite();
 	}
 }
-oCharSide.defaultSprite = "guy_stand";

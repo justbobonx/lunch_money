@@ -157,7 +157,7 @@
 				"name":"18D632"
 			},{
 				"objinit":»{
-				  "objtype": "oCharSide",
+				  "objtype": "oGuySide",
 				  "mainchar": 1,	
 				  "skin": "guy",
 					"canFight":1,
