@@ -1,0 +1,114 @@
+{
+	"layer_groups":{
+		"a":{
+			"bgcolor":"",
+			"folded":0,
+			"size":4,
+			"visible":0,
+			"pre_grp_vis":1,
+			"type":1,
+			"name":"a",
+			"colheaderi":0
+		}
+	},
+	"camy":0,
+	"camw":640,
+	"roomw":480,
+	"bd_color":"000000",
+	"roomh":270,
+	"camh":400,
+	"grid_lock":1,
+	"layers":[
+		{
+			"group":"a",
+			"wd":320,
+			"visible":1,
+			"spriteList":[],
+			"name":"a.bd"
+		},
+		{
+			"group":"a",
+			"wd":320,
+			"visible":1,
+			"spriteList":[{
+				"x":156,
+				"y_sc":1.875,
+				"x_sc":7.5,
+				"isobj":"oFloor",
+				"y":216,
+				"spi":"sFloor",
+				"name":"18E037"
+			},{
+				"x":396,
+				"y_sc":3,
+				"x_sc":3.75,
+				"isobj":"oFloor",
+				"y":180,
+				"spi":"sFloor",
+				"name":"18E038"
+			},{
+				"x":36,
+				"y_sc":3,
+				"x_sc":3.75,
+				"isobj":"oFloor",
+				"y":180,
+				"spi":"sFloor",
+				"name":"18E039"
+			},{
+				"x":276,
+				"y_sc":3.75,
+				"x_sc":0.375,
+				"isobj":"oFloor",
+				"y":132,
+				"spi":"sFloor",
+				"name":"18E03A"
+			}],
+			"name":"a.bg"
+		},
+		{
+			"group":"a",
+			"wd":320,
+			"visible":1,
+			"spriteList":[{
+				"objinit":»{
+				  "objtype": "oCharSide",
+				  "mainchar": 1,
+				  "skin": "tem",
+					"canFight":1
+				} «,
+				"x":216,
+				"isobj":"oGuyPlacer",
+				"y":168,
+				"spi":"_guy_placer",
+				"name":"main_char"
+			},{
+				"objinit":»{
+				  "objtype": "oCharSide",
+				  "mainchar": 1,
+				  "skin": "guy",
+					"canFight":1
+				} «,
+				"x":336,
+				"isobj":"oGuyPlacer",
+				"y":168,
+				"spi":"_guy_placer",
+				"name":"main_char_1"
+			}],
+			"name":"a."
+		},
+		{
+			"group":"a",
+			"wd":320,
+			"visible":1,
+			"spriteList":[],
+			"name":"a.fg"
+		}
+	],
+	"grid_size":12,
+	"curlyri":"2",
+	"last_ob_flt":"floor",
+	"last_sp_flt":"flower",
+	"autogen_boundry_layers":0,
+	"room_init":»{}«,
+	"camx":0
+}

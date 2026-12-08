@@ -73,6 +73,18 @@
 	},{
 		"name":"CityScape",
 		"index":23
+	},{
+		"name":"EndlessAdv",
+		"index":24
+	},{
+		"name":"EndlessAdv_pre24grid",
+		"index":25
+	},{
+		"name":"getem",
+		"index":26
+	},{
+		"name":"OutForMilk-z",
+		"index":27
 	}],
 	"camy":-10,
 	"camw":416,
