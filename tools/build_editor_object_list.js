@@ -2,18 +2,40 @@
 // Writes assets/editor_objects.json, every object the level editor's picker offers with the sprite
 // it shows, because the page cannot read the original project. It takes each original object's own
 // sprite and offers every class the port has, in its core files or its object folders, whatever
-// original folder the object sat in. The original editor's and level player's own folders are only
-// left out for objects the port has no class for, so the editor's own machinery stays out while
-// marks placed in rooms, such as the player start, stay in. Classes the original lacks come with no
-// sprite of their own. Run it again when objects are added.
+// original folder the object sat in. The original editor's own classes, its player and its test
+// scrap are always left out, named in the list below, while marks placed in rooms, such as the
+// player start, stay in. Classes the original lacks come with no sprite of their own. Run it again
+// when objects are added.
 //
 // usage: node tools/build_editor_object_list.js <gm2_legacy dir> [<lunch_money dir>]
 
 const fs = require("fs");
 const path = require("path");
 
-// original folders whose objects belong to the editor itself rather than to rooms, unless ported
-const SKIPPED_FOLDERS = /levelEditor|levelPlayer/;
+// the original level editor's own classes, its player and its test scrap, which the new editor
+// does not use and no room places
+const EDITOR_ONLY_OBJECTS = [
+	"oLevelEditor",
+	"oLevelPlayer",
+	"oLeGuiObj",
+	"oLeButton",
+	"OLeBtnAlign",
+	"OLeBtnLyrConfig",
+	"oLeGrabber",
+	"oLeGrabRoter",
+	"oLeMouse",
+	"olePathPoint",
+	"oleSpriteHolder",
+	"o_le_sprite_sel",
+	"sLeListSelect",
+	"oTextField",
+	"oTxtFldLayer",
+	"oTxtFldRoom",
+	"oTxtFldSpriteFilter",
+	"oTxtObjInit",
+	"oTxtObjProp",
+	"oRotTest"
+];
 const OUT_FILE = "assets/editor_objects.json";
 // where the port's classes are found: its core files and its object folders
 const PORT_DIRS = ["js", "objects"];
@@ -45,10 +67,7 @@ for (const name of fs.readdirSync(gmObjects)) {
 	const yy = path.join(gmObjects, name, name + ".yy");
 	if (!fs.existsSync(yy)) continue;
 	const text = fs.readFileSync(yy, "utf8");
-	// the folder is the last parent named by a folder path, the sprite the one named under its id
-	const folders = [...text.matchAll(/"parent":\s*\{[^}]*"path":\s*"(folders\/[^"]*)"/g)];
-	const folder = folders.length > 0 ? folders[folders.length - 1][1] : "";
-	if (SKIPPED_FOLDERS.test(folder) && !ported.has(name)) {
+	if (EDITOR_ONLY_OBJECTS.includes(name)) {
 		skipped++;
 		continue;
 	}

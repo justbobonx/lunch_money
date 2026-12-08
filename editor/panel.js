@@ -44,6 +44,12 @@ const ED_PANEL_SPECIAL_COLOR = "#ffaa55";
 const ED_PANEL_ERROR_COLOR = "#ff6666";
 // what a value the open things differ in shows
 const ED_PANEL_MIXED_TEXT = "mixed";
+// how far the wheel steps a number field: a notch, with shift a finer one, with control a coarser
+// one; the sum is rounded to this many decimals so tenths do not gather stray digits
+const ED_PANEL_WHEEL_STEP = 1;
+const ED_PANEL_WHEEL_FINE = 0.1;
+const ED_PANEL_WHEEL_COARSE = 10;
+const ED_PANEL_WHEEL_DECIMALS = 6;
 
 // The code boxes of the block half: one indent step, counted in spaces, which is one tab since
 // the data files indent with tabs; and their colours for quoted text, numbers, the words true, false
@@ -128,7 +134,8 @@ const ED_PANEL_KINDS = {
 				const sr = Sprites.get(r.spi);
 				return EdFile.number(sr.w * r.x_sc) + " x " + EdFile.number(sr.h * r.y_sc);
 			} },
-			{ key: "col", label: "blend", type: "color", get: (r) => r.col.replace("#", "").toUpperCase(), set: (r, v) => { r.col = "#" + v; } },
+			// shown live on the entries while it is being picked or typed, put on once at the end
+			{ key: "col", label: "blend", type: "color", live: true, get: (r) => r.col.replace("#", "").toUpperCase(), set: (r, v) => { r.col = "#" + v; } },
 			{ key: "alpha", label: "alpha", type: "num", get: (r) => r.alpha, set: (r, v) => { r.alpha = v; } },
 			{ key: "ang", label: "angle", type: "num", get: (r) => r.ang, set: (r, v) => { r.ang = v; } },
 			{ key: "start_ifr", label: "start frame", type: "num", keeps: ["start_ifr", "ifr"], get: (r) => r.start_ifr, set: (r, v) => { r.start_ifr = v; r.ifr = v; } },
@@ -284,6 +291,9 @@ const EdPanel = {
 	// whether the block shows as its whole text, and whether a field is being let go by closing
 	raw: false,
 	closing: false,
+	// a colour shown live on the things of a field before it is put on, or nothing: the field and
+	// what each thing showed before, so each gets its own back when the preview is dropped
+	shown: null,
 	// the keys used in setup blocks across the room files, by list, each with a value seen
 	used: null,
 	// the title, the value fields with their inputs by key, the block's heading and its switch to
@@ -517,6 +527,7 @@ const EdPanel = {
 			act.blur();
 			this.closing = false;
 		}
+		this.dropShown();
 		this.isOpen = false;
 		this.el.style.display = "none";
 		this.targets = [];
@@ -541,6 +552,9 @@ const EdPanel = {
 			return;
 		}
 		if (EdEdit.rev !== this.rev) {
+			// something else changed the room, as undoing does, so a colour shown live is not put
+			// back over it
+			this.shown = null;
 			this.fill();
 			if (!this.block.contains(document.activeElement)) this.table(null);
 		}
@@ -685,7 +699,13 @@ const EdPanel = {
 						this.commitField(f);
 					});
 				} else {
-					box.input.addEventListener("input", () => { box.input.dataset.dirty = "1"; });
+					if (f.type === "num") {
+						box.input.addEventListener("wheel", (e) => this.wheelStep(e, box.input, () => this.commitField(f)), { passive: false });
+					}
+					box.input.addEventListener("input", () => {
+						box.input.dataset.dirty = "1";
+						if (f.live) this.showTyped(f);
+					});
 					box.input.addEventListener("keydown", (e) => {
 						if (e.key === "Enter") this.commitField(f);
 					});
@@ -698,6 +718,16 @@ const EdPanel = {
 			if (f.type === "color" && !box.read) {
 				box.swatch = document.createElement("input");
 				box.swatch.type = "color";
+				if (f.live) {
+					box.swatch.addEventListener("input", () => {
+						const v = box.swatch.value.slice(1).toUpperCase();
+						box.input.value = v;
+						this.show(f, v);
+					});
+				}
+				// a colour shown live and never put on by the picker closing goes back once the
+				// swatch lets go of the focus
+				if (f.live) box.swatch.addEventListener("blur", () => this.endShown(f));
 				box.swatch.addEventListener("change", () => {
 					box.input.value = box.swatch.value.slice(1).toUpperCase();
 					box.input.dataset.dirty = "1";
@@ -709,6 +739,62 @@ const EdPanel = {
 			}
 			this.inputs[f.key] = box;
 		}
+	},
+
+	// Steps a number field with the wheel while the mouse is over it, wheel up adding as the
+	// original's did: one a notch, a tenth with shift, ten with control. The new number goes on the
+	// way typing it would, through the given commit, so it is one undo step and a refused one shows
+	// its note. The wheel never also scrolls the panel or the page, and a field that holds no number,
+	// as one showing mixed values, is left alone.
+	wheelStep(e, input, put) {
+		e.preventDefault();
+		const dir = -Math.sign(e.deltaY !== 0 ? e.deltaY : e.deltaX);
+		const t = input.value.trim();
+		const v = Number(t);
+		if (dir === 0 || t === "" || !Number.isFinite(v)) return;
+		const step = e.ctrlKey || e.metaKey ? ED_PANEL_WHEEL_COARSE : (e.shiftKey ? ED_PANEL_WHEEL_FINE : ED_PANEL_WHEEL_STEP);
+		input.value = String(Number((v + dir * step).toFixed(ED_PANEL_WHEEL_DECIMALS)));
+		input.dataset.dirty = "1";
+		put();
+	},
+
+	// Shows a colour live on every thing a field is for, so the room draws with it while it is being
+	// picked or typed. The first time, what each thing showed is kept, each its own, so they can all
+	// get it back. Nothing is kept for undo and the room is not marked changed.
+	show(f, v) {
+		if (this.shown === null) {
+			this.shown = { f: f, was: this.of(f).map((x) => ({ thing: x, value: f.get(x) })) };
+		}
+		for (const w of this.shown.was) this.paint(f, w.thing, v);
+	},
+
+	// Puts a colour on one thing, and on the stand in a shaped object draws through.
+	paint(f, thing, v) {
+		f.set(thing, v);
+		if (thing.look !== null && thing.look !== undefined) thing.look.col = thing.col;
+	},
+
+	// Gives every thing back what it showed before the live colour, and ends the preview.
+	dropShown() {
+		const shown = this.shown;
+		if (shown === null) return;
+		this.shown = null;
+		for (const w of shown.was) this.paint(shown.f, w.thing, w.value);
+	},
+
+	// Ends a live colour that was never put on: the old colours go back and the fields show them.
+	endShown(f) {
+		if (this.shown === null || this.shown.f !== f) return;
+		this.dropShown();
+		this.fill();
+	},
+
+	// While a live colour's text is typed: six hex digits show live, anything else gives the old
+	// colours back until it is six again.
+	showTyped(f) {
+		const m = /^#?([0-9a-f]{6})$/i.exec(this.inputs[f.key].input.value.trim());
+		if (m === null) this.dropShown();
+		else this.show(f, m[1].toUpperCase());
 	},
 
 	// what a field reads and writes: the things open, or the things holding their block
@@ -760,7 +846,14 @@ const EdPanel = {
 	commitField(f) {
 		const kind = ED_PANEL_KINDS[this.kind];
 		const input = this.inputs[f.key].input;
-		if (!input.dataset.dirty) return;
+		// a colour shown live goes back first, so the change is kept from what was there before it,
+		// and the fields show the values again when nothing is put on
+		const wasShown = this.shown !== null;
+		this.dropShown();
+		if (!input.dataset.dirty) {
+			if (wasShown) this.fill();
+			return;
+		}
 		delete input.dataset.dirty;
 		const t = input.value.trim();
 		const refuse = (why) => {
@@ -957,6 +1050,12 @@ const EdPanel = {
 					};
 					input = field("input", "value", "v:" + key, shown, !same, commit);
 					edit.el = input;
+					if (type === "num") {
+						input.addEventListener("wheel", (e) => this.wheelStep(e, input, () => {
+							delete input.dataset.dirty;
+							commit(input.value, null);
+						}), { passive: false });
+					}
 					input.addEventListener("dblclick", (e) => {
 						e.preventDefault();
 						this.expandValue(input, rm, edit, shown, !same, commit, field);

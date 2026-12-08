@@ -143,6 +143,9 @@ const ED_HELP_COLUMNS = [
 			["ALT wheel", "change layer"],
 			["ALT SHIFT wheel", "move the current layer"],
 			["SPACE", "show as the player, held only while held"],
+			["SHIFT SPACE", "show as the player and follow the mouse from area to area (AGV), again ends it"],
+			["F2 click", "focus on the areas under the mouse, folding and hiding every other group, the view staying"],
+			["F2 right click", "switch on the areas under the mouse, leaving the other groups as they are"],
 			["CTRL F12", "area backdrops on / off"],
 			["CTRL F11", "outline area bounds, view bounds and stay in boxes, hidden layers too"],
 			["F1", "this help, F1 or ESC closes"]
@@ -161,6 +164,7 @@ const ED_HELP_COLUMNS = [
 			["ALT SHIFT click layer", "prop editor for its whole group"],
 			["SHIFT click room name", "room prop editor"],
 			["ENTER", "puts a field on, CTRL ENTER the text view"],
+			["wheel on a number", "step it by 1, SHIFT by 0.1, CTRL by 10, each step an undo step"],
 			["ESC", "close, dropping what is typed"]
 		]],
 		["file and undo", [

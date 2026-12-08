@@ -83,8 +83,11 @@ const ED_HUD_BAR_COLOR = "#000000";
 const ED_HUD_BAR_ALPHA = 0.35;
 const ED_HUD_TOP_H = 10;
 const ED_HUD_BOTTOM_H = 30;
-// the grid tag at the top right
+// the grid tag at the top right, and under it the mark shown while the view follows the mouse
+// from area to area
 const ED_HUD_TAG_DX = 20;
+const ED_HUD_FOLLOW_TEXT = "AGV";
+const ED_HUD_FOLLOW_Y = 9;
 // sublayers that focusing on an area leaves hidden
 const ED_FOCUS_HIDDEN_SUBNAMES = ["w", "m"];
 // the room left round an area's play bounds when focusing on it, as a part of the view, split between both sides
@@ -141,6 +144,7 @@ const EdGui = {
 		this.hot = { kind: null, lyr: null };
 		this.listOpen = false;
 		this.focuson = null;
+		Editor.followNames = "";
 		for (const lyr of room.layers) this.pretext(lyr);
 		for (const key of Object.keys(room.lgroups)) {
 			const grp = room.lgroups[key];
@@ -500,25 +504,30 @@ const EdGui = {
 		return true;
 	},
 
-	// Focuses on an area: unfolds it, shows its layers but the hidden sublayers, zooms so its play bounds
-	// fill the view with a margin, within the view's zoom limits, centres on them and makes its main layer
-	// current. Groups of no area kind are not centred on, and areas with no bounds are only made current.
-	// Asked to, it first folds every other group and hides it, as a right click on a folded header does,
-	// the bounds group too; like that click, the hiding is saved with the room but is no undo step.
-	focus(name, others) {
+	// Focuses on areas: unfolds them and shows their layers but the hidden sublayers. Asked to, it
+	// first folds every other group and hides it, as a right click on a folded header does, the
+	// bounds group too; like that click, the hiding is saved with the room but is no undo step.
+	// Asked to centre, which only makes sense for one area, it also zooms so the area's play bounds
+	// fill the view with a margin, within the view's zoom limits, centres on them and makes its main
+	// layer current. Groups of no area kind are not centred on, and areas with no bounds are only
+	// made current.
+	focus(names, others, centre) {
 		const room = Editor.room;
-		const lgroup = room.lgroups[name];
-		if (lgroup === undefined) return;
 		if (others) {
 			for (const key of Object.keys(room.lgroups)) {
-				if (key !== name) this.fold(room.lgroups[key].col_head_lyr, true);
+				if (!names.includes(key)) this.fold(room.lgroups[key].col_head_lyr, true);
 			}
 		}
-		this.fold(lgroup.col_head_lyr, false);
-		for (const glyr of lgroup.layers) {
-			glyr.visible = ED_FOCUS_HIDDEN_SUBNAMES.includes(glyr.subname) ? 0 : 1;
-			glyr.txt.disabled = !glyr.visible;
+		for (const name of names) {
+			const lgroup = room.lgroups[name];
+			this.fold(lgroup.col_head_lyr, false);
+			for (const glyr of lgroup.layers) {
+				glyr.visible = ED_FOCUS_HIDDEN_SUBNAMES.includes(glyr.subname) ? 0 : 1;
+				glyr.txt.disabled = !glyr.visible;
+			}
 		}
+		if (!centre) return;
+		const lgroup = room.lgroups[names[0]];
 		if (lgroup.type === LGT_NON) return;
 		if (lgroup.bounds !== null) {
 			const b = maskShape(lgroup.bounds, lgroup.bounds.x, lgroup.bounds.y);
@@ -529,8 +538,30 @@ const EdGui = {
 				EdView.centerOn((b.l + b.r) / 2, (b.t + b.b) / 2);
 			}
 		}
-		this.selectLayer(room.layers.findIndex((l) => l.name === name + "."));
+		this.selectLayer(room.layers.findIndex((l) => l.name === names[0] + "."));
 		this.needLyrGuiReset = true;
+	},
+
+	// The names of the areas whose play bounds hold a spot in the room, in the room's group order.
+	areasAt(x, y) {
+		const names = [];
+		const lgroups = Editor.room.lgroups;
+		for (const key of Object.keys(lgroups)) {
+			const bounds = lgroups[key].bounds;
+			if (bounds === null || bounds === undefined) continue;
+			const b = maskShape(bounds, bounds.x, bounds.y);
+			if (b && x >= b.l && x <= b.r && y >= b.t && y <= b.b) names.push(key);
+		}
+		return names;
+	},
+
+	// Focuses on the areas under the mouse, without moving the view. With others left on only those
+	// areas are switched on, else every other group is folded and hidden. Over no area nothing
+	// changes. Gives the names focused on, empty when there were none.
+	focusAtMouse(leaveOthers) {
+		const names = this.areasAt(Editor.mouse.wx, Editor.mouse.wy);
+		if (names.length > 0) this.focus(names, !leaveOthers, false);
+		return names;
 	},
 
 	// The overlay's fields as they show now: the room header, the rows on the page, the add button,
@@ -838,6 +869,7 @@ const EdGui = {
 		}
 		Draw.guiText(ED_HUD_X, ED_HUD_Y, txt, ED_HUD_COLOR, ED_HUD_ALPHA, ED_GUI_FONT);
 		if (room.grid_lock) Draw.guiText(gw - ED_HUD_TAG_DX, ED_HUD_Y, "GR" + room.grid_size, ED_HUD_COLOR, ED_HUD_ALPHA, ED_GUI_FONT);
+		if (ed.followArea) Draw.guiText(gw - ED_HUD_TAG_DX, ED_HUD_FOLLOW_Y, ED_HUD_FOLLOW_TEXT, ED_HUD_COLOR, ED_HUD_ALPHA, ED_GUI_FONT);
 
 		if (!ed.showAsPlayer) {
 			EdPicker.draw(gw, gh);

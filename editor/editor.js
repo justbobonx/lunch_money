@@ -22,7 +22,7 @@ const ED_NEW_ROOM_TEXT = '{ "curlyri": "2", "layers": [ { "name": "a.bd", "sprit
 	+ '{ "name": "a.", "spriteList": [] }, { "name": "a.fg", "spriteList": [] } ] }';
 const ED_NEW_ROOM_NAME = "room";
 // keys whose browser meaning would get in the way, always, and while a field is being edited
-const ED_KEPT_KEYS = ["Space", "Tab", "PageUp", "PageDown", "AltLeft", "AltRight", "Escape", "F11", "F12",
+const ED_KEPT_KEYS = ["Space", "Tab", "PageUp", "PageDown", "AltLeft", "AltRight", "Escape", "F2", "F11", "F12",
 	"Home", "End", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Delete", "Backspace", "Quote", "Slash"];
 
 const Editor = {
@@ -68,6 +68,10 @@ const Editor = {
 	// hides the overlay and the marks to show the room as the player would; held or toggled by space
 	showAsPlayer: false,
 	spaceAt: 0,
+	// Shift and space also make the view follow the mouse from area to area while showing as the
+	// player, and the areas last focused on, so a move inside one area changes nothing
+	followArea: false,
+	followNames: "",
 	// Ctrl F12 hides the area backdrops as the original's did
 	drawBdSprites: true,
 	// Ctrl F11 outlines the area bounds and stay in boxes
@@ -499,8 +503,10 @@ const Editor = {
 		const ingui = this.pan ? false : EdGui.step();
 		this.ingui = ingui;
 		if (inp.pressed.left) EdEdit.fromRoom = !ingui;
-		// the editing keys, unless a field took them; showing every hidden entry ends the step
-		const going = editing || EdGui.edit !== null || EdEdit.keys();
+		// the editing keys, unless a field took them or the mouse is focusing on areas; showing every
+		// hidden entry ends the step
+		const focusing = !editing && !this.pan && !ingui && this.mouseIn && this.focusAreas();
+		const going = editing || EdGui.edit !== null || (!focusing && EdEdit.keys());
 		// tab switches the picker's mode, or with F held steps through what was found, back with shift
 		if (!editing && EdGui.edit === null && inp.keysPressed.has("Tab")) {
 			if (inp.keysDown.has("KeyF")) EdEdit.showFound(inp.shift ? -1 : 1);
@@ -566,11 +572,32 @@ const Editor = {
 		}
 
 		if (EdGui.focuson !== null) {
-			EdGui.focus(EdGui.focuson.name, EdGui.focuson.others);
+			EdGui.focus([EdGui.focuson.name], EdGui.focuson.others, true);
 			EdGui.focuson = null;
 		}
 		// last, so the panel sees whether this step's press opened it or should close it
 		EdPanel.step();
+	},
+
+	// Focusing on the areas under the mouse, as the original's F2 and its follow mode did. With F2
+	// held a left press focuses on them alone and a right press only switches them on, leaving the
+	// other groups as they are. While following, the areas under the mouse are focused on each time
+	// they change, so moving about inside one area leaves what was set by hand. Neither moves the
+	// view, and while either is on the step's other editing is held, so a click does not also select.
+	// Gives whether this step was held.
+	focusAreas() {
+		const inp = this.inp;
+		const held = inp.keysDown.has("F2");
+		if (held && (inp.pressed.left || inp.pressed.right)) {
+			EdGui.focusAtMouse(!inp.pressed.left);
+		} else if (this.followArea) {
+			const here = EdGui.areasAt(this.mouse.wx, this.mouse.wy).join("|");
+			if (here !== "" && here !== this.followNames) {
+				EdGui.focusAtMouse(false);
+				this.followNames = here;
+			}
+		}
+		return held || this.followArea;
 	},
 
 	// The keys that work wherever the mouse is: the backdrops, the bounds overlay, folding every group, paging the layer
@@ -590,13 +617,22 @@ const Editor = {
 		}
 		if (!inp.alt && inp.keysPressed.has("PageUp")) EdGui.page(-1);
 		if (!inp.alt && inp.keysPressed.has("PageDown")) EdGui.page(1);
-		// a tap of space toggles showing as the player, holding it shows only while held
+		// a tap of space toggles showing as the player, holding it shows only while held; with shift
+		// the view also follows the mouse from area to area, shift on a plain showing as the player
+		// switching that on, and it ends with showing as the player
 		if (inp.keysPressed.has("Space")) {
-			this.showAsPlayer = !this.showAsPlayer;
+			if (inp.shift && this.showAsPlayer && !this.followArea) {
+				this.followArea = true;
+			} else {
+				this.showAsPlayer = !this.showAsPlayer;
+				this.followArea = inp.shift && this.showAsPlayer;
+			}
+			this.followNames = "";
 			this.spaceAt = currentTime();
 		}
 		if (inp.keysReleased.has("Space") && currentTime() - this.spaceAt >= ED_SPACE_HOLD_MS) {
 			this.showAsPlayer = !this.showAsPlayer;
+			this.followArea = false;
 		}
 
 		// control S saves; control R saves and reads the room back; control L reads it back, asking

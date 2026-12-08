@@ -1,7 +1,5 @@
 {
 	"parents": {
-		"OLeBtnAlign": "oLeButton",
-		"OLeBtnLyrConfig": "oLeButton",
 		"eaTileManager": "oBaseObject",
 		"eaoBaddie": "oActor",
 		"eaoBat": "eaoBaddie",
@@ -102,14 +100,7 @@
 		"oJgScrObj3": "oObject",
 		"oKillSpot": "oBgObject",
 		"oKillSpotJm": "oBgObject",
-		"oLeButton": "oLeGuiObj",
-		"oLeGrabRoter": null,
-		"oLeGrabber": null,
-		"oLeGuiObj": null,
-		"oLeMouse": null,
 		"oLetter": "oIaBgObject",
-		"oLevelEditor": null,
-		"oLevelPlayer": null,
 		"oNpc_Pacer": "oActor",
 		"oObjDropper": "oIaObject",
 		"oObjSpawner": "oBaseObject",
@@ -118,7 +109,6 @@
 		"oPole": "oWallFaller",
 		"oPutter": "oIaBgObject",
 		"oRedButton": "oIaObject",
-		"oRotTest": null,
 		"oSdCharBeeTree": "oCharSide",
 		"oSeaLurker": "oActor",
 		"oShark": "oIaBgObject",
@@ -129,19 +119,9 @@
 		"oSpriteField": "oBaseObject",
 		"oStCage": "oObject",
 		"oStart": "oObject",
-		"oTextField": "oLeGuiObj",
 		"oThug": "oActor",
-		"oTxtFldLayer": "oTextField",
-		"oTxtFldRoom": "oTextField",
-		"oTxtFldSpriteFilter": "oTextField",
-		"oTxtObjInit": "oTextField",
-		"oTxtObjProp": "oTextField",
 		"oWallFaller": "oGround",
 		"oZap": null,
-		"o_le_sprite_sel": "oLeGuiObj",
-		"obs_oCheckPoint": null,
-		"olePathPoint": null,
-		"oleSpriteHolder": null,
-		"sLeListSelect": "oLeGuiObj"
+		"obs_oCheckPoint": null
 	}
 }
