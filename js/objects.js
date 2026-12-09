@@ -9,6 +9,16 @@ const INV_DEFAULT_BG = "s_inv_bag";
 // A player character's inventory: how many places it has and the rows of its full screen.
 const CHAR_INV_SIZE = 12;
 const CHAR_INV_ROWS = 3;
+// A player character's death sprays: the blood's colours, then for the float death, where the
+// drops drift on slowly, rise a little, fade and stay a while, the speed range, the air drag, the
+// lift, the opacity range and its change, and the lifetime range in updates.
+const CHAR_BLOOD_COLORS = ["#ff0000", "#990000", "#cc0000"];
+const CHAR_FLOAT_SPEED = [0.3, 0.5];
+const CHAR_FLOAT_DRAG = 0.006;
+const CHAR_FLOAT_LIFT = -0.0061;
+const CHAR_FLOAT_ALPHA = [0.6, 0.8];
+const CHAR_FLOAT_FADE = -0.004;
+const CHAR_FLOAT_LIFETIME = [180, 300];
 const INV_DROP_PUSH = 0.3;
 const INV_DROP_LIFT = 0.2;
 // The quick pick wheel: updates the item button is held before it opens, the distance between
@@ -1450,7 +1460,7 @@ class oChar extends oActor {
 				xminmax: (xminmax !== undefined && xminmax !== 0) ? xminmax : [-1, 1],
 				yminmax: (yminmax !== undefined && yminmax !== 0) ? yminmax : [-1, 0],
 				scminmax: [0.25, 1],
-				colors: ["#ff0000", "#990000", "#cc0000"]
+				colors: CHAR_BLOOD_COLORS
 			}, this.mylayer);
 			this.visible = leavevis === true || leavevis === 1;
 			if (soundfx !== undefined) Hooks.sound(soundfx);
@@ -1478,13 +1488,38 @@ class oChar extends oActor {
 				dir2minmax: dir2minmax,
 				dir2spdminmax: dir2spdminmax,
 				scminmax: [0.25, 1],
-				colors: ["#ff0000", "#990000", "#cc0000"],
+				colors: CHAR_BLOOD_COLORS,
 				deadontime: [30, 90],
 				deadonland: 1
 			}, this.mylayer);
 			this.visible = leavevis === true || leavevis === 1;
 			if (soundfx !== undefined) Hooks.sound(soundfx);
 		}
+	}
+
+	// The death of one floating in water: dies where it is without its speeds halved, and lets out
+	// a slow, rising, fading spray that stays put and lingers, whether or not it is still shown.
+	// It vanishes unless told to stay shown. The amount is spread over the time in updates.
+	killFloat(amount, time, leavevis, soundfx) {
+		if (this.dead) return null;
+		this.dead = true;
+		const deathSpray = game.createObject(oFxParticlerOneShot, {
+			x: this.x, y: this.y,
+			amount: amount / time,
+			time: time,
+			dirspdminmax: CHAR_FLOAT_SPEED,
+			scminmax: [0.25, 1],
+			stoponobjs: 0,
+			airspd_slow: CHAR_FLOAT_DRAG,
+			yspd_adj: CHAR_FLOAT_LIFT,
+			alphaminmax: CHAR_FLOAT_ALPHA,
+			alphaspd: CHAR_FLOAT_FADE,
+			deadontime: CHAR_FLOAT_LIFETIME,
+			colors: CHAR_BLOOD_COLORS
+		}, this.mylayer);
+		this.visible = leavevis === true || leavevis === 1;
+		if (soundfx !== undefined) Hooks.sound(soundfx);
+		return deathSpray;
 	}
 
 	// Using, dropping, giving and grabbing, shared by both player characters.
