@@ -39,11 +39,11 @@
 		"town2carn":{
 			"bd_sprite":"s_bd_grass_1",
 			"bgcolor":"",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":570,
 			"size":2,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"town2carn",
 			"colheaderi":41
@@ -51,11 +51,11 @@
 		"beach_w":{
 			"bd_sprite":"s_sand_lg",
 			"bgcolor":"",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":660,
 			"size":4,
 			"visible":0,
-			"pre_grp_vis":1,
+			"pre_grp_vis":0,
 			"type":1,
 			"name":"beach_w",
 			"colheaderi":67
@@ -203,11 +203,11 @@
 		"sea_w":{
 			"bd_sprite":"s_deep_water_bd",
 			"bgcolor":"000000",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":927,
 			"size":6,
 			"visible":0,
-			"pre_grp_vis":1,
+			"pre_grp_vis":0,
 			"type":1,
 			"name":"sea_w",
 			"colheaderi":71
@@ -225,12 +225,12 @@
 			"colheaderi":43
 		}
 	},
-	"camy":152.386918,
-	"camw":4192,
+	"camy":457.766741,
+	"camw":1088,
 	"roomw":320,
 	"bd_color":"228844",
 	"roomh":180,
-	"camh":2620,
+	"camh":680,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -12736,7 +12736,7 @@
 		{
 			"group":"town2rd",
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"zsort":1,
 			"spriteList":[{
 				"x":-2442,
@@ -12901,7 +12901,7 @@
 			"group":"town2carn",
 			"locked":1,
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[],
 			"name":"town2carn.bg"
 		},
@@ -12911,6 +12911,18 @@
 			"visible":1,
 			"zsort":1,
 			"spriteList":[{
+				"x":-168.985957,
+				"isobj":"oSolidGr",
+				"y":728.670005,
+				"spi":"s_tree_4",
+				"name":"19103F"
+			},{
+				"x":-212.985957,
+				"isobj":"oSolidGr",
+				"y":731.670005,
+				"spi":"s_tree_4",
+				"name":"191040"
+			},{
 				"x":-923,
 				"isobj":"oSolidGr",
 				"y":736,
@@ -12953,23 +12965,17 @@
 				"spi":"tree_1",
 				"name":"18CB0A"
 			},{
-				"x":-992,
-				"isobj":"oSolidGr",
-				"y":782,
-				"spi":"s_tree_4",
-				"name":"18D58E"
-			},{
 				"x":-947,
 				"isobj":"oSolidGr",
 				"y":797,
 				"spi":"tree_1",
 				"name":"18CB0B"
 			},{
-				"x":-947,
+				"x":-272.985957,
 				"isobj":"oSolidGr",
-				"y":797,
+				"y":798.670005,
 				"spi":"s_tree_4",
-				"name":"18D58F"
+				"name":"191049"
 			},{
 				"x":-1009,
 				"isobj":"oSolidGr",
@@ -12977,11 +12983,11 @@
 				"spi":"tree_1",
 				"name":"18CB0C"
 			},{
-				"x":-1009,
+				"x":-1289,
 				"isobj":"oSolidGr",
-				"y":817,
+				"y":831,
 				"spi":"s_tree_4",
-				"name":"18D590"
+				"name":"18D596"
 			},{
 				"x":-946,
 				"isobj":"oSolidGr",
@@ -12989,23 +12995,29 @@
 				"spi":"tree_1",
 				"name":"18CB0D"
 			},{
-				"x":-946,
+				"x":-367.985957,
 				"isobj":"oSolidGr",
-				"y":841,
+				"y":844.670005,
 				"spi":"s_tree_4",
-				"name":"18D591"
+				"name":"19104A"
 			},{
-				"x":-1298,
+				"x":-86.985957,
 				"isobj":"oSolidGr",
-				"y":869,
-				"spi":"tree_1",
-				"name":"18D136"
-			},{
-				"x":-1298,
-				"isobj":"oSolidGr",
-				"y":869,
+				"y":858.670005,
 				"spi":"s_tree_4",
-				"name":"18D592"
+				"name":"19103D"
+			},{
+				"x":-270.985957,
+				"isobj":"oSolidGr",
+				"y":869.670005,
+				"spi":"s_tree_4",
+				"name":"191050"
+			},{
+				"x":-978,
+				"isobj":"oSolidGr",
+				"y":871,
+				"spi":"s_tree_4",
+				"name":"18D597"
 			},{
 				"x":-1029,
 				"isobj":"oSolidGr",
@@ -13013,63 +13025,51 @@
 				"spi":"tree_1",
 				"name":"18CB0E"
 			},{
-				"x":-1029,
-				"isobj":"oSolidGr",
-				"y":874,
-				"spi":"s_tree_4",
-				"name":"18D593"
-			},{
-				"x":-1188,
-				"isobj":"oSolidGr",
-				"y":876,
-				"spi":"tree_1",
-				"name":"18D22B"
-			},{
 				"x":-1090,
 				"isobj":"oSolidGr",
 				"y":876,
 				"spi":"tree_1",
 				"name":"18D22C"
 			},{
-				"x":-1188,
+				"x":-476.985957,
 				"isobj":"oSolidGr",
-				"y":876,
+				"y":879.670005,
 				"spi":"s_tree_4",
-				"name":"18D594"
+				"name":"19104B"
 			},{
-				"x":-1090,
+				"x":-690.985957,
 				"isobj":"oSolidGr",
-				"y":876,
+				"y":886.670005,
 				"spi":"s_tree_4",
-				"name":"18D595"
+				"name":"19104D"
 			},{
-				"x":-1242,
+				"x":-570.985957,
 				"isobj":"oSolidGr",
-				"y":879,
-				"spi":"tree_1",
-				"name":"18D22A"
-			},{
-				"x":-1242,
-				"isobj":"oSolidGr",
-				"y":879,
+				"y":896.670005,
 				"spi":"s_tree_4",
-				"name":"18D596"
+				"name":"19104C"
 			},{
-				"x":-965,
+				"x":-366.985957,
 				"isobj":"oSolidGr",
-				"y":899,
-				"spi":"tree_1",
-				"name":"18CB0F"
-			},{
-				"x":-965,
-				"isobj":"oSolidGr",
-				"y":899,
+				"y":905.670005,
 				"spi":"s_tree_4",
-				"name":"18D597"
+				"name":"19104F"
 			},{
-				"x":-1289,
+				"x":-1267,
 				"isobj":"oSolidGr",
-				"y":927,
+				"y":908,
+				"spi":"s_tree_4",
+				"name":"19103E"
+			},{
+				"x":-1191,
+				"isobj":"oSolidGr",
+				"y":918,
+				"spi":"s_tree_4",
+				"name":"18D599"
+			},{
+				"x":-1282,
+				"isobj":"oSolidGr",
+				"y":925,
 				"spi":"tree_1",
 				"name":"18D137"
 			},{
@@ -13079,29 +13079,17 @@
 				"spi":"tree_1",
 				"name":"18D22D"
 			},{
-				"x":-1289,
-				"isobj":"oSolidGr",
-				"y":927,
-				"spi":"s_tree_4",
-				"name":"18D598"
-			},{
-				"x":-1216,
-				"isobj":"oSolidGr",
-				"y":927,
-				"spi":"s_tree_4",
-				"name":"18D599"
-			},{
 				"x":-1046,
 				"isobj":"oSolidGr",
 				"y":929,
 				"spi":"tree_1",
 				"name":"18CB10"
 			},{
-				"x":-1046,
+				"x":-448.985957,
 				"isobj":"oSolidGr",
-				"y":929,
+				"y":936.670005,
 				"spi":"s_tree_4",
-				"name":"18D59A"
+				"name":"19104E"
 			},{
 				"x":-1149,
 				"isobj":"oSolidGr",
@@ -13121,23 +13109,17 @@
 				"spi":"tree_1",
 				"name":"18CB11"
 			},{
-				"x":-971,
+				"x":-569.985957,
 				"isobj":"oSolidGr",
-				"y":951,
+				"y":952.670005,
 				"spi":"s_tree_4",
-				"name":"18D59C"
+				"name":"191051"
 			},{
-				"x":-1078,
+				"x":-697.985957,
 				"isobj":"oSolidGr",
-				"y":985,
-				"spi":"tree_1",
-				"name":"18CB13"
-			},{
-				"x":-1078,
-				"isobj":"oSolidGr",
-				"y":985,
+				"y":970.670005,
 				"spi":"s_tree_4",
-				"name":"18D59D"
+				"name":"191052"
 			},{
 				"x":-768,
 				"isobj":"oSolidGr",
@@ -13145,45 +13127,69 @@
 				"spi":"s_stone_spire",
 				"name":"18CB18"
 			},{
+				"x":-1239,
+				"isobj":"oSolidGr",
+				"y":988,
+				"spi":"s_tree_4",
+				"name":"18D59F"
+			},{
+				"x":-946,
+				"isobj":"oSolidGr",
+				"y":989,
+				"spi":"s_tree_4",
+				"name":"18D59E"
+			},{
 				"x":-1164,
 				"isobj":"oSolidGr",
 				"y":989,
 				"spi":"s_stone_spire",
 				"name":"18CB15"
 			},{
-				"x":-1020,
+				"x":-1097,
 				"isobj":"oSolidGr",
-				"y":1006,
+				"y":993,
 				"spi":"tree_1",
-				"name":"18CB12"
+				"name":"18CB13"
 			},{
-				"x":-1020,
+				"x":-1254,
 				"isobj":"oSolidGr",
-				"y":1006,
-				"spi":"s_tree_4",
-				"name":"18D59E"
-			},{
-				"x":-1114,
-				"isobj":"oSolidGr",
-				"y":1052,
+				"y":999,
 				"spi":"tree_1",
 				"name":"18CEAE"
 			},{
-				"x":-1114,
+				"x":-1036,
 				"isobj":"oSolidGr",
-				"y":1052,
+				"y":1010,
 				"spi":"s_tree_4",
-				"name":"18D59F"
+				"name":"18D59D"
 			},{
-				"x":-1055,
+				"x":-126.985957,
 				"isobj":"oSolidGr",
-				"y":1053,
+				"y":1034.670005,
+				"spi":"s_tree_4",
+				"name":"191042"
+			},{
+				"x":-80.985957,
+				"isobj":"oSolidGr",
+				"y":1035.670005,
+				"spi":"s_tree_4",
+				"name":"191041"
+			},{
+				"x":-1103,
+				"isobj":"oSolidGr",
+				"y":1037,
 				"spi":"tree_1",
 				"name":"18CEAF"
 			},{
-				"x":-1055,
+				"x":-1005,
 				"isobj":"oSolidGr",
-				"y":1053,
+				"y":1040,
+				"spi":"tree_1",
+				"name":"18CB12"
+			},{
+				"x":-811,
+				"isobj":"oSolidGr",
+				"y":1040,
 				"spi":"s_tree_4",
 				"name":"18D5A0"
 			}],
@@ -13869,6 +13875,12 @@
 				"spi":"townie_2",
 				"name":"carni_pp"
 			},{
+				"x":-983,
+				"isobj":"oSolidGr",
+				"y":1129,
+				"spi":"tree_1",
+				"name":"18D57B"
+			},{
 				"x":-998,
 				"col":"B7B7C7",
 				"y_sc":6.75,
@@ -14145,6 +14157,12 @@
 				"spi":"tree_1",
 				"name":"18CA5E"
 			},{
+				"x":-1201,
+				"isobj":"oSolidGr",
+				"y":1188,
+				"spi":"tree_1",
+				"name":"18D57C"
+			},{
 				"x":-1240,
 				"isobj":"oBallTopd",
 				"y":1211,
@@ -14156,6 +14174,12 @@
 				"y":1213,
 				"spi":"s_tree_4",
 				"name":"18CA5F"
+			},{
+				"x":-804,
+				"isobj":"oSolidGr",
+				"y":1213,
+				"spi":"tree_1",
+				"name":"18D57D"
 			},{
 				"x":-797,
 				"isobj":"oSolidGr",
@@ -14181,6 +14205,12 @@
 				"y":1218,
 				"spi":"s_golf_ball",
 				"name":"18CA97"
+			},{
+				"x":-909,
+				"isobj":"oSolidGr",
+				"y":1219,
+				"spi":"tree_1",
+				"name":"18D57E"
 			},{
 				"x":-897,
 				"col":"B7B7C7",
@@ -14433,6 +14463,12 @@
 				"spi":"tree_1",
 				"name":"18CA7B"
 			},{
+				"x":-1055,
+				"isobj":"oSolidGr",
+				"y":1308,
+				"spi":"tree_1",
+				"name":"18D57F"
+			},{
 				"x":-1226,
 				"col":"FF8888",
 				"isobj":"oGolfBall",
@@ -14612,6 +14648,12 @@
 				"spi":"s_golf_wall_s",
 				"name":"18CB2E",
 				"tiledy":1
+			},{
+				"x":-1055,
+				"isobj":"oSolidGr",
+				"y":1329,
+				"spi":"tree_1",
+				"name":"18D580"
 			},{
 				"ang":45,
 				"x":-1217,
@@ -15075,6 +15117,12 @@
 				"name":"18CB37",
 				"tiledy":1
 			},{
+				"x":-925,
+				"isobj":"oSolidGr",
+				"y":1379,
+				"spi":"tree_1",
+				"name":"18D581"
+			},{
 				"objinit":»{
 					"ht":2,
 					"standonable":1
@@ -15181,11 +15229,29 @@
 				"spi":"tree_1",
 				"name":"18CAC5"
 			},{
+				"x":-1055,
+				"isobj":"oSolidGr",
+				"y":1397,
+				"spi":"tree_1",
+				"name":"18D582"
+			},{
+				"x":-1080,
+				"isobj":"oSolidGr",
+				"y":1397,
+				"spi":"tree_1",
+				"name":"18D583"
+			},{
 				"x":-848,
 				"isobj":"oSolidGr",
 				"y":1398,
 				"spi":"tree_1",
 				"name":"18CA7D"
+			},{
+				"x":-848,
+				"isobj":"oSolidGr",
+				"y":1398,
+				"spi":"tree_1",
+				"name":"18D584"
 			},{
 				"tiledx":1,
 				"x":-1043,
@@ -15202,6 +15268,12 @@
 				"y":1401,
 				"spi":"tree_1",
 				"name":"18CA7C"
+			},{
+				"x":-924,
+				"isobj":"oSolidGr",
+				"y":1401,
+				"spi":"tree_1",
+				"name":"18D585"
 			},{
 				"objinit":»{
 					"ht":2,
@@ -15222,6 +15294,12 @@
 				"y":1404,
 				"spi":"tree_1",
 				"name":"18CAD2"
+			},{
+				"x":-1120,
+				"isobj":"oSolidGr",
+				"y":1404,
+				"spi":"tree_1",
+				"name":"18D586"
 			},{
 				"x":-897,
 				"isobj":"oPutter",
@@ -15277,6 +15355,12 @@
 				"y":1424,
 				"spi":"tree_1",
 				"name":"18CAC3"
+			},{
+				"x":-1012,
+				"isobj":"oSolidGr",
+				"y":1424,
+				"spi":"tree_1",
+				"name":"18D587"
 			},{
 				"x":-884,
 				"col":"FF9933",
@@ -15361,6 +15445,12 @@
 				"y":1476,
 				"spi":"tree_1",
 				"name":"18CAD1"
+			},{
+				"x":-929,
+				"isobj":"oSolidGr",
+				"y":1476,
+				"spi":"tree_1",
+				"name":"18D588"
 			},{
 				"x":-727,
 				"y":1486,
@@ -16985,7 +17075,6 @@
 		},
 		{
 			"group":"fields",
-			"locked":1,
 			"wd":320,
 			"visible":1,
 			"spriteList":[{
@@ -18796,10 +18885,10 @@
 				"name":"18BF7F"
 			},{
 				"tiledx":1,
-				"x":-59,
+				"x":-51,
 				"y_sc":3,
 				"x_sc":3,
-				"y":767,
+				"y":775,
 				"spi":"s_ground_spikes",
 				"name":"18C3B5",
 				"tiledy":1
@@ -19830,6 +19919,13 @@
 					"name":"18BE56"
 				},
 				{
+					"x":-49.434969,
+					"isobj":"oSolidGr",
+					"y":644.977411,
+					"spi":"s_tree_4",
+					"name":"191047"
+				},
+				{
 					"x":217,
 					"isobj":"oSolidGr",
 					"y":650,
@@ -19870,12 +19966,40 @@
 					"name":"18BE50"
 				},
 				{
+					"x":-41.434969,
+					"isobj":"oSolidGr",
+					"y":659.977411,
+					"spi":"s_tree_4",
+					"name":"191046"
+				},
+				{
 					"spd":"0",
 					"x":44,
 					"isobj":"oSolidGrMov",
 					"y":663,
 					"spi":"s_crate_1",
 					"name":"18BE57"
+				},
+				{
+					"x":-49.434969,
+					"isobj":"oSolidGr",
+					"y":675.977411,
+					"spi":"s_tree_4",
+					"name":"191045"
+				},
+				{
+					"x":-42.434969,
+					"isobj":"oSolidGr",
+					"y":685.977411,
+					"spi":"s_tree_4",
+					"name":"191044"
+				},
+				{
+					"x":-49.434969,
+					"isobj":"oSolidGr",
+					"y":697.977411,
+					"spi":"s_tree_4",
+					"name":"191043"
 				},
 				{
 					"x":843,
@@ -20011,104 +20135,6 @@
 					"y":805,
 					"spi":"tree_1",
 					"name":"18D58B"
-				},
-				{
-					"x":-983,
-					"isobj":"oSolidGr",
-					"y":1129,
-					"spi":"tree_1",
-					"name":"18D57B"
-				},
-				{
-					"x":-1201,
-					"isobj":"oSolidGr",
-					"y":1188,
-					"spi":"tree_1",
-					"name":"18D57C"
-				},
-				{
-					"x":-804,
-					"isobj":"oSolidGr",
-					"y":1213,
-					"spi":"tree_1",
-					"name":"18D57D"
-				},
-				{
-					"x":-909,
-					"isobj":"oSolidGr",
-					"y":1219,
-					"spi":"tree_1",
-					"name":"18D57E"
-				},
-				{
-					"x":-1055,
-					"isobj":"oSolidGr",
-					"y":1308,
-					"spi":"tree_1",
-					"name":"18D57F"
-				},
-				{
-					"x":-1055,
-					"isobj":"oSolidGr",
-					"y":1329,
-					"spi":"tree_1",
-					"name":"18D580"
-				},
-				{
-					"x":-925,
-					"isobj":"oSolidGr",
-					"y":1379,
-					"spi":"tree_1",
-					"name":"18D581"
-				},
-				{
-					"x":-1055,
-					"isobj":"oSolidGr",
-					"y":1397,
-					"spi":"tree_1",
-					"name":"18D582"
-				},
-				{
-					"x":-1080,
-					"isobj":"oSolidGr",
-					"y":1397,
-					"spi":"tree_1",
-					"name":"18D583"
-				},
-				{
-					"x":-848,
-					"isobj":"oSolidGr",
-					"y":1398,
-					"spi":"tree_1",
-					"name":"18D584"
-				},
-				{
-					"x":-924,
-					"isobj":"oSolidGr",
-					"y":1401,
-					"spi":"tree_1",
-					"name":"18D585"
-				},
-				{
-					"x":-1120,
-					"isobj":"oSolidGr",
-					"y":1404,
-					"spi":"tree_1",
-					"name":"18D586"
-				},
-				{
-					"x":-1012,
-					"isobj":"oSolidGr",
-					"y":1424,
-					"spi":"tree_1",
-					"name":"18D587"
-				},
-				{
-					"x":-929,
-					"isobj":"oSolidGr",
-					"y":1476,
-					"spi":"tree_1",
-					"name":"18D588"
 				}
 			],
 			"name":"bear_forest."
@@ -20119,56 +20145,41 @@
 			"visible":1,
 			"spriteList":[
 				{
-					"x":-10,
-					"y_sc":20.5,
-					"x_sc":258,
+					"x":28.300794,
+					"y_sc":29.533691,
+					"x_sc":238.849603,
 					"isobj":"oCamBox",
 					"y":771,
 					"spi":"sBlankPr",
 					"name":"18BC5F"
 				},
 				{
-					"x":-10,
-					"y_sc":-37,
-					"x_sc":18,
-					"isobj":"oCamBox",
-					"y":825,
-					"spi":"sBlankPr",
-					"name":"18CCAB"
-				},
-				{
-					"x":8,
-					"y":763,
+					"x":-6,
+					"y":812,
 					"spi":"tree_1",
 					"name":"18CCAE"
 				},
 				{
-					"x":23,
-					"y":765,
+					"x":-12,
+					"y":819,
 					"spi":"tree_1",
 					"name":"18CCAD"
 				},
 				{
-					"x":-9,
-					"y":765,
+					"x":13,
+					"y":803,
 					"spi":"tree_1",
 					"name":"18CCAF"
 				},
 				{
-					"x":17,
-					"y":777,
-					"spi":"tree_1",
-					"name":"18CCAC"
-				},
-				{
-					"x":23,
-					"y":785,
+					"x":28,
+					"y":782,
 					"spi":"tree_1",
 					"name":"18CCAA"
 				},
 				{
-					"x":-8,
-					"y":787,
+					"x":7,
+					"y":824,
 					"spi":"tree_1",
 					"name":"18CCB0"
 				},
@@ -20221,11 +20232,11 @@
 							[ "hit", "self", 2 ]
 						]
 					}«,
-					"x":-59,
+					"x":-51,
 					"y_sc":11.5,
 					"x_sc":11.5,
 					"isobj":"oTrigScript",
-					"y":767,
+					"y":775,
 					"spi":"sBlankOr",
 					"name":"18C3B6"
 				},
@@ -20237,6 +20248,18 @@
 					"spi":"s_forest_bd",
 					"name":"18D34A",
 					"tiledy":1
+				},
+				{
+					"x":-50,
+					"y":827,
+					"spi":"tree_1",
+					"name":"191048"
+				},
+				{
+					"x":20,
+					"y":786,
+					"spi":"tree_1",
+					"name":"18CCAC"
 				}
 			],
 			"name":"bear_forest.fg"
@@ -20832,7 +20855,7 @@
 		{
 			"group":"beach_w",
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"objinit":»{
 					"ht":-1
@@ -22759,13 +22782,13 @@
 		{
 			"group":"beach_w",
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
-				"x":1540,
+				"x":1539,
 				"y_sc":10.505174,
 				"x_sc":1876.318551,
 				"isobj":"oCamBox",
-				"y":383.989653,
+				"y":396.989653,
 				"spi":"sBlankPr",
 				"name":"18C8E3"
 			},{
@@ -22824,11 +22847,11 @@
 				"spi":"sBlankGr",
 				"name":"18CA16"
 			},{
-				"x":5279.899855,
-				"y_sc":189.404085,
-				"x_sc":13.015521,
+				"x":5280.957154,
+				"y_sc":123.463166,
+				"x_sc":13.844299,
 				"isobj":"oCamBox",
-				"y":393.822133,
+				"y":393.535908,
 				"spi":"sBlankPr",
 				"name":"191022"
 			}],
@@ -22839,7 +22862,7 @@
 			"locked":1,
 			"wd":320,
 			"plx_y":0,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"objinit":»{
 					"coveralpha":0,
@@ -22875,11 +22898,11 @@
 						"layer_list":["sea_w.bd"],
 						"visible":0
 					}«,
-					"x":992.408201,
-					"y_sc":491.168096,
-					"x_sc":1079.875772,
+					"x":992,
+					"y_sc":488,
+					"x_sc":1072,
 					"isobj":"oWater",
-					"y":639.61658,
+					"y":640,
 					"spi":"sWater",
 					"name":"18C798"
 				},
@@ -23102,96 +23125,6 @@
 					"y":854,
 					"spi":"s_ground_sh_3",
 					"name":"18D561"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":3927.135255,
-					"isobj":"oSolidGr",
-					"y":1511.567627,
-					"spi":"s_waters_rock_1",
-					"name":"19102E"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":3960.135255,
-					"isobj":"oSolidGr",
-					"y":1490.567627,
-					"spi":"s_waters_rock_1",
-					"name":"19102F"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":3995.135255,
-					"isobj":"oSolidGr",
-					"y":1548.567627,
-					"spi":"s_waters_rock_1",
-					"name":"191030"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":3948.135255,
-					"isobj":"oSolidGr",
-					"y":1545.567627,
-					"spi":"s_waters_rock_1",
-					"name":"191031"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":3218.932742,
-					"isobj":"oSolidGr",
-					"y":1694.91796,
-					"spi":"s_waters_rock_1",
-					"name":"191032"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":3220.932742,
-					"isobj":"oSolidGr",
-					"y":1731.91796,
-					"spi":"s_waters_rock_1",
-					"name":"191033"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":3215.932742,
-					"isobj":"oSolidGr",
-					"y":1660.91796,
-					"spi":"s_waters_rock_1",
-					"name":"191034"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":3193.932742,
-					"isobj":"oSolidGr",
-					"y":1703.91796,
-					"spi":"s_waters_rock_1",
-					"name":"191035"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":3259.932742,
-					"isobj":"oSolidGr",
-					"y":1700.91796,
-					"spi":"s_waters_rock_1",
-					"name":"191036"
 				}
 			],
 			"name":"sea_w.bg"
@@ -24339,16 +24272,6 @@
 					"objinit":»{
 						"ht":5
 					}«,
-					"x":4626.237251,
-					"isobj":"oSolidGr",
-					"y":1398.645233,
-					"spi":"s_waters_rock_2",
-					"name":"191038"
-				},
-				{
-					"objinit":»{
-						"ht":5
-					}«,
 					"x":1791,
 					"isobj":"oSolidGr",
 					"y":1405,
@@ -24367,16 +24290,6 @@
 				},
 				{
 					"objinit":»{
-						"ht":5
-					}«,
-					"x":4603.237251,
-					"isobj":"oSolidGr",
-					"y":1414.645233,
-					"spi":"s_waters_rock_2",
-					"name":"191039"
-				},
-				{
-					"objinit":»{
 						"ht":3
 					}«,
 					"x":1525,
@@ -24384,16 +24297,6 @@
 					"y":1417,
 					"spi":"s_waters_rock_1",
 					"name":"18C655"
-				},
-				{
-					"objinit":»{
-						"ht":5
-					}«,
-					"x":4637.237251,
-					"isobj":"oSolidGr",
-					"y":1417.645233,
-					"spi":"s_waters_rock_2",
-					"name":"19103A"
 				},
 				{
 					"objinit":»{
@@ -24436,16 +24339,6 @@
 					"name":"18C653"
 				},
 				{
-					"objinit":»{
-						"ht":5
-					}«,
-					"x":3971.351811,
-					"isobj":"oSolidGr",
-					"y":1519.603843,
-					"spi":"s_waters_rock_2",
-					"name":"191037"
-				},
-				{
 					"tiledx":1,
 					"x":2309,
 					"groups":["gPirateShip"],
@@ -24484,66 +24377,6 @@
 					"y":2098,
 					"spi":"s_waters_rock_1",
 					"name":"18C5BB"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":5145.96748,
-					"isobj":"oSolidGr",
-					"y":2167.560976,
-					"spi":"s_waters_rock_1",
-					"name":"191029"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":5136.96748,
-					"isobj":"oSolidGr",
-					"y":2204.560976,
-					"spi":"s_waters_rock_1",
-					"name":"191028"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":5145.96748,
-					"isobj":"oSolidGr",
-					"y":2242.560976,
-					"spi":"s_waters_rock_1",
-					"name":"191024"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":4623.96748,
-					"isobj":"oSolidGr",
-					"y":2385.560976,
-					"spi":"s_waters_rock_1",
-					"name":"191026"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":4623.96748,
-					"isobj":"oSolidGr",
-					"y":2422.560976,
-					"spi":"s_waters_rock_1",
-					"name":"191025"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":4592.96748,
-					"isobj":"oSolidGr",
-					"y":2426.560976,
-					"spi":"s_waters_rock_1",
-					"name":"191027"
 				},
 				{
 					"objinit":»{
@@ -24677,16 +24510,6 @@
 					"y":2527,
 					"spi":"s_waters_rock_2",
 					"name":"18CE86"
-				},
-				{
-					"objinit":»{
-						"ht":3
-					}«,
-					"x":5171.96748,
-					"isobj":"oSolidGr",
-					"y":2527.560976,
-					"spi":"s_waters_rock_1",
-					"name":"191023"
 				},
 				{
 					"objinit":»{
@@ -24839,8 +24662,17 @@
 		{
 			"group":"sea_w",
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[
+				{
+					"x":5281.022302,
+					"y_sc":975.039386,
+					"x_sc":42.300392,
+					"isobj":"oCamBox",
+					"y":641.601267,
+					"spi":"sBlankPr",
+					"name":"19103C"
+				},
 				{
 					"objinit":»{
 						"ht":10
@@ -26288,8 +26120,8 @@
 			},{
 				"objinit":»{"group": "town2carn"}«,
 				"x":-1482,
-				"y_sc":292,
-				"x_sc":458,
+				"y_sc":276,
+				"x_sc":794,
 				"isobj":"oVisBounds",
 				"y":604,
 				"spi":"sBlankYl",
@@ -26297,10 +26129,10 @@
 			},{
 				"objinit":»{"group": "beach_w"}«,
 				"x":822,
-				"y_sc":324,
+				"y_sc":228,
 				"x_sc":2330,
 				"isobj":"oVisBounds",
-				"y":252,
+				"y":284,
 				"spi":"sBlankYl",
 				"name":"lyr_vbounds_beach_w"
 			},{
@@ -26377,9 +26209,9 @@
 				"name":"lyr_vbounds_bball"
 			},{
 				"objinit":»{"group": "bear_forest"}«,
-				"x":-1386,
-				"y_sc":660,
-				"x_sc":1274,
+				"x":-234,
+				"y_sc":324,
+				"x_sc":698,
 				"isobj":"oVisBounds",
 				"y":284,
 				"spi":"sBlankYl",
@@ -26396,10 +26228,10 @@
 			},{
 				"objinit":»{"group": "sea_w"}«,
 				"x":822,
-				"y_sc":1108,
-				"x_sc":2330,
+				"y_sc":1076,
+				"x_sc":2362,
 				"isobj":"oVisBounds",
-				"y":508,
+				"y":540,
 				"spi":"sBlankYl",
 				"name":"lyr_vbounds_sea_w"
 			},{
@@ -26418,7 +26250,7 @@
 			"group":"_lyr_bs",
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"objinit":»{"group": "town2rd"}«,
 				"x":-2464,
@@ -26449,8 +26281,8 @@
 			},{
 				"objinit":»{"group": "town2carn"}«,
 				"x":-1312,
-				"y_sc":192,
-				"x_sc":288,
+				"y_sc":176,
+				"x_sc":624,
 				"isobj":"oGroupBounds",
 				"y":704,
 				"spi":"sBlankOr",
@@ -26458,10 +26290,10 @@
 			},{
 				"objinit":»{"group": "beach_w"}«,
 				"x":992,
-				"y_sc":224,
+				"y_sc":128,
 				"x_sc":2160,
 				"isobj":"oGroupBounds",
-				"y":352,
+				"y":384,
 				"spi":"sBlankOr",
 				"name":"lyr_pbounds_beach_w"
 			},{
@@ -26538,9 +26370,9 @@
 				"name":"lyr_pbounds_bball"
 			},{
 				"objinit":»{"group": "bear_forest"}«,
-				"x":-1216,
-				"y_sc":560,
-				"x_sc":1104,
+				"x":-64,
+				"y_sc":224,
+				"x_sc":528,
 				"isobj":"oGroupBounds",
 				"y":384,
 				"spi":"sBlankOr",
@@ -26566,10 +26398,10 @@
 			},{
 				"objinit":»{"group": "sea_w"}«,
 				"x":992,
-				"y_sc":1008,
-				"x_sc":2160,
+				"y_sc":976,
+				"x_sc":2192,
 				"isobj":"oGroupBounds",
-				"y":608,
+				"y":640,
 				"spi":"sBlankOr",
 				"name":"lyr_pbounds_sea_w"
 			},{
@@ -26586,7 +26418,7 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"72",
+	"curlyri":"42",
 	"last_ob_flt":"blankg",
 	"last_sp_flt":"road",
 	"autogen_boundry_layers":1,
@@ -26597,5 +26429,5 @@
 		]		
 	}«,
 	"obj_defs_file":"OutForMilk_obj_defs.dat",
-	"camx":1591.073725
+	"camx":-1335.261235
 }
