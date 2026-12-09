@@ -2,12 +2,12 @@
 	"layer_groups":{
 		
 	},
-	"camy":-202,
-	"camw":320,
+	"camy":-0.572062,
+	"camw":288,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":200,
+	"camh":180,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -451,21 +451,20 @@
 				},
 				{
 					"x":164,
-					"isobj":"oFloorThru",
 					"y":52,
 					"spi":"s_tree_limb_nub",
 					"name":"18BC18"
 				},
 				{
 					"x":189,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-113,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBC8"
 				},
 				{
 					"x":171,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":54,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBA4"
@@ -513,7 +512,7 @@
 				},
 				{
 					"x":243,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":68,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBA5"
@@ -526,28 +525,26 @@
 				},
 				{
 					"x":158,
-					"isobj":"oFloorThru",
 					"y":129,
 					"spi":"s_tree_limb_nub",
 					"name":"18BBBC"
 				},
 				{
 					"x":140,
-					"isobj":"oFloorThru",
 					"y":147,
 					"spi":"s_tree_limb_nub",
 					"name":"18BBBD"
 				},
 				{
 					"x":188,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-33,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBC2"
 				},
 				{
 					"x":123,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-113,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBC5"
@@ -558,7 +555,7 @@
 						"thruRight":false
 					}«,
 					"x":146,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-114,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBC6"
@@ -569,28 +566,26 @@
 						"thruRight":false
 					}«,
 					"x":170,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-114,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBC7"
 				},
 				{
 					"x":157,
-					"isobj":"oFloorThru",
 					"y":10,
 					"spi":"s_tree_limb_nub",
 					"name":"18BBC9"
 				},
 				{
 					"x":145,
-					"isobj":"oFloorThru",
 					"y":-47,
 					"spi":"s_tree_limb_nub",
 					"name":"18BBCA"
 				},
 				{
 					"x":135,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-89,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBCB"
@@ -603,21 +598,20 @@
 				},
 				{
 					"x":314,
-					"isobj":"oFloorThru",
 					"y":143,
 					"spi":"s_tree_limb_nub",
 					"name":"18D420"
 				},
 				{
 					"x":318,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":145,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBDD"
 				},
 				{
 					"x":320,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":93,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBE1"
@@ -645,14 +639,13 @@
 				},
 				{
 					"x":-7,
-					"isobj":"oFloorThru",
 					"y":-3,
 					"spi":"s_tree_limb_nub",
 					"name":"18D41E"
 				},
 				{
 					"x":3,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-1,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBE4"
@@ -687,7 +680,6 @@
 				},
 				{
 					"x":163,
-					"isobj":"oFloorThru",
 					"y":92,
 					"spi":"s_tree_limb_nub",
 					"name":"18BC05"
@@ -716,7 +708,7 @@
 				},
 				{
 					"x":89,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":81,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBA3"
@@ -745,7 +737,7 @@
 				},
 				{
 					"x":93,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":45,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBA6"
@@ -758,7 +750,7 @@
 				},
 				{
 					"x":208,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":37,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBDB"
@@ -771,7 +763,7 @@
 				},
 				{
 					"x":128,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":65,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBAD"
@@ -791,7 +783,7 @@
 				},
 				{
 					"x":297,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":77,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBD4"
@@ -811,7 +803,7 @@
 				},
 				{
 					"x":128,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":26,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBBF"
@@ -833,14 +825,13 @@
 				},
 				{
 					"x":52,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":30,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBE5"
 				},
 				{
 					"x":-7,
-					"isobj":"oFloorThru",
 					"y":63,
 					"spi":"s_tree_limb_nub",
 					"name":"18D41D"
@@ -863,7 +854,7 @@
 				},
 				{
 					"x":287,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":123,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBE0"
@@ -884,7 +875,7 @@
 				},
 				{
 					"x":241,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-17,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBCD"
@@ -904,7 +895,7 @@
 				},
 				{
 					"x":117,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-8,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBC1"
@@ -923,14 +914,14 @@
 				},
 				{
 					"x":208,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":10,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBC0"
 				},
 				{
 					"x":163,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":12,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BC0F"
@@ -956,28 +947,28 @@
 				},
 				{
 					"x":105,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-55,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBC3"
 				},
 				{
 					"x":150,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-46,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BC24"
 				},
 				{
 					"x":8,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-122,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BC29"
 				},
 				{
 					"x":-10,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-124,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BC2A"
@@ -1104,7 +1095,7 @@
 				},
 				{
 					"x":74,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-76,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBCC"
@@ -1142,14 +1133,14 @@
 				},
 				{
 					"x":313,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-132,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18D404"
 				},
 				{
 					"x":326,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-134,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BC27"
@@ -1168,7 +1159,7 @@
 				},
 				{
 					"x":208,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-75,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBC4"
@@ -1216,7 +1207,7 @@
 				},
 				{
 					"x":246,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-91,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBCE"
@@ -1238,7 +1229,7 @@
 				},
 				{
 					"x":46,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-28,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18D411"
@@ -1264,7 +1255,7 @@
 				},
 				{
 					"x":293,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-40,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18D415"
@@ -1312,7 +1303,7 @@
 				},
 				{
 					"x":41,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":106,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BC13"
@@ -1331,7 +1322,7 @@
 				},
 				{
 					"x":0,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":66,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18D42E"
@@ -1381,7 +1372,7 @@
 				},
 				{
 					"x":273,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":17,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18BBD5"
@@ -1443,7 +1434,7 @@
 				},
 				{
 					"x":20,
-					"isobj":"oFloorThru",
+					"isobj":"oFloorThruBeeTree",
 					"y":-98,
 					"spi":"s_tree_leaf_bunch",
 					"name":"18D455"
@@ -1714,9 +1705,9 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"1",
-	"last_ob_flt":"blank",
-	"last_sp_flt":"clou",
+	"curlyri":"2",
+	"last_ob_flt":"bee",
+	"last_sp_flt":"bee",
 	"autogen_boundry_layers":null,
 	"room_init":»{
 		"enter_script": [
@@ -1724,5 +1715,5 @@
 			[ "exec_obj", "bt_the_hive", "reset" ],			
 		]		
 	}«,
-	"camx":-4
+	"camx":-50.243902
 }

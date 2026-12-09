@@ -5,7 +5,7 @@
 // owner, a push onward and side on a lift.
 const INV_DEFAULT_ROWS = 2;
 // The full inventory screen's backing when the owner gives none.
-const INV_DEFAULT_BG = "s_inv_bg";
+const INV_DEFAULT_BG = "s_inv_bag";
 // A player character's inventory: how many places it has and the rows of its full screen.
 const CHAR_INV_SIZE = 12;
 const CHAR_INV_ROWS = 3;
@@ -15,6 +15,8 @@ const INV_DROP_LIFT = 0.2;
 // slots, the row's nudge left and height over the owner, the squeezed item's size, the on or off
 // light's place in a slot, and the pointer's height.
 const QP_HOLD_UPDATES = 20;
+// the box behind each item in the row
+const QP_SLOT_BG = "s_inv_quick_bg";
 const QP_SLOT_STEP = 13;
 const QP_ROW_OFFX = 6;
 const QP_ROW_ABOVE = 26;
@@ -67,6 +69,15 @@ const NPC_HEADING_COLOR = "#ffffaa";
 const REVIVE_KEEP_FIELDS = ["x", "y", "name", "mylayer", "destroyed", "pdis"];
 // fields kept on the prototype, missed by a walk of own keys
 const REVIVE_PLACE_FIELDS = ["ang", "x_sc", "y_sc", "spi", "mask"];
+
+// Showing off a held item: its inventory picture is its own picture's name with this ending, drawn
+// left of us and above our feet, with a dark copy one pixel lower under it.
+const PRESENT_ITEM_PIC_END = "_inv";
+const PRESENT_ITEM_OFFX = -8;
+const PRESENT_ITEM_ABOVE = 30;
+const PRESENT_SHADOW_DROP = 1;
+const PRESENT_SHADOW_COLOR = "#000000";
+const PRESENT_SHADOW_ALPHA = 0.6;
 
 // ---------------------------------------------------------------- mixins
 
@@ -411,7 +422,7 @@ class Inventory {
 			const item = this.inv_list[(vi + this.cur_held_i - half + n) % n];
 			if (!item) continue;
 			const ix = rowx + QP_SLOT_STEP * vi;
-			Draw.sprite("s_inv_bg", 0, ix, rowy);
+			Draw.sprite(QP_SLOT_BG, 0, ix, rowy);
 			Draw.spriteStretched(item.spi, 0, ix + 1, rowy + 1, QP_ICON_SIZE, QP_ICON_SIZE);
 			if (item.itemOn > -1) Draw.sprite("s_inv_active", item.itemOn, ix + QP_LIGHT_OFFSET, rowy + QP_LIGHT_OFFSET);
 		}
@@ -1411,7 +1422,11 @@ class oChar extends oActor {
 		Draw.spriteExt("s_presenting", 0, this.x, this.y - 6, 1, 1, -Math.sin(currentTime() / 360) * 15, "#bbbbff", 0.4);
 		Draw.spriteExt("s_presenting", 0, this.x, this.y - 8, 1, 1, Math.sin(currentTime() / 180) * 30, "#bbffbb", 0.4);
 		Draw.spriteExt("s_presenting", 0, this.x, this.y - 8, 1, 1, Math.cos(currentTime() / 180) * 30, "#bbbbff", 0.4);
-		Hooks.todo("inventory pictures of held items");
+		const pic = this.carrying.spi + PRESENT_ITEM_PIC_END;
+		const px = this.x + PRESENT_ITEM_OFFX;
+		Draw.spriteExt(pic, 0, px, this.y - PRESENT_ITEM_ABOVE + PRESENT_SHADOW_DROP, 1, 1, 0,
+			PRESENT_SHADOW_COLOR, PRESENT_SHADOW_ALPHA);
+		Draw.spriteExt(pic, 0, px, this.y - PRESENT_ITEM_ABOVE, 1, 1, 0, NO_TINT, 1);
 	}
 
 	// Dies once: halves the speeds, and when still shown, sprays blood and vanishes unless told to

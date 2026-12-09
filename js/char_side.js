@@ -226,11 +226,12 @@ class oCharSide extends oChar {
 		} else if (this.rolling > 0) {
 			si += "roll";
 		} else if (this.crawling > 0) {
-			if (!this.xmoving || this.carrying) {
-				si += "crouch";
-			} else {
+			// a character with no crawl speed stays crouched even while left or right is held
+			if (this.xmoving && !this.carrying && this.crawlspd > 0) {
 				si += "crawl";
 				if (this.pushing) si += "_push";
+			} else {
+				si += "crouch";
 			}
 		} else if (this.sliding > 0) {
 			si += "slide";

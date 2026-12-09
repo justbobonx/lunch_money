@@ -37,16 +37,15 @@ const PICKER_ERROR_COLOR = "#ff6666";
 
 // The inventory screen: one panel per inventory, stacked and centred, each a backing box with the
 // owner's box on the left and a grid of cells on the right, as the original laid them out.
-// The panel's border, the owner box's size, the size its picture is fitted to, the step from it to
-// the cells and the strip left on the right, where the owner's name sits, the cell size and step,
+// The panel's margin on every side, the owner box's size, the size its picture is fitted to, the step
+// from it to the cells, where the owner's name sits, the cell size and step,
 // how far in an item sits and its size, the fewest rows a panel is tall so the owner box fits,
 // and the gap between panels, all in overlay pixels.
-const INVSCR_PAD = 2;
+const INVSCR_PAD = 3;
 const INVSCR_OWNER_W = 42;
 const INVSCR_OWNER_H = 32;
 const INVSCR_OWNER_FIT = 28;
 const INVSCR_OWNER_STEP = 44;
-const INVSCR_SIDE_STRIP = 6;
 const INVSCR_OWNER_NAME_Y = 30;
 const INVSCR_CELL = 20;
 const INVSCR_PITCH = 22;
@@ -394,8 +393,8 @@ class InventoryScreen {
 			}
 			return {
 				inv: inv, grid: grid, overflow: overflow,
-				w: INVSCR_PAD + inv.w * INVSCR_PITCH + INVSCR_OWNER_STEP + INVSCR_SIDE_STRIP,
-				h: INVSCR_PAD + Math.max(Math.ceil(inv.size / inv.w), INVSCR_MIN_ROWS) * INVSCR_PITCH,
+				w: INVSCR_PAD * 2 + INVSCR_OWNER_STEP + (inv.w - 1) * INVSCR_PITCH + INVSCR_CELL,
+				h: INVSCR_PAD * 2 + (Math.max(Math.ceil(inv.size / inv.w), INVSCR_MIN_ROWS) - 1) * INVSCR_PITCH + INVSCR_CELL,
 				spi: inv.owner.spi, ifr: inv.owner.ifr,
 				name: inv.label()
 			};
