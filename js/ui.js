@@ -1,8 +1,8 @@
 // On screen interface drawn in overlay pixels over the game.
 // The room picker: a list of every room in the world that pauses play, to go to any of them.
-// Keys: the open key toggles it, up and down or the mouse wheel move, page keys and home and end
-// jump, enter or a click goes to the room, escape closes. The open key is not one the
-// controller reads, so it never clashes with play.
+// Keys: the open key or a right click anywhere on the page toggles it, up and down or the mouse
+// wheel move, page keys and home and end jump, enter or a click goes to the room, escape closes.
+// The open key is not one the controller reads, so it never clashes with play.
 // The screens over play: the full inventory screen and the ship console's screen. Play keeps
 // running under them, only the player's controls are off while one is up, and they read the menu
 // controller instead.
@@ -123,6 +123,13 @@ class RoomPicker {
 		canvas.addEventListener("click", (e) => {
 			if (this.open) this.pending.push(Object.assign({ kind: "click" }, toOverlay(e)));
 		});
+		// A right click anywhere on the page, the black bars around the canvas included, counts as a
+		// press of the open key, so the next frame opens or closes the picker the same way the key
+		// does. The browser's own menu is held back.
+		window.addEventListener("contextmenu", (e) => {
+			e.preventDefault();
+			Input.pressed[ROOM_PICKER_KEY] = true;
+		});
 	}
 
 	// Called once a frame before the game's step. Gives back whether the game may step.
@@ -148,10 +155,12 @@ class RoomPicker {
 		this.pending = [];
 		this.selected = Math.max(0, game.curroomi);
 		this.scrollToSelected();
+		Debug.showCursor();
 	}
 
 	close() {
 		this.open = false;
+		Debug.showCursor();
 	}
 
 	// Acts on this frame's keys and mouse, one thing at a time in the order they came.

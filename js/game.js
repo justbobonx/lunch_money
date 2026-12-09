@@ -55,6 +55,11 @@ const SCANLINES_AT_START = true;
 const PIXEL_PERFECT_KEY = "lunch_money_pixel_perfect";
 const PIXEL_PERFECT_AT_START = false;
 
+// The mouse pointer over the page: hidden in play, shown while the debug overlay is on or the room
+// picker is up.
+const PLAYER_CURSOR_HIDDEN = "none";
+const PLAYER_CURSOR_SHOWN = "default";
+
 // Calls out to systems that come in later stages. Each one logs the first time it is asked.
 const Hooks = {
 	told: {},
@@ -389,6 +394,7 @@ const Debug = {
 			if (!Input.down[e.code]) this.held[e.code] = true;
 			if (!e.repeat || d.repeats) this.pending = { entry: d, code: e.code };
 		}, true);
+		this.showCursor();
 		target.addEventListener("keyup", (e) => {
 			if (!this.held[e.code]) return;
 			this.held[e.code] = false;
@@ -407,6 +413,14 @@ const Debug = {
 		}
 		d.set(!d.get());
 		try { localStorage.setItem(d.kept, d.get() ? "1" : "0"); } catch (e) { /* nothing kept */ }
+		this.showCursor();
+	},
+
+	// Hides the mouse pointer over the whole page, black bars included, unless the debug overlay is
+	// on or the room picker is up. Called at start, when a kept switch flips, and when the picker
+	// opens or closes.
+	showCursor() {
+		document.body.style.cursor = (game.drawStats || roomPicker.open) ? PLAYER_CURSOR_SHOWN : PLAYER_CURSOR_HIDDEN;
 	}
 };
 
