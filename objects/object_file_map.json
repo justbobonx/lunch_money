@@ -1,5 +1,6 @@
 {
 	"common": [
+		"oAreaSpawner.js",
 		"oGuySide.js",
 		"oSpriteField.js",
 		"oStars.js"

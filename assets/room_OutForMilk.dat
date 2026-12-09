@@ -24507,6 +24507,16 @@
 			"wd":320,
 			"visible":1,
 			"spriteList":[{
+				"objinit":»{
+					"spawn_object":"oFlyBy",
+					"spawn_sprite":"s_seagull",
+					"spawn_xspd":0.8,
+					"spawn_yspd":0.1,
+					"spawn_wait_min":600,
+					"spawn_wait_max":3600,
+					"spawn_height_frac":0.3,
+					"spawn_edge_margin":20
+				}«,
 				"x":1001,
 				"y_sc":5,
 				"x_sc":6,
