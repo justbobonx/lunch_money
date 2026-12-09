@@ -51,7 +51,6 @@
 		"oBlankGrNoHang": "oGround",
 		"oBlankGrTd": "oGround",
 		"oBlock": "oGround",
-		"oBoat": "oIaObject",
 		"oCaveFloor": "oGround",
 		"oCheckPoint": "oTrigger",
 		"oCrabby": "oIaObject",

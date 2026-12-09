@@ -15,11 +15,11 @@
 		"swamp":{
 			"bd_sprite":"s_swamp_bd",
 			"bgcolor":"336600",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":177,
 			"size":5,
 			"visible":0,
-			"pre_grp_vis":1,
+			"pre_grp_vis":0,
 			"type":1,
 			"name":"swamp",
 			"colheaderi":77
@@ -51,11 +51,11 @@
 		"beach_w":{
 			"bd_sprite":"s_sand_lg",
 			"bgcolor":"",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":660,
 			"size":4,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"beach_w",
 			"colheaderi":67
@@ -99,11 +99,11 @@
 		"cliffs":{
 			"bd_sprite":"s_bd_grass_1",
 			"bgcolor":"",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":570,
 			"size":4,
 			"visible":0,
-			"pre_grp_vis":1,
+			"pre_grp_vis":0,
 			"type":1,
 			"name":"cliffs",
 			"colheaderi":50
@@ -203,11 +203,11 @@
 		"sea_w":{
 			"bd_sprite":"s_deep_water_bd",
 			"bgcolor":"000000",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":927,
 			"size":6,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"sea_w",
 			"colheaderi":71
@@ -225,12 +225,12 @@
 			"colheaderi":43
 		}
 	},
-	"camy":-150.612943,
-	"camw":633,
+	"camy":406.091245,
+	"camw":544,
 	"roomw":320,
 	"bd_color":"228844",
 	"roomh":180,
-	"camh":395.625,
+	"camh":340,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -15948,7 +15948,7 @@
 		{
 			"group":"cliffs",
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":-848,
 				"col":"5599FF",
@@ -20831,7 +20831,7 @@
 		{
 			"group":"beach_w",
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"objinit":»{
 					"ht":-1
@@ -22260,6 +22260,13 @@
 					"name":"18C99E"
 				},
 				{
+					"x":4029.708795,
+					"isobj":"oSolidGr",
+					"y":522.135255,
+					"spi":"s_palm_tree_1",
+					"name":"191018"
+				},
+				{
 					"tiledx":1,
 					"x":2610,
 					"y":525,
@@ -22366,6 +22373,14 @@
 					"name":"18CD54"
 				},
 				{
+					"x":4049.708795,
+					"x_sc":-1,
+					"isobj":"oSolidGr",
+					"y":536.135255,
+					"spi":"s_palm_tree_1",
+					"name":"19101B"
+				},
+				{
 					"x":2358,
 					"isobj":"oSolidGr",
 					"y":537,
@@ -22436,11 +22451,33 @@
 					"name":"18C895"
 				},
 				{
+					"x":4063.708795,
+					"isobj":"oSolidGr",
+					"y":551.135255,
+					"spi":"s_palm_tree_1",
+					"name":"191019"
+				},
+				{
 					"x":1723,
 					"isobj":"oSolidGr",
 					"y":556,
 					"spi":"s_palm_tree_1",
 					"name":"18C88F"
+				},
+				{
+					"x":3921.708795,
+					"isobj":"oSolidGr",
+					"y":556.135255,
+					"spi":"s_palm_tree_1",
+					"name":"191015"
+				},
+				{
+					"x":4029.708795,
+					"x_sc":-1,
+					"isobj":"oSolidGr",
+					"y":556.135255,
+					"spi":"s_palm_tree_1",
+					"name":"19101A"
 				},
 				{
 					"x":1750,
@@ -22471,6 +22508,13 @@
 					"name":"18C9BB"
 				},
 				{
+					"x":3945.708795,
+					"isobj":"oSolidGr",
+					"y":567.135255,
+					"spi":"s_palm_tree_1",
+					"name":"191016"
+				},
+				{
 					"x":1742,
 					"isobj":"oSolidGr",
 					"y":568,
@@ -22492,11 +22536,27 @@
 					"name":"18C8F9"
 				},
 				{
+					"x":3900.708795,
+					"x_sc":-1,
+					"isobj":"oSolidGr",
+					"y":571.135255,
+					"spi":"s_palm_tree_1",
+					"name":"191014"
+				},
+				{
 					"x":1552,
 					"isobj":"oSolidGr",
 					"y":572,
 					"spi":"s_palm_tree_1",
 					"name":"18C891"
+				},
+				{
+					"x":5047.029564,
+					"x_sc":-1,
+					"isobj":"oSolidGr",
+					"y":572.955654,
+					"spi":"s_palm_tree_1",
+					"name":"19101E"
 				},
 				{
 					"x":2623,
@@ -22561,6 +22621,13 @@
 					"name":"18C91B"
 				},
 				{
+					"x":3920.708795,
+					"isobj":"oSolidGr",
+					"y":586.135255,
+					"spi":"s_palm_tree_1",
+					"name":"191017"
+				},
+				{
 					"x":2427,
 					"isobj":"oSolidGr",
 					"y":587,
@@ -22587,6 +22654,14 @@
 					"y":589,
 					"spi":"s_palm_tree_1",
 					"name":"18C8E9"
+				},
+				{
+					"x":5025.029564,
+					"x_sc":-1,
+					"isobj":"oSolidGr",
+					"y":592.955654,
+					"spi":"s_palm_tree_1",
+					"name":"191020"
 				},
 				{
 					"x":1035,
@@ -22616,6 +22691,13 @@
 					"name":"18CE76"
 				},
 				{
+					"x":5092.029564,
+					"isobj":"oSolidGr",
+					"y":598.955654,
+					"spi":"s_palm_tree_1",
+					"name":"19101F"
+				},
+				{
 					"x":2851,
 					"isobj":"oSolidGr",
 					"y":599,
@@ -22642,6 +22724,25 @@
 					"y":601,
 					"spi":"s_beach_fern",
 					"name":"18C8B0"
+				},
+				{
+					"x":5049.029564,
+					"isobj":"oSolidGr",
+					"y":602.955654,
+					"spi":"s_palm_tree_1",
+					"name":"19101D"
+				},
+				{
+					"x":5056.320769,
+					"y":608.820399,
+					"spi":"s_beach_stone",
+					"name":"191021"
+				},
+				{
+					"x":5181.320769,
+					"y":613.820399,
+					"spi":"s_beach_stone",
+					"name":"19101C"
 				}
 			],
 			"name":"beach_w."
@@ -22656,15 +22757,14 @@
 		},
 		{
 			"group":"beach_w",
-			"locked":1,
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"x":1540,
-				"y_sc":9.5,
-				"x_sc":1863,
+				"y_sc":10.505174,
+				"x_sc":1876.318551,
 				"isobj":"oCamBox",
-				"y":386,
+				"y":383.989653,
 				"spi":"sBlankPr",
 				"name":"18C8E3"
 			},{
@@ -22722,6 +22822,14 @@
 				"y":491,
 				"spi":"sBlankGr",
 				"name":"18CA16"
+			},{
+				"x":5279.899855,
+				"y_sc":189.404085,
+				"x_sc":13.015521,
+				"isobj":"oCamBox",
+				"y":393.822133,
+				"spi":"sBlankPr",
+				"name":"191022"
 			}],
 			"name":"beach_w.w"
 		},
@@ -22730,7 +22838,7 @@
 			"locked":1,
 			"wd":320,
 			"plx_y":0,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"objinit":»{
 					"coveralpha":0,
@@ -24530,7 +24638,7 @@
 		{
 			"group":"sea_w",
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[
 				{
 					"objinit":»{
@@ -24594,7 +24702,7 @@
 		{
 			"group":"swamp",
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":1583,
 				"col":"225500",
@@ -25988,10 +26096,10 @@
 			},{
 				"objinit":»{"group": "beach_w"}«,
 				"x":822,
-				"y_sc":228,
-				"x_sc":2314,
+				"y_sc":324,
+				"x_sc":2330,
 				"isobj":"oVisBounds",
-				"y":284,
+				"y":252,
 				"spi":"sBlankYl",
 				"name":"lyr_vbounds_beach_w"
 			},{
@@ -26149,10 +26257,10 @@
 			},{
 				"objinit":»{"group": "beach_w"}«,
 				"x":992,
-				"y_sc":128,
-				"x_sc":2144,
+				"y_sc":224,
+				"x_sc":2160,
 				"isobj":"oGroupBounds",
-				"y":384,
+				"y":352,
 				"spi":"sBlankOr",
 				"name":"lyr_pbounds_beach_w"
 			},{
@@ -26277,7 +26385,7 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"79",
+	"curlyri":"70",
 	"last_ob_flt":"blankg",
 	"last_sp_flt":"road",
 	"autogen_boundry_layers":1,
@@ -26288,5 +26396,5 @@
 		]		
 	}«,
 	"obj_defs_file":"OutForMilk_obj_defs.dat",
-	"camx":1443
+	"camx":4964.282595
 }
