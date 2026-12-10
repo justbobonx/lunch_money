@@ -13,6 +13,18 @@ const PUSH_OUT_SAFETY_LIMIT = 100000;
 // how many tries pulling back into a stay inside area, as in the original
 const STAY_IN_TRIES = 100;
 
+// how far the top down move steps aside, in pixels, to slip past a wall corner it is pushing into
+const TOPD_WALL_SLIDE_SHIFT = 1;
+
+// the debug line drawn when the top down move slips past a wall that way
+const TOPD_WALL_SLIDE_COLOR = "#33ffaa";
+
+// how far along the side, in pixels, the top down move looks for a way past a steeper wall
+const TOPD_WALL_SLIDE_REACH = 6;
+
+// the debug line drawn when it edges along a steeper wall instead of slipping past
+const TOPD_WALL_SLIDE_NUDGE_COLOR = "#ffaa33";
+
 // Mixed onto the base object so every object can move with the same rules.
 const Movers = {
 	// Everything an object needs to move and be moved.
@@ -386,6 +398,8 @@ const Movers = {
 		this.instancePlaceList(this.x, this.y, oObject, inos, 0);
 
 		const hobjs = [];
+		let slidSideways = false;
+		let slidDownMap = false;
 
 		// sideways
 		this.instancePlaceList(nx, this.y, oObject, hobjs, 1);
@@ -427,6 +441,28 @@ const Movers = {
 				this.hitWall = true;
 				this.hitWallObj = hobj;
 
+				// a real wall: try slipping one pixel up or down the map past it, on the side the
+				// mover pushes toward first, or down the map first when it does not push
+				if (!slidSideways) {
+					slidSideways = true;
+					for (const shift of this.topdSlideShifts(yspd)) {
+						if (!this.topdSpotPassableSideways(nx, this.y + shift, inos)) continue;
+						Hooks.debugLine(this.x, this.y, nx, this.y + shift, TOPD_WALL_SLIDE_COLOR);
+						this.y += shift;
+						this.ry = 0;
+						ny += shift;
+						this.hitWall = false;
+						break;
+					}
+					// slipped past, so do not back off from the wall
+					if (!this.hitWall) break;
+
+					// steeper wall: edge along the side where the way past is further off. The down
+					// the map pass carries its intended end on from the old one, so the edge moves it too.
+					const edged = this.topdNudgeAlongWall(true, xspd, yspd, nx, this.y, this.topdSlideShifts(yspd), inos);
+					ny += edged;
+				}
+
 				if (this.instancePlace(nx, this.y, oObject) === null) {
 					break;
 				}
@@ -434,7 +470,13 @@ const Movers = {
 
 				hobj = this.instancePlace(nx, this.y, hobj);
 			}
-			if (this.hitWall) break;
+			if (this.hitWall || slidSideways) break;
+		}
+
+		// a blocked step backs off until clear of every wall, not just the first one hit,
+		// so a slip or edge near overlapping walls never leaves us inside another
+		if (this.hitWall) {
+			while (sign(nx - this.x) === ix && !this.topdSpotPassableSideways(nx, this.y, inos)) nx -= ix;
 		}
 
 		this.x = nx;
@@ -477,11 +519,35 @@ const Movers = {
 				this.hitWally = true;
 				this.hitWallyObj = hobj;
 
+				// a real wall: try slipping one pixel left or right past it, on the side the mover
+				// pushes toward first, or right first when it does not push
+				if (!slidDownMap) {
+					slidDownMap = true;
+					for (const shift of this.topdSlideShifts(xspd)) {
+						if (!this.topdSpotPassableDownMap(this.x + shift, ny, inos)) continue;
+						Hooks.debugLine(this.x, this.y, this.x + shift, ny, TOPD_WALL_SLIDE_COLOR);
+						this.x += shift;
+						this.rx = 0;
+						this.hitWally = false;
+						break;
+					}
+					// slipped past, so do not back off from the wall
+					if (!this.hitWally) break;
+
+					// steeper wall: edge across the map where the way past is further off
+					this.topdNudgeAlongWall(false, yspd, xspd, this.x, ny, this.topdSlideShifts(xspd), inos);
+				}
+
 				ny -= iy;
 
 				hobj = this.instancePlace(this.x, ny, hobj);
 			}
-			if (this.hitWally) break;
+			if (this.hitWally || slidDownMap) break;
+		}
+
+		// the same full back off down the map
+		if (this.hitWally) {
+			while (sign(ny - this.y) === iy && !this.topdSpotPassableDownMap(this.x, ny, inos)) ny -= iy;
 		}
 
 		this.y = ny;
@@ -515,6 +581,102 @@ const Movers = {
 			this.rz = 0;
 			this.inFallWall = null;
 		}
+	},
+
+	// The sides to try slipping past a wall, as shifts in pixels: the side the push goes toward
+	// first, and both, positive first, when there is no push.
+	topdSlideShifts(push) {
+		const first = push < 0 ? -TOPD_WALL_SLIDE_SHIFT : TOPD_WALL_SLIDE_SHIFT;
+		return [first, -first];
+	},
+
+	// Whether the sideways pass would let the mover stand at a spot: every object there is one it
+	// started inside, one open from the side, or a low one to stand on.
+	topdSpotPassableSideways(px, py, inos) {
+		const hits = [];
+		this.instancePlaceList(px, py, oObject, hits, 0);
+		for (const hobj of hits) {
+			if (inos.indexOf(hobj) >= 0) continue;
+			if (this.thruableXTopd(hobj, px)) continue;
+			if (hobj.standonable && hobj.ht - this.z < this.climbH) continue;
+			return false;
+		}
+		return true;
+	},
+
+	// The same for the down the map pass, with the objects open from above or below.
+	topdSpotPassableDownMap(px, py, inos) {
+		const hits = [];
+		this.instancePlaceList(px, py, oObject, hits, 0);
+		for (const hobj of hits) {
+			if (inos.indexOf(hobj) >= 0) continue;
+			if (this.thruableYTopd(hobj, py)) continue;
+			if (hobj.standonable && hobj.ht - this.z < this.climbH) continue;
+			return false;
+		}
+		return true;
+	},
+
+	// Edges the mover along a steep wall it is pushing into, when the one pixel slip found no way
+	// past. Along the map is the sideways pass, across the map the down the map one. For each side
+	// along the other axis, it finds the nearest shift, from two pixels up to the reach, where the
+	// blocked forward step comes free, by the same passable rules as the slip. The side the
+	// perpendicular push goes toward wins if it has one, otherwise the other; with no perpendicular
+	// push, the side with the nearer shift wins and a tie keeps the push order. The edge is a
+	// fraction of a pixel along that side: the forward push divided by that shift, added to the
+	// carried fraction for that side. Once the fraction reaches half a pixel, one whole pixel is
+	// taken along, if that spot is passable, and taken back out of the fraction, as the move's own
+	// rounding keeps a fraction within half a pixel. Speeds are untouched. Returns the whole pixels
+	// edged.
+	topdNudgeAlongWall(alongMap, forwardPush, sidePush, forwardSpot, sideSpot, sides, inos) {
+		const passable = (forward, side) => alongMap
+			? this.topdSpotPassableSideways(forward, side, inos)
+			: this.topdSpotPassableDownMap(forward, side, inos);
+
+		let chosen = null;
+		for (const side of sides) {
+			for (let k = TOPD_WALL_SLIDE_SHIFT + 1; k <= TOPD_WALL_SLIDE_REACH; k++) {
+				const spotFree = alongMap
+					? passable(forwardSpot, sideSpot + side * k)
+					: passable(forwardSpot + side * k, sideSpot);
+				if (!spotFree) continue;
+				if (chosen === null || (sidePush === 0 && k < chosen.k)) chosen = { side: side, k: k };
+				break;
+			}
+			// the side the push goes toward is first, and wins whenever it has a way past
+			if (sidePush !== 0 && chosen !== null) break;
+		}
+		if (chosen === null) return 0;
+
+		const nudge = chosen.side * Math.abs(forwardPush) / chosen.k;
+		let edged = 0;
+		if (alongMap) {
+			this.ry += nudge;
+			if (this.ry >= 0.5 && passable(this.x, this.y + 1)) {
+				this.y += 1;
+				this.ry -= 1;
+				edged = 1;
+			} else if (this.ry < -0.5 && passable(this.x, this.y - 1)) {
+				this.y -= 1;
+				this.ry += 1;
+				edged = -1;
+			}
+		} else {
+			this.rx += nudge;
+			if (this.rx >= 0.5 && passable(this.x + 1, this.y)) {
+				this.x += 1;
+				this.rx -= 1;
+				edged = 1;
+			} else if (this.rx < -0.5 && passable(this.x - 1, this.y)) {
+				this.x -= 1;
+				this.rx += 1;
+				edged = -1;
+			}
+		}
+		const sideNow = alongMap ? this.y : this.x;
+		Hooks.debugLine(alongMap ? this.x : sideNow - edged, alongMap ? sideNow - edged : this.y,
+			alongMap ? this.x : sideNow, alongMap ? sideNow : this.y, TOPD_WALL_SLIDE_NUDGE_COLOR);
+		return edged;
 	},
 
 	// Moves by speeds ignoring every object, for background movers and the dead.
