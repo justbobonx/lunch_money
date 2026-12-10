@@ -55,7 +55,6 @@
 		"oJgScrObj3": "oObject",
 		"oKillSpot": "oBgObject",
 		"oKillSpotJm": "oBgObject",
-		"oObjDropper": "oIaObject",
 		"oPlanet": "oGround",
 		"oStCage": "oObject",
 		"oThug": "oActor"

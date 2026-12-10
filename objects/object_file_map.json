@@ -13,6 +13,7 @@
 		"oGuySide.js",
 		"oLetter.js",
 		"oNpc_Pacer.js",
+		"oObjDropper.js",
 		"oObjSpawner.js",
 		"oRedButton.js",
 		"oSolidGrMov.js",
