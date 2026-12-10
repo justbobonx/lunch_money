@@ -1,0 +1,17 @@
+{
+ "w": 18,
+ "h": 18,
+ "frames": 3,
+ "ox": 9,
+ "oy": 9,
+ "mask": {
+  "kind": "rect",
+  "w": 16,
+  "h": 16,
+  "x": 1,
+  "y": 1,
+  "rotates": true
+ },
+ "image_speed": 0.25,
+ "group": "etc"
+}

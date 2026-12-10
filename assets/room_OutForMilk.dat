@@ -123,11 +123,11 @@
 		"fields":{
 			"bd_sprite":"s_field_grass_bd",
 			"bgcolor":"",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":553,
 			"size":6,
 			"visible":0,
-			"pre_grp_vis":1,
+			"pre_grp_vis":0,
 			"type":1,
 			"name":"fields",
 			"colheaderi":54
@@ -225,12 +225,12 @@
 			"colheaderi":43
 		}
 	},
-	"camy":-309.626197,
-	"camw":768,
+	"camy":558.647401,
+	"camw":320,
 	"roomw":320,
 	"bd_color":"228844",
 	"roomh":180,
-	"camh":480,
+	"camh":200,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -17068,7 +17068,7 @@
 			"group":"fields",
 			"wd":320,
 			"plx_y":0,
-			"visible":1,
+			"visible":0,
 			"spriteList":[],
 			"plx_x":0,
 			"name":"fields.bd"
@@ -19717,6 +19717,19 @@
 					"name":"18D273"
 				},
 				{
+					"spd":"0",
+					"tiledx":1,
+					"x":23,
+					"col":"A95151",
+					"y_sc":3,
+					"x_sc":11,
+					"isobj":"oSolidGr",
+					"y":576,
+					"spi":"dk_block_w",
+					"name":"1910A0",
+					"tiledy":1
+				},
+				{
 					"x":369,
 					"isobj":"oSolidGr",
 					"y":577,
@@ -19828,6 +19841,15 @@
 					"name":"18D4BA"
 				},
 				{
+					"spd":"0",
+					"x":86,
+					"col":"AA88FF",
+					"isobj":"oSolidGrMov",
+					"y":594,
+					"spi":"dk_block_w",
+					"name":"19109F"
+				},
+				{
 					"x":415,
 					"isobj":"oSolidGr",
 					"y":596,
@@ -19840,6 +19862,15 @@
 					"y":599,
 					"spi":"s_tree_3",
 					"name":"18D25E"
+				},
+				{
+					"spd":"0",
+					"x":71,
+					"col":"AA88FF",
+					"isobj":"oSolidGrMov",
+					"y":602,
+					"spi":"dk_block_w",
+					"name":"19109E"
 				},
 				{
 					"tiledx":1,
@@ -19862,6 +19893,14 @@
 					"name":"18D4B1"
 				},
 				{
+					"spd":"0",
+					"x":104,
+					"isobj":"oSolidGr",
+					"y":604,
+					"spi":"dk_block_w",
+					"name":"19109D"
+				},
+				{
 					"x":466,
 					"y":605,
 					"spi":"s_house_window",
@@ -19881,19 +19920,19 @@
 					"name":"18BE40"
 				},
 				{
+					"spd":"0",
+					"x":89,
+					"isobj":"oSolidGr",
+					"y":607,
+					"spi":"dk_block_w",
+					"name":"18BE55"
+				},
+				{
 					"x":817,
 					"isobj":"oSolidGr",
 					"y":608,
 					"spi":"s_tree_3",
 					"name":"18D25C"
-				},
-				{
-					"spd":"0",
-					"x":111,
-					"isobj":"oSolidGr",
-					"y":610,
-					"spi":"sBlock",
-					"name":"18BE55"
 				},
 				{
 					"x":680,
@@ -19968,11 +20007,29 @@
 					"name":"191047"
 				},
 				{
+					"spd":"0",
+					"x":141,
+					"col":"AA88FF",
+					"isobj":"oSolidGrMov",
+					"y":650,
+					"spi":"sBlock",
+					"name":"18BE50"
+				},
+				{
 					"x":217,
 					"isobj":"oSolidGr",
 					"y":650,
 					"spi":"s_tree_4",
 					"name":"18D278"
+				},
+				{
+					"spd":"0",
+					"x":101,
+					"col":"AA88FF",
+					"isobj":"oSolidGrMov",
+					"y":651,
+					"spi":"sBlock",
+					"name":"18BE54"
 				},
 				{
 					"spd":"0",
@@ -19988,24 +20045,6 @@
 					"y":656,
 					"spi":"s_tree_4",
 					"name":"18D279"
-				},
-				{
-					"spd":"0",
-					"x":101,
-					"col":"AA88FF",
-					"isobj":"oSolidGrMov",
-					"y":656,
-					"spi":"sBlock",
-					"name":"18BE54"
-				},
-				{
-					"spd":"0",
-					"x":152,
-					"col":"AA88FF",
-					"isobj":"oSolidGrMov",
-					"y":657,
-					"spi":"sBlock",
-					"name":"18BE50"
 				},
 				{
 					"x":-41.434969,
@@ -26548,9 +26587,9 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"57",
+	"curlyri":"62",
 	"last_ob_flt":"solid",
-	"last_sp_flt":"solid",
+	"last_sp_flt":"block",
 	"autogen_boundry_layers":1,
 	"room_init":»{
 		"enter_script": [
@@ -26559,5 +26598,5 @@
 		]		
 	}«,
 	"obj_defs_file":"OutForMilk_obj_defs.dat",
-	"camx":-451.476744
+	"camx":-38.956908
 }
