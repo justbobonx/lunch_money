@@ -59,6 +59,7 @@ const ED_HELP_COLUMNS = [
 			["E click", "open its sprite in the sprite editor"],
 			["O click", "the selection takes the object type under the mouse"],
 			["O drag", "move the picture's offset"],
+			["Z drag", "set the height, up raises it, down lowers it"],
 			["O DEL", "objects back to plain sprites"],
 			["CTRL J", "jitter the selection, SHIFT more"],
 			["SHIFT wheel", "z order past overlapping entries"],
@@ -134,7 +135,6 @@ const ED_HELP_COLUMNS = [
 	],
 	[
 		["view", [
-			["wheel, nothing under", "zoom"],
 			["CTRL wheel", "zoom"],
 			["middle drag", "pan"],
 			["CTRL middle click", "centre on the click"],

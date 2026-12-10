@@ -822,6 +822,32 @@ class World {
 		for (const spr of grp.spr_list.slice()) this.setObjEnabled(spr, enabled);
 	}
 
+	// Shifts everything in a group by the same amount, leaving out the one doing the moving. Whatever
+	// stands on, hangs from or climbs a shifted piece is carried along with it, once, even when it
+	// touches two pieces. Whoever stands on or hangs from the mover itself is left alone, since riding a
+	// moving thing already carries them the usual way.
+	groupMove(grp, dx, dy, mover) {
+		const pieces = new Set();
+		for (const spr of grp.spr_list) {
+			if (spr === mover) continue;
+			pieces.add(spr);
+			spr.x += dx;
+			spr.y += dy;
+		}
+		for (const o of this.instances) {
+			if (o === mover || pieces.has(o)) continue;
+			const standsOn = o.onFloor && o.onFloorObj;
+			const hangsFrom = o.hanging && o.hangingObj;
+			const climbsOn = o.climbing && o.climbobj;
+			if ((standsOn && o.onFloorObj === mover) || (hangsFrom && o.hangingObj === mover)) continue;
+			if ((standsOn && pieces.has(o.onFloorObj)) || (hangsFrom && pieces.has(o.hangingObj))
+				|| (climbsOn && pieces.has(o.climbobj))) {
+				o.x += dx;
+				o.y += dy;
+			}
+		}
+	}
+
 	// Remembers every layer's shown and switched state, to put back later.
 	saveLayersState() {
 		const copy = this.curroom.layers.map((lyr) => ({ visible: lyr.visible, disabled: lyr.disabled }));

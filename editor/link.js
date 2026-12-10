@@ -15,6 +15,8 @@ const EdLink = {
 	opened: null,
 
 	start() {
+		// named so a player tab this editor opens can bring it back to the front
+		window.name = LINK_EDITOR_WINDOW;
 		if (typeof BroadcastChannel === "undefined") return;
 		try {
 			this.channel = new BroadcastChannel(LINK_CHANNEL_NAME);

@@ -39,7 +39,6 @@
 		"oBark": null,
 		"oBikeKeys": "oHoldObject",
 		"oBikeTopd": "oIaBgObject",
-		"oCrabby": "oIaObject",
 		"oDFSSpawner": null,
 		"oDeathBotA": null,
 		"oDink": "oGround",
@@ -57,10 +56,7 @@
 		"oKillSpot": "oBgObject",
 		"oKillSpotJm": "oBgObject",
 		"oObjDropper": "oIaObject",
-		"oObjSpawner": "oBaseObject",
-		"oPirateShip": "oIaObject",
 		"oPlanet": "oGround",
-		"oSeaLurker": "oActor",
 		"oStCage": "oObject",
 		"oThug": "oActor"
 	}

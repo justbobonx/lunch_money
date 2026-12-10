@@ -10,6 +10,11 @@
 
 // how many changes can be undone
 const ED_UNDO_MAX = 500;
+
+// A height key in an entry's setup block, and a setup block written fresh to hold one.
+const ED_HEIGHT_KEY = /("ht"\s*:\s*)-?(?:\d+\.?\d*|\.\d+)/;
+const ED_HEIGHT_BLOCK = "{\n\t\"ht\":%\n}";
+
 // two presses this close are a double press, in ms
 const ED_EDIT_DOUBLE_MS = 300;
 // the selection's box, the box being dragged out, and the corner grabbers, as the original drew them
@@ -226,6 +231,39 @@ const EdEdit = {
 		this.pathDrag = null;
 	},
 
+	// An entry's height, kept in its setup block. An entry without one there is at nothing.
+	heightOf(rec) {
+		const init = rec.init;
+		return init !== null && typeof init.ht === "number" ? init.ht : 0;
+	},
+
+	// Writes an entry's height into its setup block, changing only that value so the block keeps its
+	// own layout. A block without the key gets it first, lined up with the key after it, and an entry
+	// with no block gets a fresh one, unless the height is nothing.
+	setHeight(rec, ht) {
+		if (ht === this.heightOf(rec)) return;
+		const text = rec.objinit;
+		if (text !== undefined && ED_HEIGHT_KEY.test(text)) {
+			rec.objinit = text.replace(ED_HEIGHT_KEY, (m, key) => key + ht);
+		} else if (text === undefined) {
+			if (ht === 0) return;
+			rec.objinit = ED_HEIGHT_BLOCK.replace("%", ht);
+			rec.initFresh = true;
+		} else {
+			const open = text.indexOf("{");
+			const rest = text.slice(open + 1);
+			const lines = /^[ \t]*\n([ \t]*)\S/.exec(rest);
+			if (/^\s*\}/.test(rest)) {
+				rec.objinit = text.slice(0, open + 1) + " \"ht\":" + ht + " " + rest.trimStart();
+			} else if (lines !== null) {
+				rec.objinit = text.slice(0, open + 1) + "\n" + lines[1] + "\"ht\":" + ht + "," + rest;
+			} else {
+				rec.objinit = text.slice(0, open + 1) + " \"ht\":" + ht + "," + rest;
+			}
+		}
+		EdRoom.refresh(rec);
+	},
+
 	// Adds an entry to the selection as the original did: its offsets from the mouse kept for moving,
 	// its group unfolded and its layer made current, and with a group asked for, the rest of its
 	// next group.
@@ -239,6 +277,8 @@ const EdEdit = {
 		rec.moy = ml.y - (rec.y - rec.exoffy);
 		rec.ofx = ml.x - rec.exoffx;
 		rec.ofy = ml.y - rec.exoffy;
+		rec.graby = ml.y;
+		rec.grabht = this.heightOf(rec);
 		const lg = rec.mylayer.group !== undefined ? room.lgroups[rec.mylayer.group] : undefined;
 		if (lg !== undefined && lg.folded) EdGui.fold(lg.col_head_lyr, false);
 		EdGui.selectLayer(room.layers.indexOf(rec.mylayer));
@@ -1141,7 +1181,12 @@ const EdEdit = {
 				const ml = EdView.mouseOn(rec.mylayer);
 				const px = rec.x - rec.exoffx;
 				const py = rec.y - rec.exoffy;
-				if (held("KeyO")) {
+				if (held("KeyZ") && !inp.ctrl) {
+					// holding Z sets the height instead: up raises it, down lowers it, in whole pixels
+					// from where it was when the mouse went down, never below nothing
+					this.keep(rec, ["objinit", "initFresh"]);
+					this.setHeight(rec, Math.max(0, rec.grabht + Math.round(rec.graby - ml.y)));
+				} else if (held("KeyO")) {
 					rec.exoffx = ml.x - rec.ofx;
 					rec.exoffy = ml.y - rec.ofy;
 					rec.x = px + rec.exoffx;
@@ -1431,16 +1476,12 @@ const EdEdit = {
 			EdGui.selectLayer(li);
 		}
 
-		// the plain wheel picks through a stack of hovers, and zooms when there is no stack
-		if (wh !== 0 && !inp.ctrl && !inp.shift && !inp.alt && !held("KeyA")) {
+		// the plain wheel picks through a stack of hovers; zooming is only with control
+		if (wh !== 0 && !inp.ctrl && !inp.shift && !inp.alt && !held("KeyA") && hovers.length > 1) {
 			const n = hovers.length;
-			if (n > 1) {
-				ed.curhoveri = (ed.curhoveri - wh + n) % n;
-				ed.markHover();
-				this.hoverWheeled = true;
-			} else {
-				EdView.zoom(wh);
-			}
+			ed.curhoveri = (ed.curhoveri - wh + n) % n;
+			ed.markHover();
+			this.hoverWheeled = true;
 		}
 
 		// Letting go of the right button over a path point deletes the point, with shift its whole

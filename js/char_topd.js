@@ -608,8 +608,8 @@ class oCharTopd extends oChar {
 			this.checkStayinObjs(this.mylayer.lgroup.vbounds);
 		}
 
-		if (lx !== this.x || ly !== this.y || lz !== this.z) {
-			Hooks.debugLine(lx, ly, this.x, this.y - this.z, this.swimming ? "#33ff33" : (this.onFloor ? "#ffff00" : "#ff8800"));
+    if (lx !== this.x || ly !== this.y || lz !== this.z) {
+			Hooks.debugLine(lx, ly - lz, this.x, this.y - this.z, this.swimming ? "#33ff33" : (this.onFloor ? "#ffff00" : "#ff8800"));
 		}
 
 		this.haf = this.z - (this.onFloorObj !== null ? this.onFloorObj.ht : 0);

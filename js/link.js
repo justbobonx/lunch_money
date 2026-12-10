@@ -39,6 +39,9 @@ const LINK_NAME_PARAM = "name";
 const LINK_X_PARAM = "x";
 const LINK_Y_PARAM = "y";
 const LINK_LAYER_PARAM = "layer";
+// The editor's own window name. A player tab the editor opened brings the editor back to the front
+// on control P by opening this name again, the same way the editor's control P brought it forward.
+const LINK_EDITOR_WINDOW = "lunch_money_editor";
 
 // A name none of the taken ones: one of the names at random, or when all are taken, one at random
 // with the lowest number after it that leaves some free. Player tabs pick their own this way, and
@@ -60,6 +63,7 @@ const PlayerLink = {
 	// Opens the channel, asks the other tabs their names, then takes the one asked for when it is
 	// free or else picks one, unless the browser has no such channel.
 	start(target, wanted) {
+		target.addEventListener("keydown", (e) => this.backToEditor(e));
 		if (typeof BroadcastChannel === "undefined") return;
 		try {
 			this.channel = new BroadcastChannel(LINK_CHANNEL_NAME);
@@ -116,6 +120,16 @@ const PlayerLink = {
 		};
 		target.addEventListener("pagehide", bye);
 		target.addEventListener("beforeunload", bye);
+	},
+
+	// Control P never brings up the browser's print. In a tab the editor opened, while that editor is
+	// still open, it brings the editor's tab to the front; any other tab just ignores it.
+	backToEditor(e) {
+		if (!((e.ctrlKey || e.metaKey) && e.code === "KeyP")) return;
+		e.preventDefault();
+		const ed = window.opener;
+		if (ed === null || ed.closed || ed.name !== LINK_EDITOR_WINDOW) return;
+		window.open("", LINK_EDITOR_WINDOW);
 	},
 
 	// Tells the editor this tab's name and room.

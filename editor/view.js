@@ -540,16 +540,29 @@ const EdView = {
 				const hot = rec.selected || rec.hover;
 				const { x: ox, y: oy } = this.spot(rec);
 				const turned = rec.ang !== 0;
+				// The hit box is drawn raised by the entry's height, and a raised one gets a line from the
+				// bottom middle of its box straight down to where its footprint's bottom is.
+				const ht = EdEdit.heightOf(rec);
 				const shape = maskShape(rec, ox, oy);
 				if (shape) {
+					const color = turned ? (isObj ? ED_HITBOX_TURNED_OBJ_COLOR : ED_HITBOX_TURNED_SPR_COLOR) : (isObj ? ED_HITBOX_OBJ_COLOR : ED_HITBOX_SPR_COLOR);
+					const alpha = turned ? ED_HITBOX_TURNED_ALPHA : ED_HITBOX_ALPHA;
 					const l = sx(ln, shape.l);
-					const t = sy(ln, shape.t);
+					const t = sy(ln, shape.t - ht);
 					const r = sx(ln, shape.r + 1);
-					const b = sy(ln, shape.b + 1);
-					outline(shape.poly ? shape.poly.map((p) => ({ x: sx(ln, p.x), y: sy(ln, p.y) }))
+					const b = sy(ln, shape.b + 1 - ht);
+					outline(shape.poly ? shape.poly.map((p) => ({ x: sx(ln, p.x), y: sy(ln, p.y - ht) }))
 						: [{ x: l, y: t }, { x: r, y: t }, { x: r, y: b }, { x: l, y: b }],
-					turned ? (isObj ? ED_HITBOX_TURNED_OBJ_COLOR : ED_HITBOX_TURNED_SPR_COLOR) : (isObj ? ED_HITBOX_OBJ_COLOR : ED_HITBOX_SPR_COLOR),
-					turned ? ED_HITBOX_TURNED_ALPHA : ED_HITBOX_ALPHA, thick(ln.s));
+					color, alpha, thick(ln.s));
+					if (ht > 0) {
+						ctx.globalAlpha = alpha;
+						ctx.strokeStyle = color;
+						ctx.lineWidth = thick(ln.s);
+						ctx.beginPath();
+						ctx.moveTo((l + r) / 2, b);
+						ctx.lineTo((l + r) / 2, sy(ln, shape.b + 1));
+						ctx.stroke();
+					}
 				}
 				dot(sx(ln, ox), sy(ln, oy), ln.s, hot ? ED_ORIGIN_HOT_COLOR : ED_ORIGIN_COLOR,
 					hot ? ED_ORIGIN_HOT_ALPHA : (turned ? ED_ORIGIN_TURNED_ALPHA : ED_ORIGIN_ALPHA));
