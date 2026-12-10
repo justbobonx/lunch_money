@@ -39,11 +39,11 @@
 		"town2carn":{
 			"bd_sprite":"s_bd_grass_1",
 			"bgcolor":"",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":570,
 			"size":2,
 			"visible":0,
-			"pre_grp_vis":1,
+			"pre_grp_vis":0,
 			"type":1,
 			"name":"town2carn",
 			"colheaderi":41
@@ -123,11 +123,11 @@
 		"fields":{
 			"bd_sprite":"s_field_grass_bd",
 			"bgcolor":"",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":553,
 			"size":6,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"fields",
 			"colheaderi":54
@@ -169,11 +169,11 @@
 		"bear_forest":{
 			"bd_sprite":"s_forest_bd",
 			"bgcolor":"228844",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":967,
 			"size":5,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"bear_forest",
 			"colheaderi":60
@@ -225,12 +225,12 @@
 			"colheaderi":43
 		}
 	},
-	"camy":457.766741,
-	"camw":1088,
+	"camy":-309.626197,
+	"camw":768,
 	"roomw":320,
 	"bd_color":"228844",
 	"roomh":180,
-	"camh":680,
+	"camh":480,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -12901,7 +12901,7 @@
 			"group":"town2carn",
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[],
 			"name":"town2carn.bg"
 		},
@@ -17068,7 +17068,7 @@
 			"group":"fields",
 			"wd":320,
 			"plx_y":0,
-			"visible":0,
+			"visible":1,
 			"spriteList":[],
 			"plx_x":0,
 			"name":"fields.bd"
@@ -17340,6 +17340,21 @@
 				"y":-124,
 				"spi":"s_field_1",
 				"name":"18CF5F"
+			},{
+				"x":79,
+				"y":-123,
+				"spi":"s_field_1",
+				"name":"191099"
+			},{
+				"x":69,
+				"y":-116,
+				"spi":"s_field_1",
+				"name":"19109A"
+			},{
+				"x":86,
+				"y":-113,
+				"spi":"s_field_1",
+				"name":"19109B"
 			},{
 				"ifr":0.5,
 				"x":-703,
@@ -18265,7 +18280,7 @@
 		{
 			"group":"bear_forest",
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[],
 			"name":"bear_forest.bd"
 		},
@@ -18296,16 +18311,6 @@
 				"spi":"road_dirt_ud",
 				"name":"18BE3C",
 				"tiledy":1
-			},{
-				"x":158,
-				"y":680,
-				"spi":"s_fence_wood_v",
-				"name":"18BE3B"
-			},{
-				"x":182,
-				"y":680,
-				"spi":"s_fence_wood_v",
-				"name":"18BE3A"
 			},{
 				"x":272,
 				"y":504,
@@ -18600,7 +18605,8 @@
 			},{
 				"tiledx":1,
 				"x":128,
-				"x_sc":12,
+				"x_sc":4,
+				"isobj":"oSolidGr",
 				"y":683,
 				"spi":"s_waters_edge_h",
 				"name":"18BE32"
@@ -18619,7 +18625,8 @@
 			},{
 				"tiledx":1,
 				"x":56,
-				"x_sc":21,
+				"x_sc":13,
+				"isobj":"oSolidGr",
 				"y":699,
 				"spi":"s_waters_edge_h_t",
 				"name":"18BE5F"
@@ -18683,6 +18690,7 @@
 			},{
 				"x":128,
 				"x_sc":-1,
+				"isobj":"oSolidGr",
 				"y":675,
 				"spi":"s_waters_edge_bi",
 				"name":"18BE62"
@@ -18690,6 +18698,7 @@
 				"tiledx":1,
 				"x":24,
 				"x_sc":12,
+				"isobj":"oSolidGr",
 				"y":675,
 				"spi":"s_waters_edge_h",
 				"name":"18BE63"
@@ -18707,6 +18716,7 @@
 				"name":"18BE64"
 			},{
 				"x":16,
+				"isobj":"oSolidGr",
 				"y":675,
 				"spi":"s_waters_edge_bi",
 				"name":"18BE65"
@@ -18714,6 +18724,7 @@
 				"tiledx":1,
 				"x":16,
 				"y_sc":4,
+				"isobj":"oSolidGr",
 				"y":683,
 				"spi":"s_waters_edge_v",
 				"name":"18BE66",
@@ -18736,6 +18747,7 @@
 				"tiledx":1,
 				"x":24,
 				"x_sc":3,
+				"isobj":"oSolidGr",
 				"y":715,
 				"spi":"s_waters_edge_h_t",
 				"name":"18BE69"
@@ -18743,23 +18755,27 @@
 				"tiledx":1,
 				"x":56,
 				"x_sc":-1,
+				"isobj":"oSolidGr",
 				"y":707,
 				"spi":"s_waters_edge_v",
 				"name":"18BE6A"
 			},{
 				"x":56,
 				"x_sc":-1,
+				"isobj":"oSolidGr",
 				"y":699,
 				"spi":"s_waters_edge_to",
 				"name":"18BE6B"
 			},{
 				"x":16,
+				"isobj":"oSolidGr",
 				"y":715,
 				"spi":"s_waters_edge_ti",
 				"name":"18BE6C"
 			},{
 				"x":56,
 				"x_sc":-1,
+				"isobj":"oSolidGr",
 				"y":715,
 				"spi":"s_waters_edge_ti",
 				"name":"18BE6D"
@@ -18935,9 +18951,9 @@
 				"name":"18D49E"
 			},{
 				"tiledx":1,
-				"x":256,
-				"y_sc":23,
-				"y":408,
+				"x":256.05472,
+				"y_sc":22,
+				"y":416.202765,
 				"spi":"road_dirt_ud",
 				"name":"18BB50",
 				"tiledy":1
@@ -19051,6 +19067,32 @@
 				"spi":"s_concrete",
 				"name":"18D4B5",
 				"tiledy":1
+			},{
+				"tiledx":1,
+				"x":184.232386,
+				"x_sc":5,
+				"isobj":"oSolidGr",
+				"y":683.98803,
+				"spi":"s_waters_edge_h",
+				"name":"191063"
+			},{
+				"tiledx":1,
+				"x":184.196534,
+				"x_sc":5,
+				"isobj":"oSolidGr",
+				"y":699.769152,
+				"spi":"s_waters_edge_h_t",
+				"name":"191064"
+			},{
+				"x":182,
+				"y":681,
+				"spi":"s_fence_wood_v",
+				"name":"18BE3A"
+			},{
+				"x":158,
+				"y":681,
+				"spi":"s_fence_wood_v",
+				"name":"18BE3B"
 			}],
 			"name":"bear_forest.bg"
 		},
@@ -20145,43 +20187,25 @@
 			"visible":1,
 			"spriteList":[
 				{
-					"x":28.300794,
-					"y_sc":29.533691,
-					"x_sc":238.849603,
+					"x":113,
+					"y":822,
+					"spi":"tree_1",
+					"name":"19105B"
+				},
+				{
+					"x":208.049201,
+					"y_sc":22.521588,
+					"x_sc":220.4754,
 					"isobj":"oCamBox",
-					"y":771,
+					"y":771.008208,
 					"spi":"sBlankPr",
 					"name":"18BC5F"
 				},
 				{
-					"x":-6,
-					"y":812,
-					"spi":"tree_1",
-					"name":"18CCAE"
-				},
-				{
-					"x":-12,
-					"y":819,
-					"spi":"tree_1",
-					"name":"18CCAD"
-				},
-				{
-					"x":13,
-					"y":803,
-					"spi":"tree_1",
-					"name":"18CCAF"
-				},
-				{
-					"x":28,
-					"y":782,
+					"x":33,
+					"y":785,
 					"spi":"tree_1",
 					"name":"18CCAA"
-				},
-				{
-					"x":7,
-					"y":824,
-					"spi":"tree_1",
-					"name":"18CCB0"
 				},
 				{
 					"objinit":»{
@@ -20256,10 +20280,116 @@
 					"name":"191048"
 				},
 				{
-					"x":20,
-					"y":786,
+					"ang":34,
+					"x":-54.197946,
+					"y_sc":27.015864,
+					"x_sc":125.673762,
+					"isobj":"oCamBox",
+					"y":927.060402,
+					"spi":"sBlankPr",
+					"name":"191053"
+				},
+				{
+					"x":68,
+					"y":809,
 					"spi":"tree_1",
-					"name":"18CCAC"
+					"name":"191054"
+				},
+				{
+					"x":156,
+					"y":826,
+					"spi":"tree_1",
+					"name":"191055"
+				},
+				{
+					"x":-38,
+					"y":893,
+					"spi":"tree_1",
+					"name":"191058"
+				},
+				{
+					"x":-8,
+					"y":855,
+					"spi":"tree_1",
+					"name":"191059"
+				},
+				{
+					"x":177,
+					"y":810,
+					"spi":"s_tree_5",
+					"name":"19105C"
+				},
+				{
+					"x":124,
+					"y":847,
+					"spi":"s_tree_5",
+					"name":"19105D"
+				},
+				{
+					"x":67,
+					"y":874,
+					"spi":"s_tree_5",
+					"name":"19105E"
+				},
+				{
+					"x":169,
+					"y":860,
+					"spi":"s_tree_5",
+					"name":"19105F"
+				},
+				{
+					"x":148,
+					"y":836,
+					"spi":"tree_1",
+					"name":"191056"
+				},
+				{
+					"x":26,
+					"y":839,
+					"spi":"s_tree_5",
+					"name":"191060"
+				},
+				{
+					"x":-22,
+					"y":866,
+					"spi":"s_tree_5",
+					"name":"191061"
+				},
+				{
+					"x":-26,
+					"y":879,
+					"spi":"tree_1",
+					"name":"19105A"
+				},
+				{
+					"x":-35,
+					"y":936,
+					"spi":"tree_1",
+					"name":"191065"
+				},
+				{
+					"x":-14,
+					"y":964,
+					"spi":"tree_1",
+					"name":"191066"
+				},
+				{
+					"x":93,
+					"y":857,
+					"spi":"tree_1",
+					"name":"191067"
+				},
+				{
+					"x":116,
+					"y":885,
+					"spi":"tree_1",
+					"name":"191068"
+				},
+				{
+					"x":216,
+					"y":816,
+					"spi":"tree_1",
+					"name":"191069"
 				}
 			],
 			"name":"bear_forest.fg"
@@ -20365,7 +20495,7 @@
 				"name":"18BC39"
 			},{
 				"tiledx":1,
-				"x":255.666672,
+				"x":256,
 				"y_sc":2,
 				"y":400,
 				"spi":"road_dirt_ud",
@@ -26210,10 +26340,10 @@
 			},{
 				"objinit":»{"group": "bear_forest"}«,
 				"x":-234,
-				"y_sc":324,
+				"y_sc":388,
 				"x_sc":698,
 				"isobj":"oVisBounds",
-				"y":284,
+				"y":316,
 				"spi":"sBlankYl",
 				"name":"lyr_vbounds_bear_forest"
 			},{
@@ -26371,10 +26501,10 @@
 			},{
 				"objinit":»{"group": "bear_forest"}«,
 				"x":-64,
-				"y_sc":224,
+				"y_sc":288,
 				"x_sc":528,
 				"isobj":"oGroupBounds",
-				"y":384,
+				"y":416,
 				"spi":"sBlankOr",
 				"name":"lyr_pbounds_bear_forest"
 			},{
@@ -26418,9 +26548,9 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"42",
-	"last_ob_flt":"blankg",
-	"last_sp_flt":"road",
+	"curlyri":"57",
+	"last_ob_flt":"solid",
+	"last_sp_flt":"solid",
 	"autogen_boundry_layers":1,
 	"room_init":»{
 		"enter_script": [
@@ -26429,5 +26559,5 @@
 		]		
 	}«,
 	"obj_defs_file":"OutForMilk_obj_defs.dat",
-	"camx":-1335.261235
+	"camx":-451.476744
 }
