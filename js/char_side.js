@@ -517,14 +517,11 @@ class oCharSide extends oChar {
 				}
 			}
 
-			// Slide when moving fast with down held.
-			// The original joins the not hit wall flag and the speed with a bitwise and before
-			// comparing, so only odd whole speeds pass. Kept as is.
-			// Guess: the bitwise and drops the fraction of the speed first.
+			// slide when moving fast with down held, unless against a wall
 			if (this.canSlide && this.onFloor && (this.con.iDown || this.diving) && (this.con.iRight || this.con.iLeft)
 				&& !this.carrying && this.climbobj === null && this.climbsoon === null && !this.climbing && !this.wasclimbing
 				&& this.rolling === 0 && this.sliding === 0
-				&& (((this.hitWall ? 0 : 1) & Math.trunc(Math.abs(this.xspd))) > 0.8)) {
+				&& !this.hitWall && Math.abs(this.xspd) > 0.8) {
 				this.sliding = this.slideTime;
 			}
 			// crawl when slow with down held, and only crouch while carrying
