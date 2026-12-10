@@ -530,11 +530,11 @@ class oCharSide extends oChar {
 			// crawl when slow with down held, and only crouch while carrying
 			if (this.canCrawl && this.onFloor && this.con.iDown
 				&& !this.climbing && !this.wasclimbing && this.rolling === 0 && this.sliding === 0
-				&& Math.abs(this.xspd) <= this.crawlspd) {
+				&& (Math.abs(this.xspd) <= this.crawlspd || !this.canSlide)) {
 				if (!this.carrying || this.xspd === 0) {
 					this.crawling = true;
 				}
-			}
+			}      
 
 			// down must stay held to keep sliding
 			if (this.sliding > 0 && (!this.con.iDown || !this.onFloor)) {
