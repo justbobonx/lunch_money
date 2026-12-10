@@ -2,12 +2,12 @@
 	"layer_groups":{
 		
 	},
-	"camy":134.365229,
-	"camw":320,
+	"camy":326.458252,
+	"camw":384,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":200,
+	"camh":240,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -3982,6 +3982,13 @@
 			"visible":1,
 			"spriteList":[
 				{
+					"x":877,
+					"isobj":"oSolidGr",
+					"y":450,
+					"spi":"sBox1",
+					"name":"1910A8"
+				},
+				{
 					"x":621,
 					"col":"22FF22",
 					"y_sc":2.75,
@@ -5135,6 +5142,27 @@
 					"y":188,
 					"spi":"sGrGrPond",
 					"name":"1910A5"
+				},
+				{
+					"x":836,
+					"isobj":"oWallFaller",
+					"y":456,
+					"spi":"sPole",
+					"name":"1910A7"
+				},
+				{
+					"x":990,
+					"isobj":"oRedButton",
+					"y":456,
+					"spi":"sRedButton",
+					"name":"1910A9"
+				},
+				{
+					"x":1040,
+					"isobj":"oBalloon",
+					"y":415,
+					"spi":"sBalloon",
+					"name":"1910AB"
 				}
 			],
 			"name":"main"
@@ -5827,9 +5855,9 @@
 	],
 	"grid_size":8,
 	"curlyri":"4",
-	"last_ob_flt":"pond",
-	"last_sp_flt":"ani",
+	"last_ob_flt":"ball",
+	"last_sp_flt":"box",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":186.099823
+	"camx":677.262614
 }

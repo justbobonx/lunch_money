@@ -36,7 +36,6 @@
 		"eaoVillage": "oBaseObject",
 		"eaoWolf": "eaoBaddie",
 		"oAirBalloon": "oIaObject",
-		"oBalloon": "oBgObject",
 		"oBark": null,
 		"oBikeKeys": "oHoldObject",
 		"oBikeTopd": "oIaBgObject",
@@ -44,12 +43,9 @@
 		"oDFSSpawner": null,
 		"oDeathBotA": null,
 		"oDink": "oGround",
-		"oDoorway": "oIaBgObject",
 		"oFlutterBy": null,
 		"oGoalKeeper": null,
 		"oJgArcadeScript": null,
-		"oJgArcadeWall": "oWallFaller",
-		"oJgArcadeWallSm": "oWallFaller",
 		"oJgHrtLauncher": "oObject",
 		"oJgLaser": "oBgObject",
 		"oJgLaserShooter": "oBgObject",
@@ -60,16 +56,12 @@
 		"oJgScrObj3": "oObject",
 		"oKillSpot": "oBgObject",
 		"oKillSpotJm": "oBgObject",
-		"oLetter": "oIaBgObject",
 		"oObjDropper": "oIaObject",
 		"oObjSpawner": "oBaseObject",
 		"oPirateShip": "oIaObject",
 		"oPlanet": "oGround",
-		"oPole": "oWallFaller",
-		"oRedButton": "oIaObject",
 		"oSeaLurker": "oActor",
 		"oStCage": "oObject",
-		"oThug": "oActor",
-		"oWallFaller": "oGround"
+		"oThug": "oActor"
 	}
 }

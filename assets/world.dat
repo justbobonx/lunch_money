@@ -1,5 +1,5 @@
 {
-	"curuid":"1910A6",
+	"curuid":"1910AB",
 	"object_folders":["outformilk","ship","puzzleBox","gameBox"],
 	"rooms":[{
 		"name":"TestDev",
@@ -83,10 +83,10 @@
 		"name":"getem",
 		"index":26
 	}],
-	"camy":134.365229,
-	"camw":320,
+	"camy":326.458252,
+	"camw":384,
 	"curroomi":0,
-	"camh":200,
+	"camh":240,
 	"startroomi":14,
-	"camx":186.099823
+	"camx":677.262614
 }
