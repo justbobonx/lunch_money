@@ -690,8 +690,8 @@ class World {
 		return this.objState[key];
 	}
 
-	// Brings the player back to life where they are: switched on, alive, shown, standing, still,
-	// with their controls back and their sprite picked again.
+	// Brings the player back to life where they are: switched on, alive, shown, standing off any
+	// ladder or ledge, still, with their controls back and their sprite picked again.
 	reviveGuy() {
 		const guy = this.guy;
 		this.setObjEnabled(guy, 1);
@@ -703,6 +703,8 @@ class World {
 		guy.con.conOff = 0;
 		guy.diving = false;
 		guy.crawling = false;
+		guy.climbing = false;
+		guy.hanging = false;
 		guy.rolling = 0;
 		guy.xspd = 0;
 		guy.rx = 0;

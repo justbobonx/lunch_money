@@ -2,19 +2,19 @@
 	"layer_groups":{
 		
 	},
-	"camy":3,
-	"camw":416,
+	"camy":131.164159,
+	"camw":544,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":260,
+	"camh":340,
 	"grid_lock":0,
 	"layers":[
 		{
 			"disabled":1,
 			"wd":320,
 			"plx_y":0.8,
-			"visible":true,
+			"visible":0,
 			"spriteList":[{
 				"tiledx":1,
 				"x":-89.999683,
@@ -243,7 +243,9 @@
 							[ "layerViz", "mdw_*", 1 ],
 							[ "exec", "lp_move_obj_to_layer", "main_char", "mdw_fr_sewer_m" ],
 							[ "lockCamTo", "actor", 30 ],
-							[ "zoomCamTo", 1, 30 ]
+							[ "zoomCamTo", 1, 30 ],
+							["setInstVar","main_char","jumpRunBoost",0.2],
+							["setInstVar","main_char","maxjumph",1.8]
 						]
 					}«,
 					"x":417,
@@ -261,7 +263,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[
 				{
 					"objinit":»{
@@ -1195,7 +1197,7 @@
 		},
 		{
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"tiledx":1,
 				"x":133,
@@ -1287,7 +1289,7 @@
 		},
 		{
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"objinit":»{
 					"xoffset":0,
@@ -1317,7 +1319,7 @@
 		{
 			"disabled":1,
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"tiledx":1,
 				"x":225,
@@ -1960,7 +1962,7 @@
 			"name":"mdw_fr_sewer_m"
 		}
 	],
-	"curlyri":"5",
+	"curlyri":"2",
 	"last_ob_flt":"check",
 	"last_sp_flt":"limb",
 	"autogen_boundry_layers":null,
@@ -1968,5 +1970,5 @@
 		"load_script": [],
 		"enter_script": []
 	}«,
-	"camx":-177
+	"camx":231.273598
 }

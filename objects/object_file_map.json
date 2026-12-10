@@ -1,11 +1,15 @@
 {
 	"common": [
 		"oAniFx.js",
+		"oArClimb.js",
 		"oAreaSpawner.js",
+		"oCheckPoint.js",
+		"oCroc.js",
 		"oExplode2.js",
 		"oFxSprFader.js",
 		"oGrounds.js",
 		"oGuySide.js",
+		"oNpc_Pacer.js",
 		"oSolidGrMov.js",
 		"oSpotlight.js",
 		"oSpriteField.js",

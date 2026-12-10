@@ -526,6 +526,32 @@ const Collision = {
 		return best;
 	},
 
+	// First object of the type, the earliest made, whose box meets a rectangle, both corners
+	// included, so a one pixel rectangle is the same as a point. Never the asker when told so.
+	// Boxes only, the precise flag is not used, as with the point check.
+	collisionRectangle(x1, y1, x2, y2, what, precise, notme) {
+		flushHitChanges();
+		if (what === null || what === undefined) return null;
+		const rect = {
+			l: Math.min(x1, x2), t: Math.min(y1, y2), r: Math.max(x1, x2), b: Math.max(y1, y2),
+			poly: null, circle: null
+		};
+		let best = null;
+		let bestBorn = Infinity;
+		eachInRange(rect.l, rect.t, rect.r, rect.b, (o) => {
+			if ((notme && o === this) || !o.active || o.destroyed || !matchesType(o, what)) return;
+			const s = maskShape(o, o.x, o.y);
+			if (s && shapesOverlap(rect, s)) {
+				const b = bornOf(o);
+				if (b < bestBorn) {
+					bestBorn = b;
+					best = o;
+				}
+			}
+		});
+		return best;
+	},
+
 	positionMeeting(px, py, what) {
 		return this.collisionPoint(px, py, what, false, false) !== null;
 	},
