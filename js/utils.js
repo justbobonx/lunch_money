@@ -7,6 +7,9 @@ const BIGGEST_INT = 2147483643;
 // steps per second, which is also the rate sprite speeds are given in
 const GAME_FPS = 60;
 
+// How much of the way to its target is left once an eased value has had its updates, in hundredths.
+const DECAY_LEFT_SHARE = 0.99;
+
 // Milliseconds since the page started, the engine's clock that some drawing wobbles by.
 // Nothing that moves the game reads it.
 function currentTime() {
@@ -63,6 +66,13 @@ function angleAvg(a1, a2, w) {
 
 function angleAdd(a1, a2) {
 	return (a1 + a2 + 720) % 360;
+}
+
+// The share of the way left to a target an eased value closes each update, so that after the
+// given number of updates about a hundredth of the way is left, as the original worked it out.
+// No updates gives an infinite share, which closes the whole way at once.
+function calcDecayRate(frames) {
+	return 1 - Math.pow(DECAY_LEFT_SHARE / 100, 1 / frames);
 }
 
 // Copies a mixin's fields and methods onto a class prototype.

@@ -33,9 +33,9 @@ const SCRIPT_CALLS = {
 		game.guy.killTwoBursts(amount, time, dirminmax, dirspdminmax, dir2minmax, dir2spdminmax, leavevis, soundfx)
 };
 
-// Actions the data uses whose systems are later stages: the spotlight, sound and copying groups.
+// Actions the data uses whose systems are later stages: sound and copying groups.
 // Each logs once and is passed over.
-const SCRIPT_OPS_NOT_YET = ["setSpotlight", "playBgSound", "copyGroup"];
+const SCRIPT_OPS_NOT_YET = ["playBgSound", "copyGroup"];
 
 // A value against another by a comparison's name. On and off count as one and zero.
 function scriptValIs(a, comp, b) {
@@ -487,6 +487,12 @@ const ScriptOps = {
 
 	set_weather(ca) {
 		game.weather.set_weather(ca[1]);
+		this.nexta = true;
+	},
+
+	// the spotlight as a circle easing to a radius over a number of updates, or any other shape to turn it off
+	setSpotlight(ca) {
+		game.setSpotlight(ca[1], ca[2], ca[3]);
 		this.nexta = true;
 	},
 

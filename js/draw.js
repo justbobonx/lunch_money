@@ -51,6 +51,9 @@ const SCREEN_CLEAR_COLOR = "#000000";
 // the blend colour that leaves a picture as it is
 const NO_TINT = "#ffffff";
 
+// the dark the spotlight lays around its circle
+const SPOTLIGHT_DARK_COLOR = "#000000";
+
 // fonts read at start, each a json glyph table and a png beside it
 const FONT_DIR = "sprites/fonts/";
 const FONT_NAMES = ["ftSmall", "ftTiny", "ftTinyer", "ftArcade2", "ftConsole"];
@@ -237,6 +240,8 @@ const Draw = {
 
 	// zoom of the last frame, a change rebuilds the layer canvases
 	curroomzoom: 0,
+	// the spotlight's offscreen canvas, kept between frames
+	spotlightSurf: null,
 	totSpriteCnt: 0,
 	totSpriteDrwn: 0,
 	// how many of this frame's sprites were left undrawn for being wholly out of view
@@ -923,6 +928,10 @@ const Draw = {
 		const mouseOnLayer = new Map();
 
 		for (const lyr of rm.layers) {
+			// The spotlight goes over the room's own layers, before the first of the shared popup layers
+			// and under the scanlines, as the original drew it onto its screen before its screen filters.
+			if (lyr === g.popupLayer && g.spotOn) this.spotlight(g, shx, shy);
+
 			// Scanlines go over the room's own layers, before the first of the shared popup layers, so
 			// popups and the overlay stay crisp. The row repeats from the canvas corner with no
 			// stretch, so its bands sit on the game pixel rows.
@@ -1203,6 +1212,57 @@ const Draw = {
 		ctx.fillStyle = UNPORTED_LABEL_COLOR;
 		ctx.font = UNPORTED_LABEL_FONT;
 		ctx.fillText(o.constructor.name, l + 1, t + 6);
+	},
+
+	// The spotlight: an offscreen canvas the size of the view, in game pixels, filled with the dark
+	// at the opacity the see through amount leaves, with a circle cut out around whoever the camera
+	// follows, placed as the main layers place them, then laid over the view where those layers
+	// land, shake and zoom stretch included. The canvas is kept and made again only when the view
+	// size changes.
+	spotlight(g, shx, shy) {
+		const cam = g.cam;
+		const rm = g.curroom;
+		const curzoom = cam.get_cur_minzoom();
+		const vieww = Math.floor(rm.wd / curzoom);
+		const viewh = Math.floor(rm.ht / curzoom);
+		if (this.spotlightSurf === null || this.spotlightSurf.width !== vieww || this.spotlightSurf.height !== viewh) {
+			this.spotlightSurf = this.makeCanvas(vieww, viewh);
+		}
+		const sg = this.spotlightSurf.getContext("2d");
+		sg.setTransform(1, 0, 0, 1, 0, 0);
+		sg.globalCompositeOperation = "source-over";
+		sg.clearRect(0, 0, vieww, viewh);
+		sg.globalAlpha = 1 - g.spotnota;
+		sg.fillStyle = SPOTLIGHT_DARK_COLOR;
+		sg.fillRect(0, 0, vieww, viewh);
+
+		const offx = Math.floor(cam.scrox + (rm.wd - vieww) / 2);
+		const offy = Math.floor(cam.scroy + (rm.ht - viewh) / 2);
+		const slx = cam.follow.x - offx;
+		const sly = cam.follow.y - offy;
+		if (g.spotlightRad > 0) {
+			sg.globalCompositeOperation = "destination-out";
+			sg.globalAlpha = 1;
+			sg.fillStyle = SPOTLIGHT_DARK_COLOR;
+			sg.beginPath();
+			sg.arc(slx, sly, g.spotlightRad, 0, Math.PI * 2);
+			sg.fill();
+			sg.globalCompositeOperation = "source-over";
+		}
+
+		const zoomdif = cam.curzoom - curzoom;
+		let zoffw = 0;
+		let zoffh = 0;
+		if (zoomdif !== 0) {
+			zoffw = DISPLAY_W * (zoomdif / curzoom);
+			zoffh = DISPLAY_H * (zoomdif / curzoom);
+		}
+		const ctx = this.ctx;
+		ctx.setTransform(this.screenScale, 0, 0, this.screenScale, 0, 0);
+		ctx.globalAlpha = 1;
+		ctx.globalCompositeOperation = "source-over";
+		ctx.drawImage(this.spotlightSurf, -Math.floor(zoffw / 2) + shx, -Math.floor(zoffh / 2) + shy,
+			DISPLAY_W + zoffw, DISPLAY_H + zoffh);
 	},
 
 	// The original's overlay: with stats on, frame rate and counts, the player's position, speeds and

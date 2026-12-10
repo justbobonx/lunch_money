@@ -45,6 +45,12 @@ const UID_DIGITS = 5;
 const DEFAULT_ROOM_W = 320;
 const DEFAULT_LAYER_W = 320;
 
+// The spotlight's circle starts at this radius, easing at this share of the way each update, as in
+// the original. It lands on its target once less than this far, in view pixels, is left.
+const SPOTLIGHT_START_RAD = 50;
+const SPOTLIGHT_START_RATE = 0.1;
+const SPOTLIGHT_SNAP_DIST = 1;
+
 // kinds of layer group, as the editor saved them
 const LGT_NON = 0;
 const LGT_CONNECTED = 1;
@@ -198,6 +204,13 @@ class World {
 		this.guiLayer = null;
 		this.etcLayer = null;
 		this.spotOn = false;
+		// the spotlight's circle: its radius now, the one it eases to, and the share of the way it
+		// closes each update, starting as the original's did
+		this.spotlightRad = SPOTLIGHT_START_RAD;
+		this.tspotlightRad = SPOTLIGHT_START_RAD;
+		this.spotlightChRat = SPOTLIGHT_START_RATE;
+		// how much of the dark around the circle can be seen through, none to start
+		this.spotnota = 0;
 		this.last_cp = null;
 		// none to start, as in the original
 		this.weather = new Weather();
@@ -1322,6 +1335,7 @@ class World {
 		Hooks.lines.length = 0;
 
 		if (!this.simPaused) {
+			this.updateSpotlight();
 			// a screen over play goes first, so everyone this update sees what it changed
 			Screens.update();
 			if (this.curroom !== null) this.curroom.update();
@@ -1357,6 +1371,28 @@ class World {
 
 	draw() {
 		Draw.frame(this);
+	}
+
+	// ------------------------------------------------------------ spotlight
+
+	// While the spotlight is on, its circle eases toward its target radius, closing a share of the
+	// way each update and landing on it once less than a pixel is left.
+	updateSpotlight() {
+		if (!this.spotOn) return;
+		const sld = this.tspotlightRad - this.spotlightRad;
+		this.spotlightRad += Math.abs(sld) < SPOTLIGHT_SNAP_DIST ? sld : sld * this.spotlightChRat;
+	}
+
+	// Turns the spotlight on as a circle easing to a radius over a number of updates, starting from
+	// wherever its radius is now. Any other shape turns it off.
+	setSpotlight(shape, radius, frames) {
+		if (shape === "circle") {
+			this.spotOn = true;
+			this.tspotlightRad = radius;
+			this.spotlightChRat = calcDecayRate(frames);
+		} else {
+			this.spotOn = false;
+		}
 	}
 }
 

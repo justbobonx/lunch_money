@@ -38,6 +38,7 @@ const LOADING_BAR_H = 8;
 // The weather key switches the weather on and off, with shift it steps to the next kind and turns
 // it on. The original used W, but the browser keeps control W (and with shift) to close the tab
 // and window and never lets the page have it.
+// The spotlight key turns the spotlight on and steps it smaller on each press, then off.
 const DEBUG_KEY_OVERLAY = "Tab";
 const DEBUG_KEY_HELP = "Backspace";
 const DEBUG_KEY_RESTART_ROOM = "KeyR";
@@ -45,6 +46,12 @@ const DEBUG_KEY_REVIVE_PLAYER = "KeyE";
 const DEBUG_KEY_SCANLINES = "KeyF";
 const DEBUG_KEY_PIXEL_PERFECT = "KeyS";
 const DEBUG_KEY_WEATHER = "KeyG";
+const DEBUG_KEY_SPOTLIGHT = "KeyL";
+// The spotlight key turns the spotlight on at the view's diagonal easing down to the first of
+// these radii, each press after eases to the next, over this many updates, and past the last turns
+// it off.
+const DEBUG_SPOTLIGHT_RADII = [90, 60, 30];
+const DEBUG_SPOTLIGHT_FRAMES = 30;
 // With the arrows, the player hops this far that way, straight through anything in the way.
 const DEBUG_HOP_DIST = 30;
 
@@ -358,6 +365,24 @@ const DEBUG_KEYS = [
 		act: () => {
 			game.weather.set_weather((game.weather.type + 1) % WEATHER_KIND_COUNT);
 			game.weather.on = true;
+		}
+	},
+	{
+		codes: [DEBUG_KEY_SPOTLIGHT], ctrl: true, keys: "ctrl L", label: "spotlight",
+		get: () => game.spotOn,
+		act: () => {
+			if (!game.spotOn) {
+				const curzoom = game.cam.get_cur_minzoom();
+				game.spotlightRad = Math.hypot(game.curroom.wd / curzoom, game.curroom.ht / curzoom);
+				game.setSpotlight("circle", DEBUG_SPOTLIGHT_RADII[0], DEBUG_SPOTLIGHT_FRAMES);
+				return;
+			}
+			const next = DEBUG_SPOTLIGHT_RADII.indexOf(game.tspotlightRad) + 1;
+			if (next > 0 && next < DEBUG_SPOTLIGHT_RADII.length) {
+				game.setSpotlight("circle", DEBUG_SPOTLIGHT_RADII[next], DEBUG_SPOTLIGHT_FRAMES);
+			} else {
+				game.setSpotlight("off", 0, 0);
+			}
 		}
 	},
 	{

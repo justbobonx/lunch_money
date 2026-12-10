@@ -7,8 +7,10 @@
 		"oGrounds.js",
 		"oGuySide.js",
 		"oSolidGrMov.js",
+		"oSpotlight.js",
 		"oSpriteField.js",
-		"oStars.js"
+		"oStars.js",
+		"oZap.js"
 	],
 	"editor": [
 		"oGuyPlacer.js"

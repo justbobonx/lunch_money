@@ -73,10 +73,8 @@
 		"oPole": "oWallFaller",
 		"oRedButton": "oIaObject",
 		"oSeaLurker": "oActor",
-		"oSpotlight": null,
 		"oStCage": "oObject",
 		"oThug": "oActor",
-		"oWallFaller": "oGround",
-		"oZap": null
+		"oWallFaller": "oGround"
 	}
 }
