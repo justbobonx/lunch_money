@@ -1,6 +1,6 @@
 // Basic building blocks any game can use: floors, walls, one way floors, ladders, ropes, crates,
 // doors, triggers, signs, masks, one time effects, electric sparks, sparkle fields, particle
-// emitters, bubbles, foreground water and value faders.
+// emitters, bubbles, foreground water, value faders and waving fades.
 
 // Particle emitters. Each keeps at most this many particles going and drops its oldest to make room,
 // standing in for the original's limit per particle sprite, which never worked. A particle that
@@ -41,6 +41,13 @@ const SPECKLER_SPRITES = ["s_teleport_sparkle", "s_teleport_sparkle", "s_telepor
 const SPECKLER_MAX_PER_PIXEL = 30 / 200;
 const SPECKLER_WAIT_MS = 40 * 200;
 const SPECKLER_WAIT_EXTRA_MS = 40 * 200;
+
+// A waving fade: the middle opacity and how far either way it swings, so the opacity stays between
+// the middle minus the swing and the middle plus the swing, and how fast the swing runs, in radians
+// each update, zero being stopped.
+const FADE_WAVER_MID = 0.5;
+const FADE_WAVER_DEV = 0.4;
+const FADE_WAVER_SPEED = 0.1;
 
 // Stretchable ground: an edge strip along the top and a fill stretched over the rest, each eight pixels square.
 class oFloor extends oGround {
@@ -574,6 +581,32 @@ class oFader extends oBaseObject {
 		if (done) this.cur_val = this.final_val;
 		this.obj[this.obj_var] = this.cur_val;
 		if (done) this.destroy();
+	}
+}
+
+// Something whose opacity swells and fades smoothly and endlessly, swinging about a middle by a set
+// amount. Each starts at a random point in the swing so a group does not fade together. It sits here
+// with the base files so objects in other folders can build on it.
+class oFxFadeWaver extends oBaseObject {
+	constructor() {
+		super();
+		this.mida = FADE_WAVER_MID;
+		this.deva = FADE_WAVER_DEV;
+		this.sinoff = rng.random(2 * Math.PI);
+		this.sinspd = FADE_WAVER_SPEED;
+	}
+
+	init() {
+		super.init();
+		this.setWaveAlpha();
+	}
+
+	update() {
+		this.setWaveAlpha();
+	}
+
+	setWaveAlpha() {
+		this.alpha = this.mida + this.deva * Math.sin(game.frames * this.sinspd + this.sinoff);
 	}
 }
 

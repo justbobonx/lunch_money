@@ -1,6 +1,10 @@
 // Simple grounds: terrain that only sets a few flags on top of the plain ground, such as whether
 // it can be hung from, passed through or seen.
 
+// The sound of falling into a pond, and how far above the player's spot its splash starts.
+const POND_SPLASH_SOUND = "sndSplash";
+const POND_SPLASH_RAISE = 2;
+
 // Invisible drop through floor: jump up through it, drop down through it, can't hang from it.
 class oBlankFlrThru extends oGround {
 	constructor() {
@@ -75,6 +79,26 @@ class oSlime extends oGround {
 	}
 }
 oSlime.defaultSprite = "slime";
+
+// Pond water: touching it from above drowns the player with a splash, and the player is hidden
+// while the splash plays over where they went in. It can't be hung from.
+class oGrGrPond extends oGround {
+	constructor() {
+		super();
+		this.hangable = false;
+		this.landed = true;
+	}
+
+	update() {
+		const guy = game.guy;
+		if (this.instancePlace(this.x, this.y - 1, guy) !== null && !guy.dead) {
+			guy.kill(0, 0, 0, 0, 0, POND_SPLASH_SOUND);
+			guy.visible = false;
+			game.createObject(oAniSplash, { x: guy.x, y: guy.y - POND_SPLASH_RAISE }, game.popupLayer);
+		}
+	}
+}
+oGrGrPond.defaultSprite = "sGrGrPond";
 
 // Plain block of ground, with no picture and no behaviour of its own.
 class oBlock extends oGround {}

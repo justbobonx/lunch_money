@@ -33,9 +33,9 @@ const SCRIPT_CALLS = {
 		game.guy.killTwoBursts(amount, time, dirminmax, dirspdminmax, dir2minmax, dir2spdminmax, leavevis, soundfx)
 };
 
-// Actions the data uses whose systems are later stages: the spotlight, one time effects, sound
-// and copying groups. Each logs once and is passed over.
-const SCRIPT_OPS_NOT_YET = ["setSpotlight", "add_onefx", "playBgSound", "copyGroup"];
+// Actions the data uses whose systems are later stages: the spotlight, sound and copying groups.
+// Each logs once and is passed over.
+const SCRIPT_OPS_NOT_YET = ["setSpotlight", "playBgSound", "copyGroup"];
 
 // A value against another by a comparison's name. On and off count as one and zero.
 function scriptValIs(a, comp, b) {
@@ -428,6 +428,26 @@ const ScriptOps = {
 			game.createObject(oFader, { obj: obj, obj_var: ca[2], final_val: ca[3], time: ca[4] },
 				obj.mylayer ? obj.mylayer : undefined);
 		}
+		this.nexta = true;
+	},
+
+	// A one time animation of a sprite, at a spot and layer, or at an object's own spot and layer when
+	// an object's name is given in place of the spot. With no layer it goes in the pop up layer.
+	add_onefx(ca) {
+		let sx = ca[2];
+		let sy = ca.length > 3 ? ca[3] : undefined;
+		let lyr = ca.length > 4 ? ca[4] : undefined;
+		if (typeof sx === "string") {
+			const obj = scriptLookup(sx, this.actor, this.trigger);
+			if (obj) {
+				sx = obj.x;
+				sy = obj.y;
+				lyr = obj.mylayer;
+			}
+		}
+		if (typeof lyr === "string") lyr = game.findLayer(lyr);
+		if (!(lyr instanceof Layer)) lyr = game.popupLayer;
+		if (typeof sx === "number") game.addOneFx(ca[1], sx, sy, lyr);
 		this.nexta = true;
 	},
 

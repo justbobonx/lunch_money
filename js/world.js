@@ -632,6 +632,19 @@ class World {
 		return obj;
 	}
 
+	// A one time animation of a sprite, by name, made at a spot in a layer. It plays through once and is gone.
+	addOneFx(sprite, x, y, layer) {
+		return this.createObject(oFxOneShot, { x: x, y: y, spi: sprite }, layer);
+	}
+
+	// A picture of a sprite, by name, that fades out over a number of updates while drifting by a
+	// set amount each update, made at a spot in a layer. It is gone when the fade is done.
+	addFxFader(sprite, x, y, layer, time, xdir = 0, ydir = 0) {
+		const fader = this.createObject("oFxSprFader", { x: x, y: y, xdir: xdir, ydir: ydir }, layer);
+		fader.setObjTime(sprite, time);
+		return fader;
+	}
+
 	// Takes an object or a picture out of play for good: out of its layer, its name and the frame.
 	// Objects call this from their destroy, anything else that owns them goes through that.
 	forgetObject(o) {

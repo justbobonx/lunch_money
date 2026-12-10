@@ -1,6 +1,9 @@
 {
 	"common": [
+		"oAniFx.js",
 		"oAreaSpawner.js",
+		"oExplode2.js",
+		"oFxSprFader.js",
 		"oGrounds.js",
 		"oGuySide.js",
 		"oSolidGrMov.js",
@@ -9,6 +12,9 @@
 	],
 	"editor": [
 		"oGuyPlacer.js"
+	],
+	"endlessAdv": [
+		"eaoFog.js"
 	],
 	"gameBox": [
 		"goGameBox.js"

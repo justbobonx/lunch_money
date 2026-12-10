@@ -2,12 +2,12 @@
 	"layer_groups":{
 		
 	},
-	"camy":-157.385797,
-	"camw":1760,
+	"camy":134.365229,
+	"camw":320,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":1100,
+	"camh":200,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -5128,6 +5128,13 @@
 					"y":121,
 					"spi":"sBox1",
 					"name":"00FF4_7"
+				},
+				{
+					"x":359,
+					"isobj":"oGrGrPond",
+					"y":188,
+					"spi":"sGrGrPond",
+					"name":"1910A5"
 				}
 			],
 			"name":"main"
@@ -5820,9 +5827,9 @@
 	],
 	"grid_size":8,
 	"curlyri":"4",
-	"last_ob_flt":"sc",
-	"last_sp_flt":"",
+	"last_ob_flt":"pond",
+	"last_sp_flt":"ani",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":-1351.738754
+	"camx":186.099823
 }
