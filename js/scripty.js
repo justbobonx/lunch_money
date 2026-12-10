@@ -705,13 +705,10 @@ const ScriptOps = {
 		const syncCam = ca.length > 3 ? ca[3] : 0;
 		if (syncCam) {
 			if (syncCam === 2) {
-				cam.x = actor.x + cam.lastfolofx;
-				cam.y = actor.y + cam.lastfolofy;
+				cam.setTo(actor.x + cam.lastfolofx, actor.y + cam.lastfolofy);
 			} else {
-				cam.x = actor.x + camofx;
-				cam.y = actor.y + camofy;
+				cam.setTo(actor.x + camofx, actor.y + camofy);
 			}
-			cam.fastjump = 1;
 		}
 	}
 };

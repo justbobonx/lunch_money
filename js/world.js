@@ -1254,9 +1254,8 @@ class World {
 
 		if (enterato) {
 			this.moveObjToLayer(guy, enterato.mylayer.name, undefined);
-			// coming in standing in a trigger counts as already in it, only for a trigger that
-			// is not to fire again on coming back
-			if (enterato.inTrigger !== undefined && enterato.no_trig_on_reenter) {
+			// coming in standing in a trigger counts as already in it
+			if (enterato.inTrigger !== undefined) {
 				enterato.inTrigger = 1;
 				enterato.triggered = 1;
 				enterato.whotriggered = guy;

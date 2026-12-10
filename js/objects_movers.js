@@ -373,7 +373,10 @@ const Movers = {
 	// Walking into a passable cliff drops us below it and gives a little hop.
 	// Low objects marked to stand on are climbed onto.
 	// Height lands on the tallest real object under us, or the ground at zero.
-	moveThroughObjectsTopd(xspd, yspd, zspd) {
+	// What to collide with is given as a last input, solid objects when left out.
+	moveThroughObjectsTopd(xspd, yspd, zspd, what) {
+		if (what === undefined) what = oObject;
+
 		this.hitWall = false;
 		this.hitWallObj = null;
 		this.hitWally = false;
@@ -395,14 +398,14 @@ const Movers = {
 		const iy = sign(ny - this.y);
 
 		const inos = [];
-		this.instancePlaceList(this.x, this.y, oObject, inos, 0);
+		this.instancePlaceList(this.x, this.y, what, inos, 0);
 
 		const hobjs = [];
 		let slidSideways = false;
 		let slidDownMap = false;
 
 		// sideways
-		this.instancePlaceList(nx, this.y, oObject, hobjs, 1);
+		this.instancePlaceList(nx, this.y, what, hobjs, 1);
 		for (let hi = 0, hl = hobjs.length; hi < hl; hi++) {
 			let hobj = this.instancePlace(nx, this.y, hobjs[hi]);
 			while (hobj !== null && nx !== this.x) {
@@ -446,7 +449,7 @@ const Movers = {
 				if (!slidSideways) {
 					slidSideways = true;
 					for (const shift of this.topdSlideShifts(yspd)) {
-						if (!this.topdSpotPassableSideways(nx, this.y + shift, inos)) continue;
+						if (!this.topdSpotPassableSideways(nx, this.y + shift, inos, what)) continue;
 						Hooks.debugLine(this.x, this.y, nx, this.y + shift, TOPD_WALL_SLIDE_COLOR);
 						this.y += shift;
 						this.ry = 0;
@@ -459,11 +462,11 @@ const Movers = {
 
 					// steeper wall: edge along the side where the way past is further off. The down
 					// the map pass carries its intended end on from the old one, so the edge moves it too.
-					const edged = this.topdNudgeAlongWall(true, xspd, yspd, nx, this.y, this.topdSlideShifts(yspd), inos);
+					const edged = this.topdNudgeAlongWall(true, xspd, yspd, nx, this.y, this.topdSlideShifts(yspd), inos, what);
 					ny += edged;
 				}
 
-				if (this.instancePlace(nx, this.y, oObject) === null) {
+				if (this.instancePlace(nx, this.y, what) === null) {
 					break;
 				}
 				nx -= ix;
@@ -476,14 +479,14 @@ const Movers = {
 		// a blocked step backs off until clear of every wall, not just the first one hit,
 		// so a slip or edge near overlapping walls never leaves us inside another
 		if (this.hitWall) {
-			while (sign(nx - this.x) === ix && !this.topdSpotPassableSideways(nx, this.y, inos)) nx -= ix;
+			while (sign(nx - this.x) === ix && !this.topdSpotPassableSideways(nx, this.y, inos, what)) nx -= ix;
 		}
 
 		this.x = nx;
 
 		// down the map
 		hobjs.length = 0;
-		this.instancePlaceList(this.x, ny, oObject, hobjs, 1);
+		this.instancePlaceList(this.x, ny, what, hobjs, 1);
 		for (let hi = 0, hl = hobjs.length; hi < hl; hi++) {
 			let hobj = hobjs[hi];
 			while (hobj !== null && ny !== this.y) {
@@ -524,7 +527,7 @@ const Movers = {
 				if (!slidDownMap) {
 					slidDownMap = true;
 					for (const shift of this.topdSlideShifts(xspd)) {
-						if (!this.topdSpotPassableDownMap(this.x + shift, ny, inos)) continue;
+						if (!this.topdSpotPassableDownMap(this.x + shift, ny, inos, what)) continue;
 						Hooks.debugLine(this.x, this.y, this.x + shift, ny, TOPD_WALL_SLIDE_COLOR);
 						this.x += shift;
 						this.rx = 0;
@@ -535,7 +538,7 @@ const Movers = {
 					if (!this.hitWally) break;
 
 					// steeper wall: edge across the map where the way past is further off
-					this.topdNudgeAlongWall(false, yspd, xspd, this.x, ny, this.topdSlideShifts(xspd), inos);
+					this.topdNudgeAlongWall(false, yspd, xspd, this.x, ny, this.topdSlideShifts(xspd), inos, what);
 				}
 
 				ny -= iy;
@@ -547,7 +550,7 @@ const Movers = {
 
 		// the same full back off down the map
 		if (this.hitWally) {
-			while (sign(ny - this.y) === iy && !this.topdSpotPassableDownMap(this.x, ny, inos)) ny -= iy;
+			while (sign(ny - this.y) === iy && !this.topdSpotPassableDownMap(this.x, ny, inos, what)) ny -= iy;
 		}
 
 		this.y = ny;
@@ -558,7 +561,7 @@ const Movers = {
 		this.rz = whz - nz;
 
 		hobjs.length = 0;
-		this.instancePlaceList(this.x, this.y, oObject, hobjs, 1);
+		this.instancePlaceList(this.x, this.y, what, hobjs, 1);
 		let thisHeight = 0;
 		for (let hi = 0, hl = hobjs.length; hi < hl; hi++) {
 			const hobj = hobjs[hi];
@@ -592,9 +595,9 @@ const Movers = {
 
 	// Whether the sideways pass would let the mover stand at a spot: every object there is one it
 	// started inside, one open from the side, or a low one to stand on.
-	topdSpotPassableSideways(px, py, inos) {
+	topdSpotPassableSideways(px, py, inos, what) {
 		const hits = [];
-		this.instancePlaceList(px, py, oObject, hits, 0);
+		this.instancePlaceList(px, py, what, hits, 0);
 		for (const hobj of hits) {
 			if (inos.indexOf(hobj) >= 0) continue;
 			if (this.thruableXTopd(hobj, px)) continue;
@@ -605,9 +608,9 @@ const Movers = {
 	},
 
 	// The same for the down the map pass, with the objects open from above or below.
-	topdSpotPassableDownMap(px, py, inos) {
+	topdSpotPassableDownMap(px, py, inos, what) {
 		const hits = [];
-		this.instancePlaceList(px, py, oObject, hits, 0);
+		this.instancePlaceList(px, py, what, hits, 0);
 		for (const hobj of hits) {
 			if (inos.indexOf(hobj) >= 0) continue;
 			if (this.thruableYTopd(hobj, py)) continue;
@@ -628,10 +631,10 @@ const Movers = {
 	// taken along, if that spot is passable, and taken back out of the fraction, as the move's own
 	// rounding keeps a fraction within half a pixel. Speeds are untouched. Returns the whole pixels
 	// edged.
-	topdNudgeAlongWall(alongMap, forwardPush, sidePush, forwardSpot, sideSpot, sides, inos) {
+	topdNudgeAlongWall(alongMap, forwardPush, sidePush, forwardSpot, sideSpot, sides, inos, what) {
 		const passable = (forward, side) => alongMap
-			? this.topdSpotPassableSideways(forward, side, inos)
-			: this.topdSpotPassableDownMap(forward, side, inos);
+			? this.topdSpotPassableSideways(forward, side, inos, what)
+			: this.topdSpotPassableDownMap(forward, side, inos, what);
 
 		let chosen = null;
 		for (const side of sides) {
