@@ -356,6 +356,23 @@ const Editor = {
 		this.rehover = true;
 	},
 
+	// Centers the editor view on a room and spot sent from the player tab on control shift P.
+	// Switches rooms first when the player is elsewhere, only if the current room has no unsaved
+	// changes.
+	async jumpTo(roomName, x, y) {
+		if (this.loading || this.saving || this.room === null) return;
+		if (this.room.name !== roomName) {
+			if (EdEdit.dirty()) return;
+			const rmi = game.findRoomIndex(roomName);
+			if (rmi < 0) return;
+			await this.openRoom(rmi, true);
+			if (this.room === null || this.room.name !== roomName) return;
+		}
+		this.cam.x = x - this.cam.w / 2;
+		this.cam.y = y - EdView.camH() / 2;
+		this.rehover = true;
+	},
+
 	// What the room file keeps of the editor: the camera as the original's top left and width, the
 	// current layer and the picker's filters.
 	fileState() {

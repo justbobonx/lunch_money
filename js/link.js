@@ -23,6 +23,7 @@ const LINK_WHO = "who";
 const LINK_HERE = "here";
 const LINK_BYE = "bye";
 const LINK_SAVED = "saved";
+const LINK_JUMP = "jump";
 // The names a player tab picks from; once every one is taken, the same names with a number after
 // them, from two up, the lowest number with one free.
 const LINK_NAMES = ["Bob", "Sam", "Ted", "Max", "Joe", "Gus", "Hank", "Carl"];
@@ -123,12 +124,22 @@ const PlayerLink = {
 	},
 
 	// Control P never brings up the browser's print. In a tab the editor opened, while that editor is
-	// still open, it brings the editor's tab to the front; any other tab just ignores it.
+	// still open, it brings the editor's tab to the front; with shift held it also tells the editor to
+	// center on the game camera's room and spot. Any other tab just ignores it.
 	backToEditor(e) {
 		if (!((e.ctrlKey || e.metaKey) && e.code === "KeyP")) return;
 		e.preventDefault();
 		const ed = window.opener;
 		if (ed === null || ed.closed || ed.name !== LINK_EDITOR_WINDOW) return;
+		if (e.shiftKey && this.channel !== null && this.name !== "" && game.curroom !== null && game.cam !== null && isFinite(game.cam.x) && isFinite(game.cam.y)) {
+			this.channel.postMessage({
+				kind: LINK_JUMP,
+				name: this.name,
+				room: game.curroom.name,
+				x: game.cam.x,
+				y: game.cam.y
+			});
+		}
 		window.open("", LINK_EDITOR_WINDOW);
 	},
 

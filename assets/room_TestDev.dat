@@ -2,12 +2,12 @@
 	"layer_groups":{
 		
 	},
-	"camy":-148.651788,
-	"camw":2592,
+	"camy":477.149111,
+	"camw":192,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":1620,
+	"camh":120,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -3979,6 +3979,13 @@
 					"y":469,
 					"spi":"sSpot",
 					"name":"st_rm_text_8"
+				},
+				{
+					"x":1396,
+					"isobj":"oFlutterBy",
+					"y":556,
+					"spi":"sFlutterby",
+					"name":"1910B8"
 				}
 			],
 			"name":"midbg"
@@ -5525,11 +5532,11 @@
 							[ "goto_obj", "td_wraparound_a",1,1 ]
 						]
 					}«,
-					"x":1489,
-					"y_sc":43.5,
-					"x_sc":13.5,
+					"x":1500,
+					"y_sc":40,
+					"x_sc":5,
 					"isobj":"oTrigScript",
-					"y":483,
+					"y":490,
 					"spi":"sBlankOr",
 					"name":"td_wraparound_b"
 				},
@@ -5568,11 +5575,11 @@
 							[ "goto_obj", "td_wraparound_b",1,1 ]
 						]
 					}«,
-					"x":-311,
-					"y_sc":43.5,
-					"x_sc":13.5,
+					"x":-300,
+					"y_sc":40,
+					"x_sc":5,
 					"isobj":"oTrigScript",
-					"y":-237,
+					"y":-230,
 					"spi":"sBlankOr",
 					"name":"td_wraparound_a"
 				},
@@ -5648,13 +5655,6 @@
 					"y":444,
 					"spi":"sGrWall2",
 					"name":"1910B4"
-				},
-				{
-					"x":1345,
-					"isobj":"oFlutterBy",
-					"y":546,
-					"spi":"sFlutterby",
-					"name":"1910B8"
 				},
 				{
 					"objinit":»{
@@ -5940,15 +5940,25 @@
 				"y":439,
 				"spi":"sBlankGr",
 				"name":"18B87B"
+			},{
+				"objinit":»{
+					"count": 8,
+					"maxDist": 15
+				}«,
+				"x":1406,
+				"isobj":"oFlutterBy",
+				"y":550,
+				"spi":"sFlutterby",
+				"name":"1910BE"
 			}],
 			"name":"forgrd"
 		}
 	],
 	"grid_size":8,
-	"curlyri":"4",
+	"curlyri":"6",
 	"last_ob_flt":"trig",
 	"last_sp_flt":"dog",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":-884.346141
+	"camx":1390.365253
 }

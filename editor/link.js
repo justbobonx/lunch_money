@@ -33,6 +33,10 @@ const EdLink = {
 				const room = typeof m.room === "string" ? m.room : "";
 				if (i >= 0) this.players[i].room = room;
 				else this.players.push({ name: m.name, room: room, on: this.opened !== null && m.name === this.opened.name });
+			} else if (m.kind === LINK_JUMP) {
+				if (this.opened !== null && m.name === this.opened.name && typeof m.room === "string" && isFinite(m.x) && isFinite(m.y)) {
+					Editor.jumpTo(m.room, m.x, m.y);
+				}
 			}
 		};
 		this.channel.postMessage({ kind: LINK_WHO });
