@@ -67,6 +67,19 @@ const GUI_LAYER_W = 640;
 const GUI_LAYER_H = 360;
 const ETC_LAYER_SIZE = 10;
 
+// What a plain say shows: updates before it fades and updates the fade takes.
+const SAY_FADE_START = 60;
+const SAY_FADE_TIME = 10;
+// How much lower words sit when they have no box, so they line up where the box would have begun.
+const SAY_NO_BOX_LOWER = 2;
+// A message across the screen: how far above the camera's spot, how long before it fades, the
+// fade, its backing colour, and its font.
+const SAY_SCREEN_OFFY = -40;
+const SAY_SCREEN_FADE_START = 60;
+const SAY_SCREEN_FADE_TIME = 60;
+const SAY_SCREEN_BG_COLOR = "#000000";
+const SAY_SCREEN_FONT = "ftScreenTitle";
+
 // A layer of a room. A dot in the name puts it in the group, or area, named before the dot.
 class Layer {
 	constructor(name) {
@@ -725,7 +738,9 @@ class World {
 
 	// Brings the player back to life where they are: switched on, alive, shown, standing off any
 	// ladder or ledge, still, with their controls back and their sprite picked again.
-	reviveGuy() {
+	// A place given after that moves them: "last_cp" the last checkpoint, "last_stand" where they
+	// last stood still, or a spot as x and y. With no place they stay where they are.
+	reviveGuy(where, x, hasSpot) {
 		const guy = this.guy;
 		this.setObjEnabled(guy, 1);
 		guy.dead = false;
@@ -748,6 +763,18 @@ class World {
 		guy.drawSprite = null;
 		guy.spd = 1;
 		guy.otherstate = false;
+		if (where === "last_cp") {
+			guy.x = this.last_cp.x;
+			guy.y = this.last_cp.y;
+		} else if (where === "last_stand") {
+			guy.x = guy.lastsx;
+			guy.y = guy.lastsy;
+			// only top down players remember a height
+			if (guy.lastsz !== undefined) guy.z = guy.lastsz;
+		} else if (hasSpot) {
+			guy.x = where;
+			guy.y = x;
+		}
 	}
 
 	// ------------------------------------------------------------ layers
@@ -1332,6 +1359,45 @@ class World {
 		this.goto_room = [toroom, leaveat, enterat, offsettoento, syncCam];
 	}
 
+	// The actor jumps to an object in the same room, by default keeping their offset from the one
+	// they came from, as from one door to another, with an optional extra shift in pixels. The
+	// camera can keep its offset from the actor, or from whoever it last followed, so the view
+	// does not jump.
+	gotoObj(actor, from, to, keepOffset, syncCam, ox, oy) {
+		const cam = this.cam;
+		const camofx = cam.x - actor.x;
+		const camofy = cam.y - actor.y;
+		const eox = actor.x - from.x;
+		const eoy = actor.y - from.y;
+
+		actor.x = to.x;
+		actor.y = to.y;
+		actor.rx = 0;
+		actor.ry = 0;
+		if (keepOffset) {
+			actor.x += eox;
+			actor.y += eoy;
+		}
+		if (ox) actor.x += ox;
+		if (oy) actor.y += oy;
+
+		// arriving overlapping a trigger counts as already in it, so it does not bounce back
+		if (to.inTrigger !== undefined
+			&& actor.bbox_left < to.bbox_right && actor.bbox_right > to.bbox_left
+			&& actor.bbox_top < to.bbox_bottom && actor.bbox_bottom > to.bbox_top) {
+			to.inTrigger = 1;
+			to.triggered = 1;
+		}
+
+		if (syncCam) {
+			if (syncCam === 2) {
+				cam.setTo(actor.x + cam.lastfolofx, actor.y + cam.lastfolofy);
+			} else {
+				cam.setTo(actor.x + camofx, actor.y + camofy);
+			}
+		}
+	}
+
 	// Into another room at a named object, or back where we left it, in the same layer as that
 	// object, keeping our offset from the door we left by when asked, then the camera on us, or with
 	// the camera kept at its offset from us when syncing is asked for, so the view does not jump.
@@ -1511,6 +1577,86 @@ class World {
 		const msg = this.createObject(oPuMsg, cfg, this.popupLayer);
 		if (o.quick_print) msg.endTexting();
 		return msg;
+	}
+
+	// Shown above the sayer for a while and fading, not waited on. The same values whether the box
+	// is drawn or not. When the box is off, the words sit a little lower so they line up where the
+	// box would have begun. A value left out uses the usual fade and no drift. Kept from the
+	// original: a sayer that cannot be found means nothing is said.
+	say(who, text, offx, offy, fadeStart, driftY, driftX, withBox) {
+		const msg = this.popMessage(who, text, offx, offy, {
+			fadestart: fadeStart !== undefined ? fadeStart : SAY_FADE_START, fadetime: SAY_FADE_TIME,
+			floatspdx: driftX !== undefined ? driftX : 0, floatspdy: driftY !== undefined ? driftY : 0,
+			drawbg: withBox
+		});
+		if (msg !== undefined && !withBox) msg.y += SAY_NO_BOX_LOWER;
+		return msg;
+	}
+
+	// Shown until a button moves it on, with the player's controls off meanwhile. Picked choices
+	// run as part of the script it belongs to, which is told when it is done. Kept from the
+	// original: offsets are not used, it always sits at the usual spot above the sayer. Gives back
+	// the message, or nothing when nothing was said.
+	sayWait(who, text, choices, script, onDone) {
+		const msg = this.popMessage(who, text, undefined, undefined, { fadetime: 0, drawbg: true });
+		if (msg === undefined) return undefined;
+		msg.conwasoff = this.controller.conOff;
+		this.controller.conOff = true;
+		if (Array.isArray(choices)) msg.choice_list = choices;
+		msg.call_script = script;
+		msg.onDone = onDone;
+		return msg;
+	}
+
+	// big text over the camera's spot, all at once
+	sayScreen(text) {
+		const msg = this.popMessage(this.cam, text, 0, SAY_SCREEN_OFFY, {
+			fadestart: SAY_SCREEN_FADE_START, fadetime: SAY_SCREEN_FADE_TIME,
+			drawbg: false, bgcolor: SAY_SCREEN_BG_COLOR, quick_print: true
+		});
+		if (msg !== undefined) msg.font = SAY_SCREEN_FONT;
+		return msg;
+	}
+
+	// The nearest switched on object of a kind to a spot, centre to centre, leaving one out.
+	nearestInstance(cls, x, y, exclude) {
+		let obj;
+		let best = Infinity;
+		for (const o of this.instances) {
+			if (!(o instanceof cls) || !o.active || o === exclude) continue;
+			const d = pointDistance(x, y, o.x, o.y);
+			if (d < best) {
+				best = d;
+				obj = o;
+			}
+		}
+		return obj;
+	}
+
+	// How far a spot is, edge to edge, from the nearest switched on object of a kind, or from one
+	// object. Nothing there, or no object, is infinitely far.
+	distanceToObj(clsOrObj, x, y) {
+		const isCls = typeof clsOrObj === "function";
+		let dist = Infinity;
+		for (const o of isCls ? this.instances : [clsOrObj]) {
+			if (!o || (isCls && (!(o instanceof clsOrObj) || !o.active))) continue;
+			const dx = Math.max(o.bbox_left - x, 0, x - o.bbox_right);
+			const dy = Math.max(o.bbox_top - y, 0, y - o.bbox_bottom);
+			dist = Math.min(dist, Math.sqrt(dx * dx + dy * dy));
+		}
+		return dist;
+	}
+
+	// a value of an object eased to a new one over a number of updates, in the object's own layer
+	fadeObj(obj, prop, val, time) {
+		this.createObject(oFader, { obj: obj, obj_var: prop, final_val: val, time: time },
+			obj.mylayer ? obj.mylayer : undefined);
+	}
+
+	// one update for an object, even one switched off
+	stepObj(obj) {
+		obj.update();
+		if (obj.afterUpdate !== undefined) obj.afterUpdate();
 	}
 
 	// Starts a script running for someone, the actor, and takes its first step now. A script or a

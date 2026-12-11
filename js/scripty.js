@@ -4,20 +4,6 @@
 // choices run as sub scripts, returning to the script that entered them when they run out.
 // An action whose name starts with a dot is skipped, which is how scripts comment lines out.
 
-// What a plain say shows: updates before it fades and updates the fade takes.
-const SAY_FADE_START = 60;
-const SAY_FADE_TIME = 10;
-// How much lower words sit when they have no box, so they line up where the box would have begun.
-const SAY_NO_BOX_LOWER = 2;
-// A message across the screen: how far above the camera's spot, how long before it fades, the
-// fade, its backing colour, and its font.
-const SAY_SCREEN_OFFY = -40;
-const SAY_SCREEN_FADE_START = 60;
-const SAY_SCREEN_FADE_TIME = 60;
-const SAY_SCREEN_BG_COLOR = "#000000";
-const SAY_SCREEN_FONT = "ftScreenTitle";
-// How long the player shows off an item they were just given, in updates.
-const PRESENT_HELD_UPDATES = 150;
 // What an actor's method gives back when it is not done yet and will call back once it is.
 const SCRIPT_WAIT = "wait";
 // How many updates a walk may go without getting closer before it gives up, unless the step says.
@@ -97,14 +83,8 @@ function scriptCheck(check, x, y, actor, caller) {
 	// how far from here to the nearest of a kind of object, or to a named one, edge to edge
 	if (type === "objDist") {
 		const cls = objectType(check[1]);
-		const named = cls === undefined ? scriptLookup(check[1], actor, caller) : undefined;
-		let dist = Infinity;
-		for (const o of cls !== undefined ? game.instances : [named]) {
-			if (!o || (cls !== undefined && (!(o instanceof cls) || !o.active))) continue;
-			const dx = Math.max(o.bbox_left - x, 0, x - o.bbox_right);
-			const dy = Math.max(o.bbox_top - y, 0, y - o.bbox_bottom);
-			dist = Math.min(dist, Math.sqrt(dx * dx + dy * dy));
-		}
+		const target = cls !== undefined ? cls : scriptLookup(check[1], actor, caller);
+		const dist = game.distanceToObj(target, x, y);
 		return scriptValIs(dist, check[2], check[3]);
 	}
 	// Whether the item being given is of a kind. The giver is whoever last acted on the actor,
@@ -126,22 +106,6 @@ function scriptCheck(check, x, y, actor, caller) {
 function scriptSaySlot(ca, i, fallback) {
 	if (ca.length <= i || ca[i] === undefined || ca[i] === null) return fallback;
 	return ca[i];
-}
-
-// Shown above the sayer, the actor when none is named, for a while and fading, not waited on.
-// The same values whether the box is drawn or not. When the box is off, the words sit a little
-// lower so they line up where the box would have begun. A value left out uses the usual fade
-// and no drift. The last value, if given, is a sideways drift. Kept from the original: a sayer
-// that cannot be found means nothing is said.
-function scriptSay(runner, ca, withBox) {
-	const who = scriptLookup(scriptSaySlot(ca, 2, runner.actor), runner.actor, runner.trigger);
-	const msg = game.popMessage(who, ca[1], scriptSaySlot(ca, 3, undefined), scriptSaySlot(ca, 4, undefined), {
-		fadestart: scriptSaySlot(ca, 5, SAY_FADE_START), fadetime: SAY_FADE_TIME,
-		floatspdx: scriptSaySlot(ca, 7, 0), floatspdy: scriptSaySlot(ca, 6, 0),
-		drawbg: withBox
-	});
-	if (msg !== undefined && !withBox) msg.y += SAY_NO_BOX_LOWER;
-	runner.nexta = true;
 }
 
 // One function per action name, run with the runner as this and the action as its value.
@@ -245,41 +209,39 @@ const ScriptOps = {
 
 	// ------------------------------------------------------------ messages
 
-	// a boxed message above the sayer
+	// Shown above the sayer, the actor when none is named, for a while and fading, not waited on.
+	// A value left out uses the usual fade and no drift. The last value, if given, is a sideways drift.
 	say(ca) {
-		scriptSay(this, ca, true);
+		game.say(scriptLookup(scriptSaySlot(ca, 2, this.actor), this.actor, this.trigger), ca[1],
+			scriptSaySlot(ca, 3, undefined), scriptSaySlot(ca, 4, undefined), scriptSaySlot(ca, 5, undefined),
+			scriptSaySlot(ca, 6, undefined), scriptSaySlot(ca, 7, undefined), true);
+		this.nexta = true;
 	},
 
 	// Shown until a button moves it on, with the player's controls off meanwhile, and waited on.
 	// Picked choices run as part of this script. Kept from the original: the offsets it is given
 	// are not used, it always sits at the usual spot above the sayer.
 	sayWfB(ca) {
-		const msg = game.popMessage(scriptLookup(ca.length > 2 ? ca[2] : this.actor, this.actor, this.trigger), ca[1], undefined, undefined,
-			{ fadetime: 0, drawbg: true });
+		const msg = game.sayWait(scriptLookup(ca.length > 2 ? ca[2] : this.actor, this.actor, this.trigger), ca[1],
+			ca.length > 5 ? ca[5] : undefined, this, () => this.unpause());
 		if (msg === undefined) {
 			this.nexta = true;
 			return;
 		}
-		msg.conwasoff = game.controller.conOff;
-		game.controller.conOff = true;
-		if (ca.length > 5 && Array.isArray(ca[5])) msg.choice_list = ca[5];
-		msg.call_script = this;
-		msg.onDone = () => this.unpause();
 		this.pause();
 	},
 
 	// the same, with no box, sitting a little lower
 	sayNB(ca) {
-		scriptSay(this, ca, false);
+		game.say(scriptLookup(scriptSaySlot(ca, 2, this.actor), this.actor, this.trigger), ca[1],
+			scriptSaySlot(ca, 3, undefined), scriptSaySlot(ca, 4, undefined), scriptSaySlot(ca, 5, undefined),
+			scriptSaySlot(ca, 6, undefined), scriptSaySlot(ca, 7, undefined), false);
+		this.nexta = true;
 	},
 
 	// big text over the camera's spot, all at once
 	sayScr(ca) {
-		const msg = game.popMessage(game.cam, ca[1], 0, SAY_SCREEN_OFFY, {
-			fadestart: SAY_SCREEN_FADE_START, fadetime: SAY_SCREEN_FADE_TIME,
-			drawbg: false, bgcolor: SAY_SCREEN_BG_COLOR, quick_print: true
-		});
-		if (msg !== undefined) msg.font = SAY_SCREEN_FONT;
+		game.sayScreen(ca[1]);
 		this.nexta = true;
 	},
 
@@ -338,35 +300,14 @@ const ScriptOps = {
 	// With no such caller it is heard flat. With no name given, the caller keeps the play under the
 	// sound's name. Either way, a play already kept there is stopped first.
 	playBgSound(ca) {
-		const from = this.trigger instanceof oBaseObject && !this.trigger.destroyed ? this.trigger : null;
-		const playName = ca.length > 5 ? ca[5] : "";
-		if (playName === "" && from !== null && from.bgSounds !== undefined && from.bgSounds[ca[1]] !== undefined) {
-			from.bgSounds[ca[1]].stop();
-		}
-		const play = Sound.play(ca[1], { who: from, spread: ca[2], range: ca[3], fade: ca.length > 4 ? ca[4] : 0 });
-		if (playName !== "") {
-			Sound.keepNamed(playName, play);
-		} else if (from !== null) {
-			if (from.bgSounds === undefined) from.bgSounds = {};
-			from.bgSounds[ca[1]] = play;
-		}
+		Sound.playBg(ca[1], this.trigger, ca[2], ca[3], ca.length > 4 ? ca[4] : 0, ca.length > 5 ? ca[5] : "");
 		this.nexta = true;
 	},
 
 	// Stops a sound a script started: the name it was kept under, or else the sound's name on the
 	// caller, and the updates it takes to fade out, none by default.
 	stopBgSound(ca) {
-		const fade = ca.length > 2 ? ca[2] : 0;
-		const named = Sound.namedPlay(ca[1]);
-		if (named !== undefined) {
-			Sound.forgetNamed(ca[1]);
-			named.stop(fade);
-		} else if (this.trigger instanceof oBaseObject && this.trigger.bgSounds !== undefined
-			&& this.trigger.bgSounds[ca[1]] !== undefined) {
-			const play = this.trigger.bgSounds[ca[1]];
-			delete this.trigger.bgSounds[ca[1]];
-			play.stop(fade);
-		}
+		Sound.stopBg(ca[1], this.trigger, ca.length > 2 ? ca[2] : 0);
 		this.nexta = true;
 	},
 
@@ -394,8 +335,7 @@ const ScriptOps = {
 	objStep(ca) {
 		const obj = scriptLookup(ca[1], this.actor, this.trigger);
 		if (obj) {
-			obj.update();
-			if (obj.afterUpdate !== undefined) obj.afterUpdate();
+			game.stepObj(obj);
 		}
 		this.nexta = true;
 	},
@@ -403,8 +343,7 @@ const ScriptOps = {
 	obj_set_sprite(ca) {
 		const obj = scriptLookup(ca[1], this.actor, this.trigger);
 		if (obj) {
-			Draw.setSprite(obj, ca[2]);
-			obj.ifr = 0;
+			obj.setSprite(ca[2]);
 		}
 		this.nexta = true;
 	},
@@ -464,8 +403,7 @@ const ScriptOps = {
 	obj_fade(ca) {
 		const obj = scriptLookup(ca[1], this.actor, this.trigger);
 		if (obj) {
-			game.createObject(oFader, { obj: obj, obj_var: ca[2], final_val: ca[3], time: ca[4] },
-				obj.mylayer ? obj.mylayer : undefined);
+			game.fadeObj(obj, ca[2], ca[3], ca[4]);
 		}
 		this.nexta = true;
 	},
@@ -495,26 +433,13 @@ const ScriptOps = {
 	// a knock from the middle of whoever hits
 	hit(ca) {
 		const by = scriptLookup(ca[1], this.actor, this.trigger);
-		if (by) game.guy.takeHit((by.bbox_left + by.bbox_right) / 2, (by.bbox_top + by.bbox_bottom) / 2, ca[2]);
+		if (by) game.guy.takeHitFrom(by, ca[2]);
 		this.nexta = true;
 	},
 
 	// alive again, at the last checkpoint, where they last stood still, or at a spot
 	reviveGuy(ca) {
-		const guy = game.guy;
-		game.reviveGuy();
-		if (ca[1] === "last_cp") {
-			guy.x = game.last_cp.x;
-			guy.y = game.last_cp.y;
-		} else if (ca[1] === "last_stand") {
-			guy.x = guy.lastsx;
-			guy.y = guy.lastsy;
-			// only top down players remember a height
-			if (guy.lastsz !== undefined) guy.z = guy.lastsz;
-		} else if (ca.length > 2) {
-			guy.x = ca[1];
-			guy.y = ca[2];
-		}
+		game.reviveGuy(ca[1], ca[2], ca.length > 2);
 		this.nexta = true;
 	},
 
@@ -561,7 +486,7 @@ const ScriptOps = {
 	pickup(ca) {
 		const obj = scriptLookup(ca[1], this.actor, this.trigger);
 		if (obj && this.actor && this.actor.inv) this.actor.inv.pickup(obj);
-		if (ca.length > 2) game.guy.presenting = PRESENT_HELD_UPDATES;
+		if (ca.length > 2) game.guy.presentHeld();
 		this.nexta = true;
 	},
 
@@ -581,25 +506,7 @@ const ScriptOps = {
 			else present = true;
 		}
 
-		if (objectType(ca[1]) === undefined) {
-			Debug.todo("script giving an unknown object " + ca[1]);
-		} else if (source === "inv") {
-			const from = this.actor;
-			const obj = from && from.inv ? from.inv.find_obj(ca[1]) : undefined;
-			if (!obj) {
-				Debug.todo("script giving " + ca[1] + " from an inventory that has none");
-			} else if (towho && towho.inv) {
-				from.inv.detach(obj);
-				if (towho.inv.pickup(obj) === undefined) {
-					from.inv.pickup(obj);
-					Debug.todo("script could not give " + ca[1] + " to the receiver");
-				}
-			}
-		} else if (towho && towho.inv) {
-			const obj = game.createObject(ca[1], {});
-			if (towho.inv.pickup(obj) === undefined) obj.destroy();
-		}
-		if (present) game.guy.presenting = PRESENT_HELD_UPDATES;
+		oChar.giveItem(this.actor, ca[1], towho, source, present);
 		this.nexta = true;
 	},
 
@@ -610,26 +517,7 @@ const ScriptOps = {
 	// A second value "keep" puts the item in the taker's own inventory; "trash", the default,
 	// destroys it. If the taker has no inventory, a warning is logged and the item is trashed.
 	take_obj(ca) {
-		const giver = (this.actor && this.actor.actwho) || this.actor;
-		let obj = null;
-		const pars = this.actor && this.actor.actpars;
-		if (pars && pars.item) obj = pars.item;
-		else if (giver && giver.carrying) obj = giver.carrying;
-
-		if (obj && !obj.destroyed) {
-			if (giver && giver.inv) giver.inv.detach(obj);
-			const keep = ca.length > 1 && ca[1] === "keep";
-			const taker = this.actor;
-			if (keep && taker && taker.inv) {
-				if (taker.inv.pickup(obj) === undefined) {
-					Debug.todo("script could not keep " + obj.constructor.name + " in the taker's inventory");
-					obj.destroy();
-				}
-			} else {
-				if (keep) Debug.todo("script take_obj keep, but the taker has no inventory");
-				obj.destroy();
-			}
-		}
+		oChar.takeGivenItem(this.actor, ca.length > 1 && ca[1] === "keep");
 		this.nexta = true;
 	},
 
@@ -676,15 +564,8 @@ const ScriptOps = {
 			const cls = objectType(fx);
 			let obj = cls === undefined ? scriptLookup(fx, this.actor, this.trigger) : null;
 			if (cls !== undefined && this.actor) {
-				let best = Infinity;
-				for (const o of game.instances) {
-					if (!(o instanceof cls) || !o.active || o === this.actor) continue;
-					const d = pointDistance(this.actor.x, this.actor.y, o.x, o.y);
-					if (d < best) {
-						best = d;
-						obj = o;
-					}
-				}
+				const near = game.nearestInstance(cls, this.actor.x, this.actor.y, this.actor);
+				if (near !== undefined) obj = near;
 			}
 			if (!obj || !this.actor) {
 				console.log("scripty: " + JSON.stringify(ca) + " has nothing to face.");
@@ -739,46 +620,14 @@ const ScriptOps = {
 	// one door to another, with an optional extra shift in pixels. The camera can keep its offset
 	// from the actor, or from whoever it last followed, so the view does not jump.
 	goto_obj(ca) {
-		const actor = this.actor;
 		const to = game.allObjects[ca[1]];
-		const cam = game.cam;
 		this.nexta = true;
-		if (!actor || !to || !this.trigger) {
+		if (!this.actor || !to || !this.trigger) {
 			console.log("scripty: goto_obj needs an actor, a caller and the object " + ca[1]);
 			return;
 		}
-		const camofx = cam.x - actor.x;
-		const camofy = cam.y - actor.y;
-		const eox = actor.x - this.trigger.x;
-		const eoy = actor.y - this.trigger.y;
-
-		actor.x = to.x;
-		actor.y = to.y;
-		actor.rx = 0;
-		actor.ry = 0;
-		if ((ca.length > 2 ? ca[2] : 1)) {
-			actor.x += eox;
-			actor.y += eoy;
-		}
-		if (ca.length > 4 && ca[4]) actor.x += ca[4];
-		if (ca.length > 5 && ca[5]) actor.y += ca[5];
-
-		// arriving overlapping a trigger counts as already in it, so it does not bounce back
-		if (to.inTrigger !== undefined
-			&& actor.bbox_left < to.bbox_right && actor.bbox_right > to.bbox_left
-			&& actor.bbox_top < to.bbox_bottom && actor.bbox_bottom > to.bbox_top) {
-			to.inTrigger = 1;
-			to.triggered = 1;
-		}
-
-		const syncCam = ca.length > 3 ? ca[3] : 0;
-		if (syncCam) {
-			if (syncCam === 2) {
-				cam.setTo(actor.x + cam.lastfolofx, actor.y + cam.lastfolofy);
-			} else {
-				cam.setTo(actor.x + camofx, actor.y + camofy);
-			}
-		}
+		game.gotoObj(this.actor, this.trigger, to, ca.length > 2 ? ca[2] : 1, ca.length > 3 ? ca[3] : 0,
+			ca.length > 4 ? ca[4] : 0, ca.length > 5 ? ca[5] : 0);
 	}
 };
 

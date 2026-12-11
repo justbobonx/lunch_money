@@ -97,6 +97,8 @@ const PRESENT_ITEM_ABOVE = 30;
 const PRESENT_SHADOW_DROP = 1;
 const PRESENT_SHADOW_COLOR = "#000000";
 const PRESENT_SHADOW_ALPHA = 0.6;
+// How long the player shows off an item they were just given, in updates.
+const PRESENT_HELD_UPDATES = 150;
 
 // ---------------------------------------------------------------- mixins
 
@@ -602,6 +604,12 @@ class oBaseObject {
 	}
 	sprite_cy() {
 		return Math.floor((this.bbox_bottom + this.bbox_top + 1) / 2);
+	}
+
+	// Shows a sprite by name, starting it again from its first frame.
+	setSprite(name) {
+		Draw.setSprite(this, name);
+		this.ifr = 0;
 	}
 
 	// Each frame's own logic. Nothing by default.
@@ -1663,6 +1671,69 @@ class oChar extends oActor {
 			} else {
 				this.punching = 8;
 				this.xspd = 0.8 * this.facing;
+			}
+		}
+	}
+
+	// A knock from the middle of whoever hits.
+	takeHitFrom(by, force) {
+		this.takeHit((by.bbox_left + by.bbox_right) / 2, (by.bbox_top + by.bbox_bottom) / 2, force);
+	}
+
+	// Shows off the item they were just given, for a while.
+	presentHeld() {
+		this.presenting = PRESENT_HELD_UPDATES;
+	}
+
+	// Puts an object of a kind into someone's hands, and when asked the player shows it off. Where
+	// the item comes from: "new" (the default) makes a fresh one, gone again if they cannot take it;
+	// "inv" moves one of that kind out of the giver's own inventory. If the giver has none of that
+	// kind, nothing is given and a note is logged. The giver may be missing, which only matters
+	// when the item comes from an inventory.
+	static giveItem(from, typeName, towho, source, present) {
+		if (objectType(typeName) === undefined) {
+			Debug.todo("script giving an unknown object " + typeName);
+		} else if (source === "inv") {
+			const obj = from && from.inv ? from.inv.find_obj(typeName) : undefined;
+			if (!obj) {
+				Debug.todo("script giving " + typeName + " from an inventory that has none");
+			} else if (towho && towho.inv) {
+				from.inv.detach(obj);
+				if (towho.inv.pickup(obj) === undefined) {
+					from.inv.pickup(obj);
+					Debug.todo("script could not give " + typeName + " to the receiver");
+				}
+			}
+		} else if (towho && towho.inv) {
+			const obj = game.createObject(typeName, {});
+			if (towho.inv.pickup(obj) === undefined) obj.destroy();
+		}
+		if (present) game.guy.presenting = PRESENT_HELD_UPDATES;
+	}
+
+	// Takes the item that was given to the taker away. The one who gave it is whoever last acted on
+	// the taker, as a character being given something remembers, else the taker. The item is the one
+	// named when the give happened, so it is still found after the giver's hand and inventory list
+	// were cleared, even after a wait. With no such item, the item in the giver's hand.
+	// Keeping puts the item in the taker's own inventory; otherwise, the default, it is destroyed.
+	// If the taker has no inventory, a warning is logged and the item is trashed.
+	static takeGivenItem(taker, keep) {
+		const giver = (taker && taker.actwho) || taker;
+		let obj = null;
+		const pars = taker && taker.actpars;
+		if (pars && pars.item) obj = pars.item;
+		else if (giver && giver.carrying) obj = giver.carrying;
+
+		if (obj && !obj.destroyed) {
+			if (giver && giver.inv) giver.inv.detach(obj);
+			if (keep && taker && taker.inv) {
+				if (taker.inv.pickup(obj) === undefined) {
+					Debug.todo("script could not keep " + obj.constructor.name + " in the taker's inventory");
+					obj.destroy();
+				}
+			} else {
+				if (keep) Debug.todo("script take_obj keep, but the taker has no inventory");
+				obj.destroy();
 			}
 		}
 	}

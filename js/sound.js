@@ -385,6 +385,40 @@ const Sound = {
 		}
 	},
 
+	// A sound heard from where the caller is, when that is an object still there: the sound, how far
+	// its pitch may wander, how far it carries, none meaning everywhere, the updates it takes to
+	// come up, none by default, and a name to keep the play under so any script can stop it later.
+	// With no such caller it is heard flat. With no name given, the caller keeps the play under the
+	// sound's name. Either way, a play already kept there is stopped first.
+	playBg(name, caller, spread, range, fade, playName) {
+		const from = caller instanceof oBaseObject && !caller.destroyed ? caller : null;
+		if (playName === "" && from !== null && from.bgSounds !== undefined && from.bgSounds[name] !== undefined) {
+			from.bgSounds[name].stop();
+		}
+		const play = this.play(name, { who: from, spread: spread, range: range, fade: fade });
+		if (playName !== "") {
+			this.keepNamed(playName, play);
+		} else if (from !== null) {
+			if (from.bgSounds === undefined) from.bgSounds = {};
+			from.bgSounds[name] = play;
+		}
+	},
+
+	// Stops a sound a script started: the name it was kept under, or else the sound's name on the
+	// caller, and the updates it takes to fade out, none by default.
+	stopBg(name, caller, fade) {
+		const named = this.namedPlay(name);
+		if (named !== undefined) {
+			this.forgetNamed(name);
+			named.stop(fade);
+		} else if (caller instanceof oBaseObject && caller.bgSounds !== undefined
+			&& caller.bgSounds[name] !== undefined) {
+			const play = caller.bgSounds[name];
+			delete caller.bgSounds[name];
+			play.stop(fade);
+		}
+	},
+
 	// Keeps a play under a name, stopping at once whatever was kept under that name before.
 	keepNamed(name, play) {
 		const old = this.named[name];
