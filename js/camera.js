@@ -24,10 +24,6 @@ const CAM_FOLLOW_WINDOW_Y = 6;
 const CAM_FOLLOW_OFFSET_X = 0;
 const CAM_FOLLOW_OFFSET_Y = -4;
 
-// The speed the original limits a pan of no time to, in pixels per frame. A pan of no time is
-// turned into a jump before the limit is reached, so it never applies, as in the original.
-const CAM_ORIGINAL_LIMIT_SPEED = 5;
-
 // The fastest the camera moves while it follows and catches up together, in pixels per frame.
 const CAM_MAX_SPEED = 12;
 
@@ -107,7 +103,6 @@ class oCamera extends oBaseObject {
 
 		this.roomlimit = true;
 		this.panlock = false;
-		this.max_speed = CAM_ORIGINAL_LIMIT_SPEED;
 		this.fastjump = false;
 
 		this.shake = 0;
@@ -178,12 +173,14 @@ class oCamera extends oBaseObject {
 		else this.lockToCurrent(a);
 	}
 
-	// jumps there next frame with no easing
-	// The follow spot the camera heads for goes there too, so following starts from where it was put.
+	// Puts the camera at a spot next frame with no easing, keeping it there rather than jumping on
+	// to the follow spot, so a caller can keep the camera's offset from whoever it follows. The follow
+	// spot the camera heads for goes there too, so following carries on from where it was put. The
+	// jump is not marked, so a jump left from entering the room does not move it on.
 	setTo(x, y) {
 		this.x = x;
 		this.y = y;
-		this.fastjump = 1;
+		this.fastjump = 0;
 		this.idealx = x;
 		this.idealy = y;
 	}
@@ -327,11 +324,6 @@ class oCamera extends oBaseObject {
 			this.yspd = movey;
 		}
 
-		// Kept from the original: a pan time of zero has already been turned to minus one above,
-		// so this limit never applies.
-		if (!this.fastjump && this.pantime === 0) {
-			this.limitSpeed(this.max_speed);
-		}
 		this.fastjump = 0;
 
 		if (following) {

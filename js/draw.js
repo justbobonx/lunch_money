@@ -41,8 +41,8 @@ const SCANLINE_SHARE = 0.5;
 const GUI_W = 640;
 const GUI_H = 360;
 
-// the original's screen was this wide, its shake and debug sizes are in these pixels
-const ORIGINAL_SCREEN_W = 1920;
+// how far each step of shake strength moves the room, in display pixels
+const SHAKE_PIXELS = 1;
 
 // what the screen clears to with no room, or a room without a backdrop colour; the original
 // cleared to black under every room, never using the saved colours
@@ -904,9 +904,8 @@ const Draw = {
 		let shx = 0;
 		let shy = 0;
 		if (cam.shake > 0) {
-			const toDisplay = DISPLAY_W / ORIGINAL_SCREEN_W;
-			shx = Math.round((Math.random() * 2 - 1) * cam.xmag) * 3 * toDisplay;
-			shy = Math.round((Math.random() * 2 - 1) * cam.ymag) * 3 * toDisplay;
+			shx = Math.round((Math.random() * 2 - 1) * cam.xmag) * SHAKE_PIXELS;
+			shy = Math.round((Math.random() * 2 - 1) * cam.ymag) * SHAKE_PIXELS;
 		}
 
 		ctx.setTransform(this.screenScale, 0, 0, this.screenScale, 0, 0);

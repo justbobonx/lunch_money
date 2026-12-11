@@ -471,7 +471,7 @@ class World {
 			guy.calcOnFloorAtWallTopd();
 			if (guy.onFloorObj !== null && guy.onFloorObj.ht < BIGGEST_INT) guy.z = guy.onFloorObj.ht;
 		}
-		cam.setTo(guy.x, guy.y);
+		cam.fastjump = 1;
 	}
 
 	// Puts the player where a save says: the spot, the layer by name when the room has it, the way
@@ -1333,12 +1333,11 @@ class World {
 	}
 
 	// Into another room at a named object, or back where we left it, in the same layer as that
-	// object, keeping our offset from the door we left by when asked, then the camera on us.
-	// Kept from the original: syncing the camera is always switched off.
+	// object, keeping our offset from the door we left by when asked, then the camera on us, or with
+	// the camera kept at its offset from us when syncing is asked for, so the view does not jump.
 	gotoRoomGo(toroom, leaveat, enterat, offsettoento, syncCam) {
 		let guy = this.guy;
 		if (offsettoento === undefined) offsettoento = 0;
-		syncCam = 0;
 
 		let curcamofx = 0;
 		let curcamofy = 0;
@@ -1385,16 +1384,14 @@ class World {
 		// what they hold goes with them into the area they ended in
 		guy.inv.gather();
 
-		let gox = guy.x;
-		let goy = guy.y;
 		if (syncCam === 1) {
-			gox += curcamofx;
-			goy += curcamofy;
+			this.cam.setTo(guy.x + curcamofx, guy.y + curcamofy);
 		} else if (syncCam === 2) {
-			gox += this.cam.lastfolofx;
-			goy += this.cam.lastfolofy;
+			this.cam.setTo(guy.x + this.cam.lastfolofx, guy.y + this.cam.lastfolofy);
+		} else {
+			// entering the room already marked the jump that centres the camera on us
+			this.cam.fastjump = 1;
 		}
-		this.cam.setTo(gox, goy);
 	}
 
 	// ------------------------------------------------------------ the frame

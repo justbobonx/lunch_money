@@ -99,8 +99,6 @@ class oCharTopd extends oChar {
 		this.air_fric = 0.1;
 
 		this.dead = false;
-		this.deadAmnt = 0;
-		this.deadTime = 0;
 		this.deadXspd = 0;
 		this.deadYspd = 0;
 
@@ -277,15 +275,8 @@ class oCharTopd extends oChar {
 			return;
 		}
 
-		// dead splatters for a while, nothing else runs
+		// dead or in another state, nothing else runs
 		if (this.otherstate || this.dead) {
-			if (this.dead) {
-				if (this.deadTime > 0) {
-					this.deadTime--;
-					// the original never sets how much, so this never splatters there either
-					if (this.deadAmnt > 0) Debug.todo("top down death splatter");
-				}
-			}
 			return;
 		}
 

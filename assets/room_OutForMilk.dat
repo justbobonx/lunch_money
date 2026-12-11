@@ -3,11 +3,11 @@
 		"town2rd":{
 			"bd_sprite":"s_field_grass_bd",
 			"bgcolor":"",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":553,
 			"size":2,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"town2rd",
 			"colheaderi":38
@@ -15,7 +15,7 @@
 		"swamp":{
 			"bd_sprite":"s_swamp_bd",
 			"bgcolor":"336600",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":177,
 			"size":5,
 			"visible":0,
@@ -63,11 +63,11 @@
 		"roads":{
 			"bd_sprite":"s_bd_grass_1",
 			"bgcolor":"337744",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":570,
 			"size":10,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"roads",
 			"colheaderi":23
@@ -87,11 +87,11 @@
 		"town_e":{
 			"bd_sprite":"s_town_bd",
 			"bgcolor":"",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":828,
 			"size":1,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":4,
 			"name":"town_e",
 			"colheaderi":40
@@ -111,11 +111,11 @@
 		"town":{
 			"bd_sprite":"s_town_bd",
 			"bgcolor":"337744",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":828,
 			"size":5,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"town",
 			"colheaderi":33
@@ -225,12 +225,12 @@
 			"colheaderi":43
 		}
 	},
-	"camy":-42.74316,
-	"camw":672,
+	"camy":-150.58644,
+	"camw":633,
 	"roomw":320,
 	"bd_color":"228844",
 	"roomh":180,
-	"camh":420,
+	"camh":395.625,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -7580,7 +7580,7 @@
 			"locked":1,
 			"wd":320,
 			"plx_y":0,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":0.00293,
 				"col":"5599FF",
@@ -9203,7 +9203,7 @@
 		{
 			"group":"town",
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[],
 			"name":"town.bd"
 		},
@@ -12729,7 +12729,7 @@
 		{
 			"group":"town2rd",
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[],
 			"name":"town2rd.bg"
 		},
@@ -12780,7 +12780,7 @@
 		{
 			"group":"town_e",
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":-1020,
 				"isobj":"oSolidGr",
@@ -24891,7 +24891,7 @@
 		{
 			"group":"swamp",
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"x":1583,
 				"col":"225500",
@@ -26577,7 +26577,7 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"34",
+	"curlyri":"79",
 	"last_ob_flt":"solid",
 	"last_sp_flt":"block",
 	"autogen_boundry_layers":1,
@@ -26588,5 +26588,5 @@
 		]		
 	}«,
 	"obj_defs_file":"OutForMilk_obj_defs.dat",
-	"camx":-1628.574555
+	"camx":1443
 }
