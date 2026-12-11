@@ -2,12 +2,12 @@
 	"layer_groups":{
 		
 	},
-	"camy":395.131302,
-	"camw":256,
+	"camy":322.751769,
+	"camw":224,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":160,
+	"camh":140,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -5169,6 +5169,30 @@
 					"y":415,
 					"spi":"sBalloon",
 					"name":"1910AB"
+				},
+				{
+					"objinit":»{
+						"thruRight": 0,
+						"thruLeft": 1
+					}«,
+					"x":-236.028768,
+					"x_sc":-1,
+					"isobj":"oOneWayDoor",
+					"y":372.827608,
+					"spi":"sOneWayDoor",
+					"name":"1910BC"
+				},
+				{
+					"objinit":»{
+						"thruUp": 0,
+						"thruDown": 1
+					}«,
+					"x":-182,
+					"y_sc":-1,
+					"isobj":"oPlatform",
+					"y":385,
+					"spi":"sPlatform",
+					"name":"1910BD"
 				}
 			],
 			"name":"main"
@@ -5921,10 +5945,10 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"6",
+	"curlyri":"4",
 	"last_ob_flt":"trig",
 	"last_sp_flt":"dog",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":853.021848
+	"camx":-315.547235
 }

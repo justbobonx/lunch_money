@@ -211,7 +211,7 @@ const Movers = {
 						break;
 					}
 					if (this.instancePlace(this.x - 1, ny, oObject) === null) {
-						Debug.line(this.x, this.y, this.x + 1, this.y, "#6600aa");
+						Debug.line(this.x, this.y, this.x - 1, this.y, "#6600aa");
 						this.x += -1;
 						nx = 0;
 						this.hitFloor = false;
@@ -707,7 +707,6 @@ const Movers = {
 
 	// Side view contact flags: floor one pixel below, wall one pixel ahead.
 	// Things we are already inside are skipped, and one way floors are skipped while rising.
-	// The wall check reads our own left pass flag instead of the wall's, a quirk kept on purpose.
 	calcOnFloorAtWall() {
 		const inos = [];
 		this.instancePlaceList(this.x, this.y, oObject, inos, 0);
@@ -731,7 +730,7 @@ const Movers = {
 		this.instancePlaceList(this.x + this.facing, this.y + this.facingy, oObject, awos, 0);
 		for (const awo of awos) {
 			if (inos.indexOf(awo) >= 0) continue;
-			if ((this.xspd > 0 && awo.thruRight) || (this.xspd < 0 && this.thruLeft)) continue;
+			if ((this.xspd > 0 && awo.thruRight) || (this.xspd < 0 && awo.thruLeft)) continue;
 			this.atWall = true;
 			this.atWallObj = awo;
 			break;
@@ -740,7 +739,6 @@ const Movers = {
 
 	// Top down contact flags. Standing height comes from whatever we overlap,
 	// with passable cliffs counting as far below. Walls only count when taller than us.
-	// Both wall checks read our own pass flags for the negative direction, a quirk kept on purpose.
 	calcOnFloorAtWallTopd() {
 		this.onFloorL = this.onFloor;
 
@@ -771,7 +769,7 @@ const Movers = {
 		this.instancePlaceList(this.x + this.facing, this.y, oObject, awos, 0);
 		for (const awo of awos) {
 			if (inos.indexOf(awo) >= 0) continue;
-			if ((this.xspd > 0 && awo.thruRight) || (this.xspd < 0 && this.thruLeft)) continue;
+			if ((this.xspd > 0 && awo.thruRight) || (this.xspd < 0 && awo.thruLeft)) continue;
 			if (awo.ht <= this.z) continue;
 			this.atWall = true;
 			this.atWallObj = awo;
@@ -784,7 +782,7 @@ const Movers = {
 		this.instancePlaceList(this.x, this.y + this.facingy, oObject, awos, 0);
 		for (const awo of awos) {
 			if (inos.indexOf(awo) >= 0) continue;
-			if ((this.yspd > 0 && awo.thruDown) || (this.yspd < 0 && this.thruUp)) continue;
+			if ((this.yspd > 0 && awo.thruDown) || (this.yspd < 0 && awo.thruUp)) continue;
 			if (awo.ht <= this.z) continue;
 			this.atWally = true;
 			this.atWallyObj = awo;

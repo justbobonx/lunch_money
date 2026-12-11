@@ -542,10 +542,9 @@ class oCharSide extends oChar {
 				this.sliding--;
 			}
 			// Then slow and stop, but only once left and right are released.
-			// The original takes the size of the comparison, not of the speed, kept as is.
 			if (this.sliding === 1) {
 				this.xspd = sign(this.xspd) * Math.max(Math.abs(this.xspd) - this.slide_fric, 0);
-				if (Math.abs(this.xspd < this.slide_fric) && (!this.con.iLeft && !this.con.iRight)) {
+				if (Math.abs(this.xspd) < this.slide_fric && (!this.con.iLeft && !this.con.iRight)) {
 					this.sliding = 0;
 					this.crawling = true;
 				}

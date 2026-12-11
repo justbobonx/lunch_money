@@ -831,12 +831,8 @@ class oTrigger extends oBaseObject {
 		this.eventListStep = 0;
 	}
 
-	on_trigger() {
-		console.log("triggered");
-	}
-	off_trigger() {
-		console.log("off trigger");
-	}
+	on_trigger() {}
+	off_trigger() {}
 
 	update() {
 		let tr = this.instancePlace(this.x, this.y, this.triggerer);
