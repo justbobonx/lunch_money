@@ -130,7 +130,7 @@ const Interactive = {
 	// by default say the description if there is one
 	acton(action, who, pars) {
 		if (this.description !== undefined) {
-			Hooks.runScript([["sayWfB", this.description, "actor", 0, -10, 0, 0]], this, undefined, undefined, undefined, this);
+			game.runScript([["sayWfB", this.description, "actor", 0, -10, 0, 0]], this, undefined, undefined, undefined, this);
 		}
 	},
 
@@ -897,10 +897,10 @@ class oTrigScript extends oTrigger {
 		this.trigOffScript = -1;
 	}
 	on_trigger() {
-		Hooks.runScript(this.triggerScript, this.whotriggered, this.skippable, this.skipScript, undefined, this);
+		game.runScript(this.triggerScript, this.whotriggered, this.skippable, this.skipScript, undefined, this);
 	}
 	off_trigger() {
-		if (this.trigOffScript !== -1) Hooks.runScript(this.trigOffScript, this.whotriggered, undefined, undefined, undefined, this);
+		if (this.trigOffScript !== -1) game.runScript(this.trigOffScript, this.whotriggered, undefined, undefined, undefined, this);
 	}
 }
 
@@ -1225,7 +1225,7 @@ class oNpcChar extends oActor {
 		this.idleCheckOff = rng.irandom(NPC_IDLE_CHECK_EVERY - 1);
 		if (this.holding !== null && this.carrying === null) {
 			if (objectType(this.holding[0]) === undefined) {
-				Hooks.todo("character holding an unknown object " + this.holding[0]);
+				Debug.todo("character holding an unknown object " + this.holding[0]);
 			} else {
 				// hidden and without a mask, so it is only drawn by us and cannot be looked at
 				const item = game.createObject(this.holding[0], { x: this.x, y: this.y - NPC_CARRY_RAISE }, this.mylayer);
@@ -1264,7 +1264,7 @@ class oNpcChar extends oActor {
 		this.stop();
 		const run = { idle: idle, runner: null };
 		this.scripted = run;
-		const runner = Hooks.runScript(script, this, undefined, undefined, () => {
+		const runner = game.runScript(script, this, undefined, undefined, () => {
 			if (this.scripted === run) this.scripted = null;
 		}, this);
 		// it may have finished at once, or never started
@@ -1386,9 +1386,9 @@ class oNpcChar extends oActor {
 
 		if (game.drawStats) {
 			if (this.walk !== null) {
-				Hooks.debugLine(this.x, this.y, this.walk.x, this.walk.y, NPC_HEADING_COLOR);
+				Debug.line(this.x, this.y, this.walk.x, this.walk.y, NPC_HEADING_COLOR);
 			} else if (this.scripted === null && this.wanderPath !== null) {
-				Hooks.debugLine(this.x, this.y, this.wanderPath[this.pathIndex], this.wanderPath[this.pathIndex + 1],
+				Debug.line(this.x, this.y, this.wanderPath[this.pathIndex], this.wanderPath[this.pathIndex + 1],
 					NPC_HEADING_COLOR);
 			}
 		}
@@ -1506,7 +1506,7 @@ class oChar extends oActor {
 				colors: CHAR_BLOOD_COLORS
 			}, this.mylayer);
 			this.visible = leavevis === true || leavevis === 1;
-			if (soundfx !== undefined) Hooks.sound(soundfx);
+			if (soundfx !== undefined) Sound.play(soundfx);
 		}
 		return deathSpray;
 	}
@@ -1536,7 +1536,7 @@ class oChar extends oActor {
 				deadonland: 1
 			}, this.mylayer);
 			this.visible = leavevis === true || leavevis === 1;
-			if (soundfx !== undefined) Hooks.sound(soundfx);
+			if (soundfx !== undefined) Sound.play(soundfx);
 		}
 	}
 
@@ -1561,7 +1561,7 @@ class oChar extends oActor {
 			colors: CHAR_BLOOD_COLORS
 		}, this.mylayer);
 		this.visible = leavevis === true || leavevis === 1;
-		if (soundfx !== undefined) Hooks.sound(soundfx);
+		if (soundfx !== undefined) Sound.play(soundfx);
 		return deathSpray;
 	}
 
@@ -1644,7 +1644,7 @@ class oChar extends oActor {
 			}
 			// show the name of whatever we just picked up
 			if (this.carrying) {
-				Hooks.popMessage(this, this.carrying.gname, 0, -12);
+				game.popMessage(this, this.carrying.gname, 0, -12);
 			}
 		} else if (this.con.iBtnB) {
 			this.inv.switch_back();

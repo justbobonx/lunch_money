@@ -52,7 +52,7 @@ class oObjDropper extends oIaObject {
 			this.popOut(dropped, who);
 		}
 
-		Hooks.runScript(this.dropScript, this, this.skippable, this.skipScript, undefined, this);
+		game.runScript(this.dropScript, this, this.skippable, this.skipScript, undefined, this);
 
 		if (this.dropCount !== OBJ_DROPPER_NO_LIMIT && this.drops >= this.dropCount) this.afterLastDrop();
 	}

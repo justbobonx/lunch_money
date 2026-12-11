@@ -1,7 +1,6 @@
 // The game shell: loads the world, the sprites and the fonts, then runs the world at a fixed
 // rate whatever the display rate. Each browser frame runs the updates that are due, then draws
 // once if any ran, telling the drawing how many it covers so animation keeps update pace.
-// The inventory is a stand in here that logs once what was asked of it, until its own stage exists.
 
 // the most steps run to catch up after a slow frame
 const MAX_CATCHUP_STEPS = 2;
@@ -67,89 +66,6 @@ const PIXEL_PERFECT_AT_START = false;
 // picker is up.
 const PLAYER_CURSOR_HIDDEN = "none";
 const PLAYER_CURSOR_SHOWN = "default";
-
-// Calls out to systems that come in later stages. Each one logs the first time it is asked.
-const Hooks = {
-	told: {},
-	// paths the movers report, shown by the debug overlay
-	lines: [],
-
-	todo(what) {
-		if (this.told[what]) return;
-		this.told[what] = true;
-		console.log("not yet: " + what);
-	},
-	debugLine(x1, y1, x2, y2, color) {
-		if (game.drawStats) this.lines.push({ x1: x1, y1: y1, x2: x2, y2: y2, color: color });
-	},
-	// Plays a sound by name, with the options the sound player takes, and gives back the play.
-	sound(name, opts) {
-		return Sound.play(name, opts);
-	},
-	// A pop up message above someone, or at a room spot when who is 0, by default a little above
-	// the top of their sprite. Text that is a list shows one after another. The options can set its
-	// fade start and time, float speeds, backing and its colour, text colour, fade, and quick print,
-	// which shows the whole text at once. Gives back the message.
-	popMessage(who, text, offx, offy, opts) {
-		if (who === undefined || who === null || text === undefined) return undefined;
-		const o = opts || {};
-		let mx = 0;
-		let my = 0;
-		if (who !== 0) {
-			const rec = who.spi ? Sprites.peek(who.spi) : null;
-			mx = who.x;
-			my = who.y - (rec ? rec.oy : 0) - 2;
-		}
-		mx += offx !== undefined ? offx : 0;
-		my += offy !== undefined ? offy : -10;
-
-		const cfg = { x: mx, y: my, sayer: who, center: true };
-		if (Array.isArray(text)) cfg.text_list = text;
-		else cfg.text = text;
-		for (const k of ["fadestart", "fadetime", "floatspdx", "floatspdy", "drawbg", "bgcolor", "alpha"]) {
-			if (o[k] !== undefined) cfg[k] = o[k];
-		}
-		if (o.textcolor !== undefined) cfg.color = o.textcolor;
-
-		const msg = game.createObject(oPuMsg, cfg, game.popupLayer);
-		if (o.quick_print) msg.endTexting();
-		return msg;
-	},
-	say(who, text) {
-		this.todo("speech bubbles");
-	},
-	// Starts a script running for someone, the actor, and takes its first step now. A script or a
-	// skip script given by name is looked up in the world's script file. The caller is whoever
-	// started it, usually a trigger, and is what the script means by itself. When done is given,
-	// it is called once the script finishes. Gives back the runner.
-	runScript(script, who, skippable, skipScript, done, caller) {
-		if (typeof script === "string") {
-			if (game.script_defs[script] === undefined) {
-				this.todo("script not in the world's script file: " + script);
-				return undefined;
-			}
-			script = game.script_defs[script];
-		}
-		if (!Array.isArray(script)) return undefined;
-		if (typeof skipScript === "string") skipScript = game.script_defs[skipScript];
-		// a single action stands for a script of one
-		if (script.length > 0 && !Array.isArray(script[0])) script = [script];
-
-		// kept in the system layer no room switches off, so it carries on through a room change
-		const runner = game.createObject(oScripty, {
-			x: caller && typeof caller.x === "number" ? caller.x : 0,
-			y: caller && typeof caller.y === "number" ? caller.y : 0,
-			trigger: caller !== undefined ? caller : null,
-			script: script,
-			actor: game.lookupInst(who, caller) || null,
-			skippable: !!skippable,
-			skipScript: Array.isArray(skipScript) ? skipScript : -1,
-			onDone: done !== undefined ? done : null
-		}, game.etcLayer !== null ? game.etcLayer : undefined);
-		runner.update();
-		return runner;
-	}
-};
 
 // Counts the files still to arrive and draws the loading screen each time the count changes.
 // The first frame of play draws over it, so it is gone once the first room is built.
@@ -417,6 +333,20 @@ const DEBUG_KEYS = [
 // frame, between updates.
 const Debug = {
 	pending: null,
+	told: {},
+	// paths the movers report, shown by the debug overlay
+	lines: [],
+
+	// Logs something not ported yet, the first time only.
+	todo(what) {
+		if (this.told[what]) return;
+		this.told[what] = true;
+		console.log("not yet: " + what);
+	},
+	// A path the movers report, kept for the debug overlay to draw.
+	line(x1, y1, x2, y2, color) {
+		if (game.drawStats) this.lines.push({ x1: x1, y1: y1, x2: x2, y2: y2, color: color });
+	},
 	// keys caught on the way down whose release is caught too
 	held: {},
 	helpOpen: false,

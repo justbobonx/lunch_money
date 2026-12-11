@@ -56,8 +56,8 @@ class oBalloon extends oBgObject {
 			game.createObject(oAniPop, { x: this.x, y: this.y }, game.popupLayer);
 			// switched off rather than removed, as the original only set it aside
 			game.setObjEnabled(this, false);
-			Hooks.sound(BALLOON_POP_SOUND, { who: this });
-			Hooks.runScript(this.popScript, this, this.skippable, this.skipScript, undefined, this);
+			Sound.play(BALLOON_POP_SOUND, { who: this });
+			game.runScript(this.popScript, this, this.skippable, this.skipScript, undefined, this);
 		}
 	}
 }

@@ -6,7 +6,7 @@
 // A message with no box, said by a golf piece above the sayer, which is either the piece itself
 // or the player.
 function golfSay(speaker, sayer, text) {
-	Hooks.runScript([["sayNB", text, sayer]], speaker, undefined, undefined, undefined, speaker);
+	game.runScript([["sayNB", text, sayer]], speaker, undefined, undefined, undefined, speaker);
 }
 
 // ---------------------------------------------------------------- tee, green

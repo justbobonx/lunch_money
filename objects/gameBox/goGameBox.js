@@ -271,7 +271,7 @@ class oGbGame extends oBaseObject {
 	// a cleared Munchie board runs the cabinet's win script, if it has one
 	runWin() {
 		const box = this.cabinet;
-		if (box && box.winScript) Hooks.runScript(box.winScript, game.guy, undefined, undefined, undefined, box);
+		if (box && box.winScript) game.runScript(box.winScript, game.guy, undefined, undefined, undefined, box);
 	}
 }
 
@@ -899,14 +899,14 @@ class oGameBoxV extends oIaBgObject {
 		else if (this.wasFollow && this.wasFollow.name) end.push(["lockCamTo", this.wasFollow.name, GB_CAM_TIME]);
 		else end.push(["lockCamTo", "actor", GB_CAM_TIME]);
 		end.push(["zoomCamTo", this.wasZoom, GB_CAM_TIME]);
-		Hooks.runScript(end, game.guy, undefined, undefined, undefined, this);
+		game.runScript(end, game.guy, undefined, undefined, undefined, this);
 	}
 
 	acton(action, who) {
 		if (this.on) return;
 		this.on = true;
 		this.saveView();
-		Hooks.runScript(this.startScript, game.guy, undefined, undefined, undefined, this);
+		game.runScript(this.startScript, game.guy, undefined, undefined, undefined, this);
 		this.mygame = game.createObject(this.gamename, {
 			x: this.x + GB_SCREEN_X, y: this.y + GB_SCREEN_Y,
 			cabinet: this

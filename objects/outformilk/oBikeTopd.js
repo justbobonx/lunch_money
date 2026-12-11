@@ -110,7 +110,7 @@ class oBikeTopd extends oIaBgObject {
 			gassing = false;
 			steering = false;
 			if (con.iBtnAnyDirP) {
-				Hooks.popMessage(game.guy, BIKE_TOPD_NO_KEYS_TEXT, 0, BIKE_TOPD_NO_KEYS_RAISE, {
+				game.popMessage(game.guy, BIKE_TOPD_NO_KEYS_TEXT, 0, BIKE_TOPD_NO_KEYS_RAISE, {
 					fadestart: BIKE_TOPD_NO_KEYS_FADE_START,
 					fadetime: BIKE_TOPD_NO_KEYS_FADE_TIME,
 					floatspdx: 0,

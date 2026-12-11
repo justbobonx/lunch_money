@@ -172,7 +172,7 @@ class oRatDoor extends oDoor {
 
 		if (this.rats === 0) return;
 
-		Hooks.popMessage(0, "RUN!!!", this.x - 11, this.y - 18, { fadestart: 60, floatspdy: -0.15 });
+		game.popMessage(0, "RUN!!!", this.x - 11, this.y - 18, { fadestart: 60, floatspdy: -0.15 });
 	}
 
 	update() {
@@ -187,7 +187,7 @@ class oRatDoor extends oDoor {
 
 			const floatspdy = -0.15 - rng.random(0.1);
 			const floatspdx = rng.randomRange(-0.05, 0.05);
-			Hooks.popMessage(0, rng.choose(...this.squeaks), this.x - 11, this.y - 12,
+			game.popMessage(0, rng.choose(...this.squeaks), this.x - 11, this.y - 12,
 				{ alpha: 0.5, floatspdy: floatspdy, floatspdx: floatspdx });
 		}
 

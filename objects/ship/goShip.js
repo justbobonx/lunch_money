@@ -181,7 +181,7 @@ class oShipAnalizer extends oIaObject {
 	acton(action, who) {
 		this.ifr = (Math.floor(this.ifr) + 1) % FLIP_FRAMES;
 		if (this.ifr !== ANALYZER_ON_FRAME) return;
-		Hooks.runScript([["sayWfB", ANALYZER_LINES, "actor", 0, ANALYZER_SAY_Y, 0, 0]], this, undefined, undefined, undefined, this);
+		game.runScript([["sayWfB", ANALYZER_LINES, "actor", 0, ANALYZER_SAY_Y, 0, 0]], this, undefined, undefined, undefined, this);
 	}
 }
 oShipAnalizer.defaultSprite = "ship_sci_analyizer";

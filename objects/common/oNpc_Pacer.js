@@ -164,7 +164,7 @@ class oArGobby extends oNpc_Pacer {
 		game.lookupInst(GOBBY_SCORE_KEEPER, this).skore -= GOBBY_CATCH_SCORE_LOSS;
 		game.addOneFx(GOBBY_POP_SPRITE, t.x, t.y - GOBBY_POP_RAISE, t.mylayer);
 
-		Hooks.runScript([
+		game.runScript([
 			["setActive", game.guy, 0],
 			["wait", GOBBY_REVIVE_WAIT],
 			["reviveGuy", GOBBY_REVIVE_X, GOBBY_REVIVE_Y]

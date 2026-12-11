@@ -108,7 +108,7 @@ class oCroc extends oGround {
 
 			game.addOneFx(CROC_POP_SPRITE, chomped.x, chomped.y - CROC_POP_RAISE, chomped.mylayer);
 
-			Hooks.runScript([
+			game.runScript([
 				["setActive", game.guy, 0],
 				["wait", CROC_REVIVE_WAIT],
 				["reviveGuy", "last_cp"]

@@ -378,7 +378,7 @@ class oPuzBox extends oBaseObject {
 		if (this.won || this.lost) {
 			if (con.iBtnB) {
 				this.destroy();
-				if (this.won && this.winScript !== null) Hooks.runScript(this.winScript, game.guy, undefined, undefined, undefined, this);
+				if (this.won && this.winScript !== null) game.runScript(this.winScript, game.guy, undefined, undefined, undefined, this);
 			}
 			return;
 		}
@@ -649,7 +649,7 @@ class oPuzBox extends oBaseObject {
 			}
 			const at = { x: this.x + cur.i * PB_TILE, y: this.y + PB_TIMER_H + PB_TIMER_GAP + cur.j * PB_TILE };
 			if (points >= 0) {
-				Hooks.popMessage(at, text + ": " + points + (bonus > 0 ? " +" + bonus : ""), 0, PB_NOTE_OFFY, {
+				game.popMessage(at, text + ": " + points + (bonus > 0 ? " +" + bonus : ""), 0, PB_NOTE_OFFY, {
 					fadestart: PB_NOTE_FADE_START, fadetime: PB_NOTE_HIT_FADE, floatspdx: 0, floatspdy: PB_NOTE_RISE,
 					drawbg: false, textcolor: PB_NOTE_HIT_COLOUR
 				});
@@ -657,7 +657,7 @@ class oPuzBox extends oBaseObject {
 				this.timeLeft = Math.min(this.timeLeft + points + bonus, k.time);
 				for (const t of chain) this.startPop(t, PB_CHAIN_POP_WAIT, 0, null);
 			} else {
-				Hooks.popMessage(at, text, 0, PB_NOTE_OFFY, {
+				game.popMessage(at, text, 0, PB_NOTE_OFFY, {
 					fadestart: PB_NOTE_FADE_START, fadetime: PB_NOTE_MISS_FADE, floatspdx: 0, floatspdy: PB_NOTE_RISE,
 					drawbg: false, textcolor: PB_NOTE_MISS_COLOUR
 				});

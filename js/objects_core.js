@@ -286,7 +286,7 @@ class oAniSpark extends oBgObject {
 		if (++this.step === this.nextSpark) {
 			this.spd = 1;
 			this.ifr = 0;
-			this.zap = Hooks.sound(SPARK_SOUND, { who: this });
+			this.zap = Sound.play(SPARK_SOUND, { who: this });
 			this.zapLeft = rng.irandomRange(SPARK_ZAP_MIN, SPARK_ZAP_MAX);
 		}
 	}
@@ -787,7 +787,7 @@ class oLyrDoor extends oIaBgObject {
 
 	acton(action, who) {
 		const didit = this.set_open(!this.open, 1);
-		if (!didit && this.locked) Hooks.say(who, this.locked_message);
+		if (!didit && this.locked) game.popMessage(who, this.locked_message);
 		// working an automatic door by hand keeps it as left until the sensor clears
 		if (this.open_sensor !== undefined && this.sense_on !== null) this.manual_override = 1;
 	}
@@ -868,11 +868,11 @@ class oIaObjScript extends oIaObject {
 	}
 
 	acton(action, who, pars) {
-		if (Array.isArray(this.actonScript)) Hooks.runScript(this.actonScript, who, undefined, undefined, undefined, this);
+		if (Array.isArray(this.actonScript)) game.runScript(this.actonScript, who, undefined, undefined, undefined, this);
 	}
 
 	pickup(upper) {
-		if (Array.isArray(this.pickupScript)) Hooks.runScript(this.pickupScript, upper, undefined, undefined, undefined, this);
+		if (Array.isArray(this.pickupScript)) game.runScript(this.pickupScript, upper, undefined, undefined, undefined, this);
 	}
 }
 
@@ -893,12 +893,12 @@ class oIaBgObjScript extends oIaBgObject {
 	acton(action, who, pars) {
 		if (Array.isArray(this.actonScript) && (!this.onlyOnce || this.has_ran === 0)) {
 			this.has_ran++;
-			Hooks.runScript(this.actonScript, who, undefined, undefined, undefined, this);
+			game.runScript(this.actonScript, who, undefined, undefined, undefined, this);
 		}
 	}
 
 	pickup(upper) {
-		if (Array.isArray(this.pickupScript)) Hooks.runScript(this.pickupScript, upper, undefined, undefined, undefined, this);
+		if (Array.isArray(this.pickupScript)) game.runScript(this.pickupScript, upper, undefined, undefined, undefined, this);
 	}
 }
 
@@ -932,7 +932,7 @@ class oSign extends oIaBgObject {
 			return;
 		}
 
-		this.popupMsg = Hooks.popMessage(this, this.message, this.xoffset, this.yoffset,
+		this.popupMsg = game.popMessage(this, this.message, this.xoffset, this.yoffset,
 			{ fadestart: this.msgFadeStart, fadetime: this.msgFadeTime, floatspdx: 0, floatspdy: 0,
 				drawbg: true, bgcolor: this.msgBgColor, textcolor: this.msgTextColor, quick_print: true }) || null;
 		if (this.popupMsg !== null) this.popupMsg.tx_center = this.center;
@@ -940,7 +940,7 @@ class oSign extends oIaBgObject {
 		this.step = 0;
 
 		if (this.lookScript) {
-			Hooks.runScript(this.lookScript, this, this.skippable, this.skipScript, undefined, this);
+			game.runScript(this.lookScript, this, this.skippable, this.skipScript, undefined, this);
 		}
 	}
 
@@ -1215,7 +1215,7 @@ class oPuMsg extends oBaseObject {
 								this.call_script.enter_subscript(choice[1]);
 							} else {
 								// run on its own, and whoever waits on this message now waits on that
-								Hooks.runScript(choice[1], this.sayer !== null ? this.sayer : this, undefined, undefined, this.onDone, this);
+								game.runScript(choice[1], this.sayer !== null ? this.sayer : this, undefined, undefined, this.onDone, this);
 								this.onDone = null;
 							}
 						}

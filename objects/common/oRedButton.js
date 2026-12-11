@@ -45,7 +45,7 @@ class oRedButton extends oIaObject {
 	acton(action, who, pars) {
 		if (action !== "look" || this.ifr !== RED_BUTTON_FRAME_UP) return;
 
-		Hooks.popMessage(this, RED_BUTTON_MESSAGE, RED_BUTTON_MESSAGE_OFFX, RED_BUTTON_MESSAGE_OFFY, {
+		game.popMessage(this, RED_BUTTON_MESSAGE, RED_BUTTON_MESSAGE_OFFX, RED_BUTTON_MESSAGE_OFFY, {
 			fadestart: RED_BUTTON_MESSAGE_HOLD,
 			fadetime: RED_BUTTON_MESSAGE_FADE,
 			floatspdx: RED_BUTTON_MESSAGE_FLOAT_X,
@@ -55,9 +55,9 @@ class oRedButton extends oIaObject {
 		this.ifr = RED_BUTTON_FRAME_DOWN;
 		this.step = 0;
 
-		Hooks.sound(RED_BUTTON_SOUND, { who: this });
+		Sound.play(RED_BUTTON_SOUND, { who: this });
 
-		Hooks.runScript(this.pushScript, this, this.skippable, this.skipScript, undefined, this);
+		game.runScript(this.pushScript, this, this.skippable, this.skipScript, undefined, this);
 	}
 
 	update() {

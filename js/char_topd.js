@@ -1,7 +1,6 @@
 // The top down player: walking with an analog feel, hopping in height, diving into
 // rolls, climbing ladders by height, pushing things and bouncing off what cannot be stood on.
 // A bug for bug port: odd checks in the original are kept and called out where they are.
-// Effects, camera shake, the inventory and scripts are later stages and go through the hooks.
 
 // how fast each axis speeds up per unit of stick lean
 const TOPD_WALK_ACCEL = 0.3;
@@ -284,7 +283,7 @@ class oCharTopd extends oChar {
 				if (this.deadTime > 0) {
 					this.deadTime--;
 					// the original never sets how much, so this never splatters there either
-					if (this.deadAmnt > 0) Hooks.todo("top down death splatter");
+					if (this.deadAmnt > 0) Debug.todo("top down death splatter");
 				}
 			}
 			return;
@@ -494,7 +493,7 @@ class oCharTopd extends oChar {
 		this.checkFloorFx(1, curspd);
 
 		if (this.landed && this.rolling === 0) {
-			Hooks.sound("snd8bThudLil", { who: this, pitch: CHAR_LAND_PITCH });
+			Sound.play("snd8bThudLil", { who: this, pitch: CHAR_LAND_PITCH });
 		}
 
 		// pushing something we face, the other axis acts like a wall
@@ -544,7 +543,7 @@ class oCharTopd extends oChar {
 
 			if (this.jumping === 1) {
 				this.jumped = 1;
-				Hooks.sound("snd8bJump", { who: this });
+				Sound.play("snd8bJump", { who: this });
 				this.jumph = this.maxjumph + ((Math.abs(this.xspd) + Math.abs(this.yspd) > 0 && !this.swimming) ? this.jumpRunBoost : 0);
 				this.jumph = this.swimming ? this.jumph * 0.7 : this.jumph;
 				this.jumph = this.rolling > 0 ? this.jumph * 0.8 : this.jumph;
@@ -609,7 +608,7 @@ class oCharTopd extends oChar {
 		}
 
     if (lx !== this.x || ly !== this.y || lz !== this.z) {
-			Hooks.debugLine(lx, ly - lz, this.x, this.y - this.z, this.swimming ? "#33ff33" : (this.onFloor ? "#ffff00" : "#ff8800"));
+			Debug.line(lx, ly - lz, this.x, this.y - this.z, this.swimming ? "#33ff33" : (this.onFloor ? "#ffff00" : "#ff8800"));
 		}
 
 		this.haf = this.z - (this.onFloorObj !== null ? this.onFloorObj.ht : 0);

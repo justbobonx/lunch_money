@@ -173,7 +173,7 @@ class oDoggie extends oActor {
 		this.moveThroughObjects(this.xspd, this.yspd);
 
 		if (this.barks > 0) {
-			Hooks.popMessage(this, this.barkText, -this.facing * (2 + this.barks * 2), -2 - 8 * this.barks,
+			game.popMessage(this, this.barkText, -this.facing * (2 + this.barks * 2), -2 - 8 * this.barks,
 				{ fadestart: this.barkFadeStart, fadetime: this.barkFadeTime, floatspdx: 0, floatspdy: this.barkFloatY });
 			this.barks--;
 		}

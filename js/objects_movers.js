@@ -148,7 +148,7 @@ const Movers = {
 							this.y = ncy;
 							this.ry = 0;
 							nx = ncx;
-							Hooks.debugLine(this.x, this.y, nx, ny, "#aaff66");
+							Debug.line(this.x, this.y, nx, ny, "#aaff66");
 							this.hitWall = false;
 							break;
 						}
@@ -172,7 +172,7 @@ const Movers = {
 					this.y = ncy;
 					this.ry = 0;
 					ny = ncy;
-					Hooks.debugLine(this.x, this.y, nx, ny, "#aaff66");
+					Debug.line(this.x, this.y, nx, ny, "#aaff66");
 					break;
 				}
 			}
@@ -203,7 +203,7 @@ const Movers = {
 				// (the original also asks for no sideways speed here and wonders why itself)
 				if (ny > this.y && !this.hanging && Math.abs(xspd) === 0) {
 					if (this.instancePlace(this.x + 1, ny, oObject) === null) {
-						Hooks.debugLine(this.x, this.y, this.x + 1, this.y, "#6600aa");
+						Debug.line(this.x, this.y, this.x + 1, this.y, "#6600aa");
 						this.x += 1;
 						nx = 0;
 						this.hitFloor = false;
@@ -211,7 +211,7 @@ const Movers = {
 						break;
 					}
 					if (this.instancePlace(this.x - 1, ny, oObject) === null) {
-						Hooks.debugLine(this.x, this.y, this.x + 1, this.y, "#6600aa");
+						Debug.line(this.x, this.y, this.x + 1, this.y, "#6600aa");
 						this.x += -1;
 						nx = 0;
 						this.hitFloor = false;
@@ -450,7 +450,7 @@ const Movers = {
 					slidSideways = true;
 					for (const shift of this.topdSlideShifts(yspd)) {
 						if (!this.topdSpotPassableSideways(nx, this.y + shift, inos, what)) continue;
-						Hooks.debugLine(this.x, this.y, nx, this.y + shift, TOPD_WALL_SLIDE_COLOR);
+						Debug.line(this.x, this.y, nx, this.y + shift, TOPD_WALL_SLIDE_COLOR);
 						this.y += shift;
 						this.ry = 0;
 						ny += shift;
@@ -528,7 +528,7 @@ const Movers = {
 					slidDownMap = true;
 					for (const shift of this.topdSlideShifts(xspd)) {
 						if (!this.topdSpotPassableDownMap(this.x + shift, ny, inos, what)) continue;
-						Hooks.debugLine(this.x, this.y, this.x + shift, ny, TOPD_WALL_SLIDE_COLOR);
+						Debug.line(this.x, this.y, this.x + shift, ny, TOPD_WALL_SLIDE_COLOR);
 						this.x += shift;
 						this.rx = 0;
 						this.hitWally = false;
@@ -677,7 +677,7 @@ const Movers = {
 			}
 		}
 		const sideNow = alongMap ? this.y : this.x;
-		Hooks.debugLine(alongMap ? this.x : sideNow - edged, alongMap ? sideNow - edged : this.y,
+		Debug.line(alongMap ? this.x : sideNow - edged, alongMap ? sideNow - edged : this.y,
 			alongMap ? this.x : sideNow, alongMap ? sideNow : this.y, TOPD_WALL_SLIDE_NUDGE_COLOR);
 		return edged;
 	},
@@ -808,7 +808,7 @@ const Movers = {
 			const mycy = this.sprite_cy();
 			const hocx = ho.sprite_cx();
 			const hocy = ho.sprite_cy();
-			Hooks.debugLine(mycx, mycy, hocx, hocy, "#ffffff");
+			Debug.line(mycx, mycy, hocx, hocy, "#ffffff");
 			xi = sign(mycx - hocx);
 			yi = sign(mycy - hocy);
 
@@ -837,7 +837,7 @@ const Movers = {
 		}
 
 		if (nx !== this.x || ny !== this.y) {
-			Hooks.debugLine(this.x, this.y, nx, ny, "#ff22ff");
+			Debug.line(this.x, this.y, nx, ny, "#ff22ff");
 			this.x = nx;
 			this.y = ny;
 		}
@@ -894,7 +894,7 @@ const Movers = {
 			ny += 1;
 			ho = this.instancePlace(this.x, ny, oObject);
 		}
-		Hooks.debugLine(this.x, this.y, this.x, ny, "#8866ff");
+		Debug.line(this.x, this.y, this.x, ny, "#8866ff");
 		this.y = ny;
 	},
 
@@ -962,7 +962,7 @@ const Movers = {
 			}
 
 			if (nx !== this.x || ny !== this.y) {
-				Hooks.debugLine(this.x, this.y, nx, ny, "#22cc22");
+				Debug.line(this.x, this.y, nx, ny, "#22cc22");
 				this.x = nx;
 				this.rx = 0;
 				this.y = ny;

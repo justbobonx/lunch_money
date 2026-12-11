@@ -135,7 +135,7 @@ function scriptSaySlot(ca, i, fallback) {
 // that cannot be found means nothing is said.
 function scriptSay(runner, ca, withBox) {
 	const who = scriptLookup(scriptSaySlot(ca, 2, runner.actor), runner.actor, runner.trigger);
-	const msg = Hooks.popMessage(who, ca[1], scriptSaySlot(ca, 3, undefined), scriptSaySlot(ca, 4, undefined), {
+	const msg = game.popMessage(who, ca[1], scriptSaySlot(ca, 3, undefined), scriptSaySlot(ca, 4, undefined), {
 		fadestart: scriptSaySlot(ca, 5, SAY_FADE_START), fadetime: SAY_FADE_TIME,
 		floatspdx: scriptSaySlot(ca, 7, 0), floatspdy: scriptSaySlot(ca, 6, 0),
 		drawbg: withBox
@@ -188,13 +188,13 @@ const ScriptOps = {
 
 	// another script started alongside this one
 	runScript(ca) {
-		Hooks.runScript(ca[1], scriptLookup(ca[2], this.actor, this.trigger), undefined, undefined, undefined, this.trigger);
+		game.runScript(ca[1], scriptLookup(ca[2], this.actor, this.trigger), undefined, undefined, undefined, this.trigger);
 		this.nexta = true;
 	},
 
 	exec(ca) {
 		if (SCRIPT_CALLS[ca[1]] !== undefined) SCRIPT_CALLS[ca[1]](...ca.slice(2));
-		else Hooks.todo("script call " + ca[1]);
+		else Debug.todo("script call " + ca[1]);
 		this.nexta = true;
 	},
 
@@ -203,7 +203,7 @@ const ScriptOps = {
 		const obj = scriptLookup(ca[1], this.actor, this.trigger);
 		if (obj) {
 			if (typeof obj[ca[2]] === "function") obj[ca[2]](...ca.slice(3));
-			else Hooks.todo("script call " + ca[2] + " on " + obj.constructor.name);
+			else Debug.todo("script call " + ca[2] + " on " + obj.constructor.name);
 		}
 		this.nexta = true;
 	},
@@ -254,7 +254,7 @@ const ScriptOps = {
 	// Picked choices run as part of this script. Kept from the original: the offsets it is given
 	// are not used, it always sits at the usual spot above the sayer.
 	sayWfB(ca) {
-		const msg = Hooks.popMessage(scriptLookup(ca.length > 2 ? ca[2] : this.actor, this.actor, this.trigger), ca[1], undefined, undefined,
+		const msg = game.popMessage(scriptLookup(ca.length > 2 ? ca[2] : this.actor, this.actor, this.trigger), ca[1], undefined, undefined,
 			{ fadetime: 0, drawbg: true });
 		if (msg === undefined) {
 			this.nexta = true;
@@ -275,7 +275,7 @@ const ScriptOps = {
 
 	// big text over the camera's spot, all at once
 	sayScr(ca) {
-		const msg = Hooks.popMessage(game.cam, ca[1], 0, SAY_SCREEN_OFFY, {
+		const msg = game.popMessage(game.cam, ca[1], 0, SAY_SCREEN_OFFY, {
 			fadestart: SAY_SCREEN_FADE_START, fadetime: SAY_SCREEN_FADE_TIME,
 			drawbg: false, bgcolor: SAY_SCREEN_BG_COLOR, quick_print: true
 		});
@@ -343,7 +343,7 @@ const ScriptOps = {
 		if (playName === "" && from !== null && from.bgSounds !== undefined && from.bgSounds[ca[1]] !== undefined) {
 			from.bgSounds[ca[1]].stop();
 		}
-		const play = Hooks.sound(ca[1], { who: from, spread: ca[2], range: ca[3], fade: ca.length > 4 ? ca[4] : 0 });
+		const play = Sound.play(ca[1], { who: from, spread: ca[2], range: ca[3], fade: ca.length > 4 ? ca[4] : 0 });
 		if (playName !== "") {
 			Sound.keepNamed(playName, play);
 		} else if (from !== null) {
@@ -420,7 +420,7 @@ const ScriptOps = {
 		else if (typeof lyr === "string") lyr = game.findLayer(lyr);
 		if (!(lyr instanceof Layer)) lyr = game.popupLayer;
 		if (objectType(ca[1]) === undefined) {
-			Hooks.todo("script making an unknown object " + ca[1]);
+			Debug.todo("script making an unknown object " + ca[1]);
 		} else {
 			const cfg = { x: ca.length > 2 ? ca[2] : 0, y: ca.length > 3 ? ca[3] : 0 };
 			if (ca[4] !== undefined && ca[4] !== 0) cfg.name = ca[4];
@@ -582,17 +582,17 @@ const ScriptOps = {
 		}
 
 		if (objectType(ca[1]) === undefined) {
-			Hooks.todo("script giving an unknown object " + ca[1]);
+			Debug.todo("script giving an unknown object " + ca[1]);
 		} else if (source === "inv") {
 			const from = this.actor;
 			const obj = from && from.inv ? from.inv.find_obj(ca[1]) : undefined;
 			if (!obj) {
-				Hooks.todo("script giving " + ca[1] + " from an inventory that has none");
+				Debug.todo("script giving " + ca[1] + " from an inventory that has none");
 			} else if (towho && towho.inv) {
 				from.inv.detach(obj);
 				if (towho.inv.pickup(obj) === undefined) {
 					from.inv.pickup(obj);
-					Hooks.todo("script could not give " + ca[1] + " to the receiver");
+					Debug.todo("script could not give " + ca[1] + " to the receiver");
 				}
 			}
 		} else if (towho && towho.inv) {
@@ -622,11 +622,11 @@ const ScriptOps = {
 			const taker = this.actor;
 			if (keep && taker && taker.inv) {
 				if (taker.inv.pickup(obj) === undefined) {
-					Hooks.todo("script could not keep " + obj.constructor.name + " in the taker's inventory");
+					Debug.todo("script could not keep " + obj.constructor.name + " in the taker's inventory");
 					obj.destroy();
 				}
 			} else {
-				if (keep) Hooks.todo("script take_obj keep, but the taker has no inventory");
+				if (keep) Debug.todo("script take_obj keep, but the taker has no inventory");
 				obj.destroy();
 			}
 		}
@@ -780,12 +780,12 @@ const ScriptOps = {
 
 for (const name of SCRIPT_OPS_NOT_YET) {
 	ScriptOps[name] = function () {
-		Hooks.todo("script action " + name);
+		Debug.todo("script action " + name);
 		this.nexta = true;
 	};
 }
 
-// Runs one script. Made by the script hook, which takes its first step at once, then steps every
+// Runs one script. Started by the world, which takes its first step at once, then steps every
 // update in the order scripts started, until it runs out, ends early, or is destroyed.
 class oScripty extends oBaseObject {
 	constructor() {

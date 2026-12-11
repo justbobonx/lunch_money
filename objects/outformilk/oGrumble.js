@@ -61,9 +61,9 @@ class oGrumble extends oIaObject {
 		if (action === "give") {
 			if (who.carrying && who.carrying.constructor === oHoneycomb) {
 				game.gameState[GRUMBLE_HONEY_STATE] = 1;
-				Hooks.popMessage(this, GRUMBLE_YUM_TEXT, undefined, undefined, { fadestart: GRUMBLE_GIVE_FADE_START });
+				game.popMessage(this, GRUMBLE_YUM_TEXT, undefined, undefined, { fadestart: GRUMBLE_GIVE_FADE_START });
 			} else {
-				Hooks.popMessage(this, GRUMBLE_BLERG_TEXT, undefined, undefined, { fadestart: GRUMBLE_GIVE_FADE_START });
+				game.popMessage(this, GRUMBLE_BLERG_TEXT, undefined, undefined, { fadestart: GRUMBLE_GIVE_FADE_START });
 			}
 			if (this.grrMsg !== null) {
 				this.grrMsg.fadestart = 0;
@@ -79,7 +79,7 @@ class oGrumble extends oIaObject {
 			return true;
 		}
 		if (action === "look" && this.gotHoney) {
-			Hooks.runScript([["sayWfB", GRUMBLE_HONEY_LOOK]], this, undefined, undefined, undefined, this);
+			game.runScript([["sayWfB", GRUMBLE_HONEY_LOOK]], this, undefined, undefined, undefined, this);
 		}
 	}
 
@@ -98,14 +98,14 @@ class oGrumble extends oIaObject {
 		if (dtoa < GRUMBLE_NEAR) {
 			if (game.guy.carrying && game.guy.carrying.constructor === oHoneycomb) {
 				if (this.grrMsg === null) {
-					this.grrMsg = Hooks.popMessage(this, GRUMBLE_QUESTION, GRUMBLE_POP_OFFX, GRUMBLE_POP_OFFY, {
+					this.grrMsg = game.popMessage(this, GRUMBLE_QUESTION, GRUMBLE_POP_OFFX, GRUMBLE_POP_OFFY, {
 						fadestart: 0, fadetime: GRUMBLE_HOLD_FADE,
 						floatspdx: 0, floatspdy: 0, drawbg: false,
 						textcolor: GRUMBLE_POP_COLOR, quick_print: true
 					});
 				}
 			} else if (this.grrMsg === null) {
-				this.grrMsg = Hooks.popMessage(this, GRUMBLE_START_TEXT, GRUMBLE_POP_OFFX, GRUMBLE_POP_OFFY, {
+				this.grrMsg = game.popMessage(this, GRUMBLE_START_TEXT, GRUMBLE_POP_OFFX, GRUMBLE_POP_OFFY, {
 					fadestart: 0, fadetime: GRUMBLE_HOLD_FADE,
 					floatspdx: 0, floatspdy: 0, drawbg: false,
 					textcolor: GRUMBLE_POP_COLOR, quick_print: true

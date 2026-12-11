@@ -2,19 +2,19 @@
 	"layer_groups":{
 		
 	},
-	"camy":105.395418,
-	"camw":128,
+	"camy":52.238099,
+	"camw":224,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":80,
+	"camh":140,
 	"grid_lock":0,
 	"layers":[
 		{
 			"locked":1,
 			"wd":640,
 			"plx_y":0,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"objinit":»{
 					"warpspeed": 10,
@@ -74,7 +74,7 @@
 			"locked":1,
 			"wd":320,
 			"plx_y":0.05,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":61.003494,
 				"y":56.00116,
@@ -88,7 +88,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"tiledx":1,
 				"x":-5,
@@ -207,7 +207,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"zsort":1,
 			"spriteList":[
 				{
@@ -472,7 +472,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":3,
 				"y_sc":3,
@@ -560,7 +560,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":252,
 				"y":26,
@@ -687,7 +687,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"zsort":1,
 			"spriteList":[
 				{
@@ -846,7 +846,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":223,
 				"y_sc":47.5,
@@ -894,7 +894,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"tiledx":1,
 				"x":522,
@@ -1103,7 +1103,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"zsort":1,
 			"spriteList":[
 				{
@@ -1223,7 +1223,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"tiledx":1,
 				"x":522,
@@ -1654,9 +1654,8 @@
 			"name":"hall_bg"
 		},
 		{
-			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"zsort":1,
 			"spriteList":[
 				{
@@ -1842,10 +1841,10 @@
 						"trigOnce": 0,
 						"only_inside":0,
 						"triggerScript": [
-							[ "say",[ "Howdy Cap'n!" ],"sh_guy_in_hall_1",-10,-44, 30,0]
+							[ "say",[ "Howdy Cap'n!" ],"sh_guy_in_hall_1",-10,0, 30,0]
 						],
 						"trigOffScript":[
-							[ "say",[ "S'later, Sir!" ],"sh_guy_in_hall_1",10,-44, 30,0]
+							[ "say",[ "S'later, Sir!" ],"sh_guy_in_hall_1",8,0, 30,0]
 						]
 					}«,
 					"x":237,
@@ -2208,7 +2207,7 @@
 		{
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":720,
 				"y":78,
@@ -2505,7 +2504,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[
 				{
 					"tiledx":1,
@@ -2643,7 +2642,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"zsort":1,
 			"spriteList":[
 				{
@@ -2756,7 +2755,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":132,
 				"y_sc":3,
@@ -2860,7 +2859,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[
 				{
 					"tiledx":1,
@@ -3040,7 +3039,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"zsort":1,
 			"spriteList":[{
 				"x":330,
@@ -3179,7 +3178,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"tiledx":1,
 				"x":138,
@@ -3343,7 +3342,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[
 				{
 					"tiledx":1,
@@ -3879,7 +3878,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"zsort":1,
 			"spriteList":[{
 				"spd":"0",
@@ -4450,7 +4449,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"tiledx":1,
 				"x":588,
@@ -4771,7 +4770,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[
 				{
 					"tiledx":1,
@@ -4956,7 +4955,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"zsort":1,
 			"spriteList":[
 				{
@@ -5348,7 +5347,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":708,
 				"y_sc":3,
@@ -5595,7 +5594,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[
 				{
 					"x":894,
@@ -5754,7 +5753,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"zsort":1,
 			"spriteList":[
 				{
@@ -5958,7 +5957,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":720,
 				"y":118,
@@ -6023,7 +6022,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[
 				{
 					"tiledx":1,
@@ -6164,7 +6163,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"zsort":1,
 			"spriteList":[{
 				"x":-33,
@@ -6242,7 +6241,7 @@
 			"disabled":1,
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":-182,
 				"y_sc":11,
@@ -6371,17 +6370,17 @@
 		{
 			"locked":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[],
 			"plx_x":1.1,
 			"name":"forgrd"
 		}
 	],
 	"grid_size":8,
-	"curlyri":"29",
+	"curlyri":"12",
 	"last_ob_flt":"sc",
 	"last_sp_flt":"sc",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":780.327421
+	"camx":142.100335
 }

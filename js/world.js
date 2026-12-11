@@ -957,7 +957,7 @@ class World {
 		if (guy.carrying) this.moveObjToLayer(guy.carrying, areaLyr);
 		this.curroom.bd_sprite = grp.bd_sprite !== undefined ? grp.bd_sprite : undefined;
 		this.curroom.grp_bounds = grp.bounds;
-		if (grp.enter_script !== undefined) Hooks.runScript(grp.enter_script);
+		if (grp.enter_script !== undefined) game.runScript(grp.enter_script);
 	}
 
 	// the connected area whose bounds hold a spot, edges included
@@ -1297,7 +1297,7 @@ class World {
 
 		this.weather.set_weather(WEATHER_NONE);
 		this.spotOn = false;
-		if (this.curroom.enter_script !== undefined) Hooks.runScript(this.curroom.enter_script, this, undefined, undefined, undefined, this);
+		if (this.curroom.enter_script !== undefined) game.runScript(this.curroom.enter_script, this, undefined, undefined, undefined, this);
 		this.cam.fastjump = 1;
 	}
 
@@ -1422,7 +1422,7 @@ class World {
 
 		this.frames++;
 
-		Hooks.lines.length = 0;
+		Debug.lines.length = 0;
 
 		if (!this.simPaused) {
 			this.updateSpotlight();
@@ -1484,6 +1484,68 @@ class World {
 		} else {
 			this.spotOn = false;
 		}
+	}
+
+	// A pop up message above someone, or at a room spot when who is 0, by default a little above
+	// the top of their sprite. Text that is a list shows one after another. The options can set its
+	// fade start and time, float speeds, backing and its colour, text colour, fade, and quick print,
+	// which shows the whole text at once. Gives back the message.
+	popMessage(who, text, offx, offy, opts) {
+		if (who === undefined || who === null || text === undefined) return undefined;
+		const o = opts || {};
+		let mx = 0;
+		let my = 0;
+		if (who !== 0) {
+			const rec = who.spi ? Sprites.peek(who.spi) : null;
+			mx = who.x;
+			my = who.y - (rec ? rec.oy : 0) - 2;
+		}
+		mx += offx !== undefined ? offx : 0;
+		my += offy !== undefined ? offy : -10;
+
+		const cfg = { x: mx, y: my, sayer: who, center: true };
+		if (Array.isArray(text)) cfg.text_list = text;
+		else cfg.text = text;
+		for (const k of ["fadestart", "fadetime", "floatspdx", "floatspdy", "drawbg", "bgcolor", "alpha"]) {
+			if (o[k] !== undefined) cfg[k] = o[k];
+		}
+		if (o.textcolor !== undefined) cfg.color = o.textcolor;
+
+		const msg = this.createObject(oPuMsg, cfg, this.popupLayer);
+		if (o.quick_print) msg.endTexting();
+		return msg;
+	}
+
+	// Starts a script running for someone, the actor, and takes its first step now. A script or a
+	// skip script given by name is looked up in the world's script file. The caller is whoever
+	// started it, usually a trigger, and is what the script means by itself. When done is given,
+	// it is called once the script finishes. Gives back the runner.
+	runScript(script, who, skippable, skipScript, done, caller) {
+		if (typeof script === "string") {
+			if (this.script_defs[script] === undefined) {
+				Debug.todo("script not in the world's script file: " + script);
+				return undefined;
+			}
+			script = this.script_defs[script];
+		}
+		if (!Array.isArray(script)) return undefined;
+		if (typeof skipScript === "string") skipScript = this.script_defs[skipScript];
+		// a single action stands for a script of one
+		if (script.length > 0 && !Array.isArray(script[0])) script = [script];
+
+		// kept in the system layer no room switches off, so it carries on through a room change
+		const runner = this.createObject(oScripty, {
+			x: caller && typeof caller.x === "number" ? caller.x : 0,
+			y: caller && typeof caller.y === "number" ? caller.y : 0,
+			trigger: caller !== undefined ? caller : null,
+			script: script,
+			actor: this.lookupInst(who, caller) || null,
+			skippable: !!skippable,
+			skipScript: Array.isArray(skipScript) ? skipScript : -1,
+			onDone: done !== undefined ? done : null
+		}, this.etcLayer !== null ? this.etcLayer : undefined);
+		runner.update();
+		return runner;
 	}
 }
 

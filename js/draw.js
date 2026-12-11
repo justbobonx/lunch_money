@@ -1310,7 +1310,7 @@ const Draw = {
 		this.resetTransform();
 		ctx.globalAlpha = 1;
 		ctx.lineWidth = 1;
-		for (const l of Hooks.lines) {
+		for (const l of Debug.lines) {
 			ctx.strokeStyle = l.color;
 			ctx.beginPath();
 			ctx.moveTo((l.x1 - g.cam.scrox) * toGui + 0.5, (l.y1 - g.cam.scroy) * toGui + 0.5);

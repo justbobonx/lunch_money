@@ -46,7 +46,7 @@ class oJgLogShooter extends oGround {
 			nextLog.x = this.x + this.muzzleOffsetX * this.x_sc;
 			nextLog.xspd = this.shotSpd * this.x_sc;
 
-			Hooks.sound("snd8bPoofShoot", { who: this });
+			Sound.play("snd8bPoofShoot", { who: this });
 
 			this.step = 0;
 			this.ifr = this.firingFrame;
@@ -89,7 +89,7 @@ class oJgLog extends oObject {
 			this.yspd += this.fallGravity;
 		}
 
-		if (this.onFloor && !this.onFloorL) Hooks.sound("snd8bThud", { who: this });
+		if (this.onFloor && !this.onFloorL) Sound.play("snd8bThud", { who: this });
 
 		this.moveThroughObjects(this.xspd, this.yspd);
 
@@ -102,7 +102,7 @@ class oJgLog extends oObject {
 		if (eater !== null) {
 			game.createObject(oFxOneShot, { x: this.x, y: this.y + this.popOffsetY, spi: eater.popType }, this.mylayer);
 			// heard from where it was eaten, and not cut short as the log goes
-			if (typeof eater.popSound === "string") Hooks.sound(eater.popSound, { who: { x: this.x, y: this.y } });
+			if (typeof eater.popSound === "string") Sound.play(eater.popSound, { who: { x: this.x, y: this.y } });
 			this.destroy();
 			return;
 		}

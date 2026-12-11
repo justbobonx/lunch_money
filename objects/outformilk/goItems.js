@@ -700,7 +700,7 @@ class oExplode1 extends oBaseObject {
 		super.init();
 		// heard from where it went off, and not cut short when its picture ends
 		const scale = Math.abs(this.x_sc);
-		Hooks.sound("sndBoom", {
+		Sound.play("sndBoom", {
 			who: { x: this.x, y: this.y },
 			volume: EXPLODE_SOUND_VOLUME_BASE + EXPLODE_SOUND_VOLUME_SCALE * scale,
 			pitch: EXPLODE_SOUND_PITCH_BASE + EXPLODE_SOUND_PITCH_SCALE / scale

@@ -66,7 +66,7 @@ class oArClimb extends oBaseObject {
 		if (this.state === CLIMB_STATE_LOAD) {
 			guy.dead = true;
 			guy.visible = false;
-			Hooks.runScript([["exec_script", CLIMB_LOAD_SCRIPT]], undefined, undefined, undefined, undefined, this);
+			game.runScript([["exec_script", CLIMB_LOAD_SCRIPT]], undefined, undefined, undefined, undefined, this);
 			this.state = CLIMB_STATE_TITLE;
 		}
 
@@ -75,7 +75,7 @@ class oArClimb extends oBaseObject {
 
 			// Kept from the original: these four name a room first, which the layer switch reads as
 			// the layer's name, so it looks for a layer called "cur", finds none and switches nothing.
-			Hooks.runScript([
+			game.runScript([
 				["layerViz", CLIMB_LAYER_LOGO, 0],
 				["layerViz", CLIMB_LAYER_OVERLAY, 0],
 				["layerViz", CLIMB_LAYER_IN_GAME, 1],
@@ -130,7 +130,7 @@ class oArClimb extends oBaseObject {
 		const ww = game.lookupInst(CLIMB_WALL_WEST, this);
 		const we = game.lookupInst(CLIMB_WALL_EAST, this);
 
-		Hooks.runScript([
+		game.runScript([
 			["setActive", ww, 0],
 			["exec", "lp_add_onefx", CLIMB_POP_SPRITE, ww.x + CLIMB_WALL_WEST_POP[0], ww.y + CLIMB_WALL_WEST_POP[1], ww.mylayer],
 			["setActive", we, 0],

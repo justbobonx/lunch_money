@@ -3,7 +3,6 @@
 // Only the engine of it: each character is a class of its own in an object folder, setting its
 // skin and values and answering what is done to it. Its masks are all named from its skin.
 // A bug for bug port: odd checks in the original are kept and called out where they are.
-// Effects, the inventory and scripts are later stages and go through the hooks.
 
 // how fast climbing moves in every direction
 const SIDE_CLIMB_SPEED = 0.5;
@@ -655,7 +654,7 @@ class oCharSide extends oChar {
 			if (Math.abs(this.xspd) > this.runspd * 2.5) {
 				this.hit = 1;
 			}
-			Hooks.sound("snd8bThudLil", { who: this, pitch: CHAR_LAND_PITCH });
+			Sound.play("snd8bThudLil", { who: this, pitch: CHAR_LAND_PITCH });
 		}
 
 		// touching walls and floors
@@ -741,7 +740,7 @@ class oCharSide extends oChar {
 
 			if (this.jumping === 1) {
 				this.jumped = 1;
-				Hooks.sound("snd8bJump", { who: this });
+				Sound.play("snd8bJump", { who: this });
 				// base height, a boost when moving, lower out of water and from a roll
 				this.jumph = this.maxjumph + ((Math.abs(this.xspd) > 0 && !this.swimming) ? this.jumpRunBoost : 0);
 				this.jumph = this.swimming ? this.jumph * 0.7 : this.jumph;
@@ -821,7 +820,7 @@ class oCharSide extends oChar {
 		this.moveThroughObjects(this.xspd, this.yspd);
 
 		if (lx !== this.x || ly !== this.y) {
-			Hooks.debugLine(lx, ly, this.x, this.y, this.swimming ? "#33ff33" : (this.onFloor ? "#ffff00" : "#ff8800"));
+			Debug.line(lx, ly, this.x, this.y, this.swimming ? "#33ff33" : (this.onFloor ? "#ffff00" : "#ff8800"));
 		}
 
 		// a hard landing kills

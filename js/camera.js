@@ -401,7 +401,7 @@ class oCamera extends oBaseObject {
 			];
 			for (const way of ways) {
 				if (this.instancePlace(this.x + way.x, this.y + way.y, oCamBox) !== null) continue;
-				Hooks.debugLine(this.x, this.y, this.x + way.x, this.y + way.y, "#ff22ff");
+				Debug.line(this.x, this.y, this.x + way.x, this.y + way.y, "#ff22ff");
 				this.x += way.x;
 				this.y += way.y;
 				this.rx = 0;
