@@ -2,7 +2,7 @@
 	"layer_groups":{
 		
 	},
-	"camy":273.949359,
+	"camy":442.573162,
 	"camw":384,
 	"roomw":320,
 	"bd_color":"000000",
@@ -5618,6 +5618,13 @@
 					"y":444,
 					"spi":"sGrWall2",
 					"name":"1910B4"
+				},
+				{
+					"x":1345,
+					"isobj":"oFlutterBy",
+					"y":546,
+					"spi":"sFlutterby",
+					"name":"1910B8"
 				}
 			],
 			"name":"guy"
@@ -5873,9 +5880,9 @@
 	],
 	"grid_size":8,
 	"curlyri":"6",
-	"last_ob_flt":"ball",
+	"last_ob_flt":"flu",
 	"last_sp_flt":"dog",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":914.263982
+	"camx":1120.447293
 }

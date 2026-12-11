@@ -243,6 +243,8 @@ class oFxOneShot extends oBaseObject {
 			this.x += this.xspd;
 			this.y += this.yspd;
 			this.alpha -= this.aspd;
+			// a fading one is gone once faded out, since a one frame picture never ends its animation
+			if (this.aspd > 0 && this.alpha <= 0) this.destroy();
 		}
 	}
 }

@@ -390,6 +390,22 @@ const Draw = {
 		ctx.globalAlpha = 1;
 	},
 
+	// The pulsing outline on the one thing the player would act on, drawn under its picture, at a
+	// screen position. Nothing is drawn for anything else, or while it is carried.
+	inViewRaw(s, name, subimg, x, y, xscale, yscale, rot) {
+		if (!s.inview || s.carriedBy) return;
+		const pulse = INVIEW_ALPHA + Math.sin(game.frames / GAME_FPS * INVIEW_PULSE_SPEED * Math.PI * 2) * INVIEW_PULSE;
+		this.spriteRaw(name, subimg, x, y, xscale, yscale, rot, NO_TINT, s.alpha * pulse,
+			s.pickupable ? INVIEW_PICKUP_COLOR : INVIEW_ACTON_COLOR);
+	},
+
+	// The same outline at a room position, for things that draw their own picture, placed the way
+	// the picture is so the two line up.
+	inViewExt(s, name, subimg, x, y, xscale, yscale, rot) {
+		this.inViewRaw(s, name, subimg, Math.floor(x) - Math.floor(this.curdrawoffx), Math.floor(y) - Math.floor(this.curdrawoffy),
+			xscale, yscale, rot);
+	},
+
 	// The room position versions take the layer scroll off, both rounded down, as the original did.
 	spriteExt(name, subimg, x, y, xscale, yscale, rot, col, alpha) {
 		this.spriteRaw(name, subimg, Math.floor(x) - Math.floor(this.curdrawoffx), Math.floor(y) - Math.floor(this.curdrawoffy),
@@ -447,11 +463,7 @@ const Draw = {
 		let xo = -this.curdrawoffx;
 		let yo = -this.curdrawoffy;
 		if (!s.tiled) {
-			if (s.inview && !s.carriedBy) {
-				const pulse = INVIEW_ALPHA + Math.sin(game.frames / GAME_FPS * INVIEW_PULSE_SPEED * Math.PI * 2) * INVIEW_PULSE;
-				this.spriteRaw(s.spi, s.ifr, bx + snap(xo), by + snap(yo), s.x_sc, s.y_sc, s.ang, NO_TINT, s.alpha * pulse,
-					s.pickupable ? INVIEW_PICKUP_COLOR : INVIEW_ACTON_COLOR);
-			}
+			this.inViewRaw(s, s.spi, s.ifr, bx + snap(xo), by + snap(yo), s.x_sc, s.y_sc, s.ang);
 			this.spriteRaw(s.spi, s.ifr, bx + snap(xo), by + snap(yo), s.x_sc, s.y_sc, s.ang, s.col, s.alpha);
 			return;
 		}

@@ -3,7 +3,7 @@
 		"town2rd":{
 			"bd_sprite":"s_field_grass_bd",
 			"bgcolor":"",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":553,
 			"size":2,
 			"visible":0,
@@ -63,7 +63,7 @@
 		"roads":{
 			"bd_sprite":"s_bd_grass_1",
 			"bgcolor":"337744",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":570,
 			"size":10,
 			"visible":0,
@@ -87,7 +87,7 @@
 		"town_e":{
 			"bd_sprite":"s_town_bd",
 			"bgcolor":"",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":828,
 			"size":1,
 			"visible":0,
@@ -111,7 +111,7 @@
 		"town":{
 			"bd_sprite":"s_town_bd",
 			"bgcolor":"337744",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":828,
 			"size":5,
 			"visible":0,
@@ -203,7 +203,7 @@
 		"sea_w":{
 			"bd_sprite":"s_deep_water_bd",
 			"bgcolor":"000000",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":927,
 			"size":6,
 			"visible":0,
@@ -225,12 +225,12 @@
 			"colheaderi":43
 		}
 	},
-	"camy":1561.98119,
-	"camw":352,
+	"camy":-42.74316,
+	"camw":672,
 	"roomw":320,
 	"bd_color":"228844",
 	"roomh":180,
-	"camh":220,
+	"camh":420,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -7580,7 +7580,7 @@
 			"locked":1,
 			"wd":320,
 			"plx_y":0,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"x":0.00293,
 				"col":"5599FF",
@@ -7608,7 +7608,7 @@
 			"wd":320,
 			"loop_x":480,
 			"plx_y":0.8,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"x":509.291492,
 				"y_sc":0.5,
@@ -7694,7 +7694,7 @@
 			"group":"roads",
 			"locked":1,
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"x":-2479.383887,
 				"y":-14.499481,
@@ -7739,7 +7739,7 @@
 			"locked":1,
 			"wd":320,
 			"loop_x":480,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"tiledx":1,
 				"x":803.008276,
@@ -7965,7 +7965,7 @@
 			"group":"roads",
 			"locked":1,
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[
 				{
 					"tiledx":1,
@@ -8704,7 +8704,7 @@
 			"group":"roads",
 			"locked":1,
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"zsort":1,
 			"spriteList":[{
 				"x":-4214,
@@ -8925,7 +8925,7 @@
 			"group":"roads",
 			"locked":1,
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[
 				{
 					"x":-3521,
@@ -9047,7 +9047,7 @@
 			"locked":1,
 			"wd":320,
 			"plx_y":1.1,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"x":-3616.529785,
 				"y_sc":4,
@@ -9203,7 +9203,7 @@
 		{
 			"group":"town",
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[],
 			"name":"town.bd"
 		},
@@ -12729,14 +12729,14 @@
 		{
 			"group":"town2rd",
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[],
 			"name":"town2rd.bg"
 		},
 		{
 			"group":"town2rd",
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"zsort":1,
 			"spriteList":[{
 				"x":-2442,
@@ -12780,7 +12780,7 @@
 		{
 			"group":"town_e",
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"x":-1020,
 				"isobj":"oSolidGr",
@@ -26577,7 +26577,7 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"74",
+	"curlyri":"34",
 	"last_ob_flt":"solid",
 	"last_sp_flt":"block",
 	"autogen_boundry_layers":1,
@@ -26588,5 +26588,5 @@
 		]		
 	}«,
 	"obj_defs_file":"OutForMilk_obj_defs.dat",
-	"camx":2189.814638
+	"camx":-1628.574555
 }

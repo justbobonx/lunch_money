@@ -290,7 +290,7 @@ class oBoat extends oIaObject {
 	}
 
 	// The picture for the way it faces, flipped when facing left, leaning into diagonal headings,
-	// lifted by its height and bob.
+	// lifted by its height and bob, outlined when in view.
 	draw() {
 		let si = this.skin;
 		if (this.facingy === -1) si += BOAT_SKIN_UP;
@@ -300,6 +300,7 @@ class oBoat extends oIaObject {
 		// nudged a pixel when an odd width is flipped
 		const xoadj = (this.xodd && xscale < 0) ? 1 : 0;
 		const lean = ((this.curdir + BOAT_LEAN_HALF_QUARTER) % BOAT_LEAN_QUARTER) - BOAT_LEAN_HALF_QUARTER;
+		Draw.inViewExt(this, si, this.ifr, this.x + xoadj, this.y - this.z - this.bob, xscale, this.y_sc, lean);
 		Draw.spriteExt(si, this.ifr, this.x + xoadj, this.y - this.z - this.bob, xscale, this.y_sc,
 			lean, this.col, this.alpha);
 	}
