@@ -2,7 +2,7 @@
 	"layer_groups":{
 		
 	},
-	"camy":297.062903,
+	"camy":273.949359,
 	"camw":384,
 	"roomw":320,
 	"bd_color":"000000",
@@ -5615,7 +5615,7 @@
 					}«,
 					"x":1091,
 					"isobj":"oObjDropper",
-					"y":449,
+					"y":444,
 					"spi":"sGrWall2",
 					"name":"1910B4"
 				}
@@ -5633,6 +5633,13 @@
 				"y":348.375,
 				"spi":"sTreePine111",
 				"name":"34A70"
+			},{
+				"x":1666.636067,
+				"y_sc":3.625,
+				"x_sc":3.625,
+				"y":329.989227,
+				"spi":"sTreePine111",
+				"name":"1910B7"
 			}],
 			"plx_x":1.5,
 			"name":"fgp"
@@ -5867,8 +5874,8 @@
 	"grid_size":8,
 	"curlyri":"6",
 	"last_ob_flt":"ball",
-	"last_sp_flt":"\t",
+	"last_sp_flt":"dog",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":869.087511
+	"camx":914.263982
 }

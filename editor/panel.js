@@ -42,6 +42,10 @@ const ED_PANEL_FOCUS_BACK = "#000000";
 const ED_PANEL_MIXED_COLOR = "#666680";
 const ED_PANEL_SPECIAL_COLOR = "#ffaa55";
 const ED_PANEL_ERROR_COLOR = "#ff6666";
+// a key's remove button once clicked, waiting for the second click
+const ED_PANEL_CONFIRM_COLOR = "#ff3333";
+const ED_PANEL_REMOVE_TEXT = "x";
+const ED_PANEL_CONFIRM_TEXT = "?";
 // what a value the open things differ in shows
 const ED_PANEL_MIXED_TEXT = "mixed";
 // how far the wheel steps a number field: a notch, with shift a finer one, with control a coarser
@@ -366,6 +370,7 @@ const EdPanel = {
 			+ "#ed_panel textarea { display: block; width: 100%; resize: both; white-space: pre; tab-size: 4; }\n"
 			+ "#ed_panel textarea.big { grid-column: 1 / -1; }\n"
 			+ "#ed_panel .rowend { grid-column: 3; }\n"
+			+ "#ed_panel button.confirm, #ed_panel button.confirm:hover, #ed_panel button.confirm:focus { color: " + ED_PANEL_CONFIRM_COLOR + "; border-color: " + ED_PANEL_CONFIRM_COLOR + "; }\n"
 			// The code boxes: the panel's font, size, line height and unsmoothed drawing, its text and
 			// back colours, no border of their own, the resize corner of the plain text boxes, a gutter
 			// in the panel's colours, and the colouring of the text, the fold arrows and a matching bracket.
@@ -414,9 +419,13 @@ const EdPanel = {
 		label.className = "label";
 		this.head.appendChild(label);
 		this.rawButton = document.createElement("button");
+		// switching between table and text fits the panel in the window again, as it grew or shrank
 		this.rawButton.addEventListener("click", () => {
 			this.raw = !this.raw;
 			this.table(null);
+			const r = this.el.getBoundingClientRect();
+			this.placeAt(r.left, r.top);
+			this.refreshCodeBoxes();
 		});
 		this.head.appendChild(this.rawButton);
 		this.block = part("div", "");
@@ -1063,9 +1072,21 @@ const EdPanel = {
 				}
 				grid.appendChild(input);
 				const rm = document.createElement("button");
-				rm.textContent = "x";
+				// the first click asks, the second removes; leaving the button takes the asking back
+				rm.textContent = ED_PANEL_REMOVE_TEXT;
 				rm.title = "remove " + key;
-				rm.addEventListener("click", () => this.applyBlock([{ key: key, remove: true }], undefined, "add:key"));
+				rm.addEventListener("click", () => {
+					if (!rm.classList.contains("confirm")) {
+						rm.classList.add("confirm");
+						rm.textContent = ED_PANEL_CONFIRM_TEXT;
+						return;
+					}
+					this.applyBlock([{ key: key, remove: true }], undefined, "add:key");
+				});
+				rm.addEventListener("pointerleave", () => {
+					rm.classList.remove("confirm");
+					rm.textContent = ED_PANEL_REMOVE_TEXT;
+				});
 				grid.appendChild(rm);
 			}
 

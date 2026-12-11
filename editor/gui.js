@@ -405,7 +405,7 @@ const EdGui = {
 	},
 
 	// The field being edited takes the step's keys, each in turn as the original's text field took
-	// them, and the mouse: a press on it commits, a right press cancels and a quick second one
+	// them, tab ending the picker's filter as enter does, and the mouse: a press on it commits, a right press cancels and a quick second one
 	// clears it, a press elsewhere cancels or, when a press outside commits, commits. A live
 	// field's left press outside commits and then lets that same press carry on. Tells whether
 	// the field held the press.
@@ -480,6 +480,9 @@ const EdGui = {
 				e.pos = Math.max(e.pos - 1, 0);
 			} else if (k.code === "Delete") {
 				e.text = e.text.substring(0, e.pos) + e.text.substring(e.pos + 1);
+			} else if (k.code === "Tab" && e.kind === "filter") {
+				this.endEdit(true);
+				return true;
 			} else if (k.code === "Tab") {
 				e.text = e.text.substring(0, e.pos) + "\t" + e.text.substring(e.pos);
 				e.pos++;
