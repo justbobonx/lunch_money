@@ -58,6 +58,13 @@ class SoundPlay {
 		this.age = 0;
 		// how loud it was asked for, for choosing between plays in one update
 		this.level = level;
+		// where the fade in stands, from nothing to full
+		this.fadeIn = 0;
+		// updates a fade out takes, none while it is not fading out, and how many are left
+		this.fadeOut = 0;
+		this.fadeOutLeft = 0;
+		// where the fade out began, as a share of full
+		this.fadeOutFrom = 1;
 		// waiting, playing, or over
 		this.state = "waiting";
 		this.source = null;
@@ -65,7 +72,16 @@ class SoundPlay {
 		this.pan = null;
 	}
 
-	stop() {
+	// Ends the play, at once when no fade is given or it is none, or else fading down to nothing
+	// over that many updates. A play already fading out that is stopped again without a fade is cut
+	// off at once. One that never started, or is over, ignores it.
+	stop(fade) {
+		if (fade > 0 && (this.state === "waiting" || this.state === "playing")) {
+			this.fadeOut = fade;
+			this.fadeOutLeft = fade;
+			this.fadeOutFrom = this.state === "waiting" ? (this.fade > 0 ? 0 : 1) : this.fadeIn;
+			return;
+		}
 		Sound.stopPlay(this);
 	}
 }
@@ -88,6 +104,8 @@ const Sound = {
 	// whether the master key is down and whether a digit was used with it
 	masterHeld: false,
 	masterUsed: false,
+	// plays a script gave a name, by that name, so another script can stop them
+	named: {},
 	// sounds already complained about
 	told: {},
 	// what a play that never happened gives back
@@ -351,15 +369,44 @@ const Sound = {
 				continue;
 			}
 			play.age++;
+			play.fadeIn = play.fade > 0 ? Math.min(play.age / play.fade, 1) : 1;
+			let fade = play.fadeIn;
+			if (play.fadeOut > 0) {
+				play.fadeOutLeft--;
+				if (play.fadeOutLeft <= 0) {
+					this.stopPlay(play);
+					continue;
+				}
+				fade = play.fadeOutFrom * play.fadeOutLeft / play.fadeOut;
+			}
 			const reach = this.reach(play.who, play.range);
-			const fade = play.fade > 0 ? Math.min(play.age / play.fade, 1) : 1;
 			play.gain.gain.setTargetAtTime(reach.inRange ? play.base * reach.gain * fade : 0, now, SOUND_SETTLE_TIME);
 			play.pan.pan.setTargetAtTime(reach.pan, now, SOUND_SETTLE_TIME);
 		}
 	},
 
-	// A change of room stops every sound that belongs to something in the room left.
+	// Keeps a play under a name, stopping at once whatever was kept under that name before.
+	keepNamed(name, play) {
+		const old = this.named[name];
+		if (old !== undefined) old.stop();
+		this.named[name] = play;
+	},
+
+	// The play kept under a name, or nothing.
+	namedPlay(name) {
+		return this.named[name];
+	},
+
+	// Forgets the play kept under a name.
+	forgetNamed(name) {
+		delete this.named[name];
+	},
+
+	// A change of room stops every sound that belongs to something in the room left, and every
+	// play kept under a name.
 	roomChanged() {
+		for (const name of Object.keys(this.named)) this.named[name].stop();
+		this.named = {};
 		for (const name of Object.keys(this.pending)) {
 			if (this.pending[name].who !== null) this.stopPlay(this.pending[name]);
 		}

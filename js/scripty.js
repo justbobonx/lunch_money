@@ -333,11 +333,40 @@ const ScriptOps = {
 	},
 
 	// A sound heard from where the caller is, when that is an object still there: the sound, how far
-	// its pitch may wander, how far it carries, none meaning everywhere, and the updates it takes to
-	// come up, none by default. With no such caller it is heard flat.
+	// its pitch may wander, how far it carries, none meaning everywhere, the updates it takes to
+	// come up, none by default, and a name to keep the play under so any script can stop it later.
+	// With no such caller it is heard flat. With no name given, the caller keeps the play under the
+	// sound's name. Either way, a play already kept there is stopped first.
 	playBgSound(ca) {
 		const from = this.trigger instanceof oBaseObject && !this.trigger.destroyed ? this.trigger : null;
-		Hooks.sound(ca[1], { who: from, spread: ca[2], range: ca[3], fade: ca.length > 4 ? ca[4] : 0 });
+		const playName = ca.length > 5 ? ca[5] : "";
+		if (playName === "" && from !== null && from.bgSounds !== undefined && from.bgSounds[ca[1]] !== undefined) {
+			from.bgSounds[ca[1]].stop();
+		}
+		const play = Hooks.sound(ca[1], { who: from, spread: ca[2], range: ca[3], fade: ca.length > 4 ? ca[4] : 0 });
+		if (playName !== "") {
+			Sound.keepNamed(playName, play);
+		} else if (from !== null) {
+			if (from.bgSounds === undefined) from.bgSounds = {};
+			from.bgSounds[ca[1]] = play;
+		}
+		this.nexta = true;
+	},
+
+	// Stops a sound a script started: the name it was kept under, or else the sound's name on the
+	// caller, and the updates it takes to fade out, none by default.
+	stopBgSound(ca) {
+		const fade = ca.length > 2 ? ca[2] : 0;
+		const named = Sound.namedPlay(ca[1]);
+		if (named !== undefined) {
+			Sound.forgetNamed(ca[1]);
+			named.stop(fade);
+		} else if (this.trigger instanceof oBaseObject && this.trigger.bgSounds !== undefined
+			&& this.trigger.bgSounds[ca[1]] !== undefined) {
+			const play = this.trigger.bgSounds[ca[1]];
+			delete this.trigger.bgSounds[ca[1]];
+			play.stop(fade);
+		}
 		this.nexta = true;
 	},
 

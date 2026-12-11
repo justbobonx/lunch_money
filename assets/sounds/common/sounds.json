@@ -15,7 +15,7 @@
 	"sndLaserWarmup": { "volume": 1, "loop": false, "spread": 0.01, "range": 300 },
 	"sndMaterialize": { "volume": 1, "loop": false, "spread": 0.03, "range": 400 },
 	"sndPop": { "volume": 1, "loop": false, "spread": 0.03, "range": 300 },
-	"sndScream": { "volume": 0.0015, "loop": false, "spread": 0.03, "range": 300 },
+	"sndScream": { "volume": 0.3, "loop": false, "spread": 0.03, "range": 300 },
 	"sndScreech": { "volume": 1, "loop": false, "spread": 0.02, "range": 400 },
 	"sndShoot": { "volume": 1, "loop": false, "spread": 0.03, "range": 300 },
 	"sndSplash": { "volume": 1, "loop": false, "spread": 0.03, "range": 300 },
