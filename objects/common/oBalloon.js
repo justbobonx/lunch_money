@@ -13,7 +13,7 @@ const BALLOON_START_SLOTS = 3;
 const BALLOON_START_SLOT_LENGTH = 10;
 
 // The sound of popping.
-const BALLOON_POP_SOUND = "sndPop";
+const BALLOON_POP_SOUND = "sndJumpGuyLvlWin";
 
 class oBalloon extends oBgObject {
 	constructor() {
@@ -56,7 +56,7 @@ class oBalloon extends oBgObject {
 			game.createObject(oAniPop, { x: this.x, y: this.y }, game.popupLayer);
 			// switched off rather than removed, as the original only set it aside
 			game.setObjEnabled(this, false);
-			Hooks.sound(BALLOON_POP_SOUND);
+			Hooks.sound(BALLOON_POP_SOUND, { who: this });
 			Hooks.runScript(this.popScript, this, this.skippable, this.skipScript, undefined, this);
 		}
 	}

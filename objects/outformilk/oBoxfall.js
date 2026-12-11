@@ -51,7 +51,7 @@ class oBoxFall extends oGround {
 			}
 		}
 		if (this.onFloor) {
-			Hooks.sound("sndThud");
+			Hooks.sound("sndThud", { who: this });
 			this.landed = true;
 			game.cam.shakeit(this.shakeUpdates, this.shakeX, this.shakeY);
 		}

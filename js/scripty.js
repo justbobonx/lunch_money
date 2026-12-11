@@ -34,9 +34,9 @@ const SCRIPT_CALLS = {
 		game.guy.killTwoBursts(amount, time, dirminmax, dirspdminmax, dir2minmax, dir2spdminmax, leavevis, soundfx)
 };
 
-// Actions the data uses whose systems are later stages: sound and copying groups.
+// Actions the data uses whose systems are a later stage: copying groups.
 // Each logs once and is passed over.
-const SCRIPT_OPS_NOT_YET = ["playBgSound", "copyGroup"];
+const SCRIPT_OPS_NOT_YET = ["copyGroup"];
 
 // A value against another by a comparison's name. On and off count as one and zero.
 function scriptValIs(a, comp, b) {
@@ -329,6 +329,15 @@ const ScriptOps = {
 	adjInstVar(ca) {
 		const obj = scriptLookup(ca[1], this.actor, this.trigger);
 		if (obj) obj[ca[2]] = (obj[ca[2]] !== undefined ? obj[ca[2]] : 0) + ca[3];
+		this.nexta = true;
+	},
+
+	// A sound heard from where the caller is, when that is an object still there: the sound, how far
+	// its pitch may wander, how far it carries, none meaning everywhere, and the updates it takes to
+	// come up, none by default. With no such caller it is heard flat.
+	playBgSound(ca) {
+		const from = this.trigger instanceof oBaseObject && !this.trigger.destroyed ? this.trigger : null;
+		Hooks.sound(ca[1], { who: from, spread: ca[2], range: ca[3], fade: ca.length > 4 ? ca[4] : 0 });
 		this.nexta = true;
 	},
 

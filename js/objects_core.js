@@ -26,12 +26,15 @@ const BUBBLE_WATER_ABOVE = 2;
 
 // An electric spark: the frame it rests on between sparks, the wait before its first spark, which
 // starts somewhere along it so sparks placed together go off apart, the wait between later sparks,
-// the least and the most extra on top, all in updates, and the zap it makes.
+// the least and the most extra on top, all in updates, and the zap it makes, which is cut off after
+// this few updates at the least and this many at the most.
 const SPARK_REST_FRAME = 6;
 const SPARK_FIRST_WAIT = 60;
 const SPARK_WAIT_MIN = 5;
 const SPARK_WAIT_EXTRA = 300;
 const SPARK_SOUND = "sndZapLong";
+const SPARK_ZAP_MIN = 3;
+const SPARK_ZAP_MAX = 8;
 
 // A sparkle field: the sparkles it picks from, the plain one twice as often, how many it keeps going
 // at most for each square pixel of its box, and the wait in milliseconds before the next one, both
@@ -261,6 +264,9 @@ class oAniSpark extends oBgObject {
 		this.nextSpark = SPARK_FIRST_WAIT;
 		this.step = rng.irandom(SPARK_FIRST_WAIT);
 		this.once = false;
+		// the zap being heard, and the updates left before it is cut off
+		this.zap = null;
+		this.zapLeft = 0;
 		this.onAnimEnd = (self) => {
 			// the play type already stops it on the last, rest frame
 			if (self.once) {
@@ -273,12 +279,22 @@ class oAniSpark extends oBgObject {
 	}
 
 	update() {
+		if (this.zap !== null && this.zapLeft > 0 && --this.zapLeft === 0) {
+			this.zap.stop();
+			this.zap = null;
+		}
 		if (++this.step === this.nextSpark) {
 			this.spd = 1;
 			this.ifr = 0;
-			// the original cut the zap short after a few updates and on being destroyed, which waits for sound
-			Hooks.sound(SPARK_SOUND);
+			this.zap = Hooks.sound(SPARK_SOUND, { who: this });
+			this.zapLeft = rng.irandomRange(SPARK_ZAP_MIN, SPARK_ZAP_MAX);
 		}
+	}
+
+	// the zap goes with the spark
+	destroy() {
+		if (this.zap !== null) this.zap.stop();
+		super.destroy();
 	}
 }
 oAniSpark.defaultSprite = "sAniSpark";

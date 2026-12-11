@@ -679,6 +679,13 @@ class oFlame extends oBgObject {
 }
 oFlame.defaultSprite = "s_flame";
 
+// How loud and how deep a blast sounds: its volume is the first of these plus the second times its
+// scale, its pitch the first over the scale, plus the second.
+const EXPLODE_SOUND_VOLUME_BASE = 0.5;
+const EXPLODE_SOUND_VOLUME_SCALE = 0.5;
+const EXPLODE_SOUND_PITCH_BASE = 0.8;
+const EXPLODE_SOUND_PITCH_SCALE = 0.2;
+
 // One blast: for its first frames it tells everything it touches it exploded, and destroys
 // what is marked explodable, then plays out and is gone.
 class oExplode1 extends oBaseObject {
@@ -691,7 +698,13 @@ class oExplode1 extends oBaseObject {
 
 	init() {
 		super.init();
-		Hooks.sound("sndBoom");
+		// heard from where it went off, and not cut short when its picture ends
+		const scale = Math.abs(this.x_sc);
+		Hooks.sound("sndBoom", {
+			who: { x: this.x, y: this.y },
+			volume: EXPLODE_SOUND_VOLUME_BASE + EXPLODE_SOUND_VOLUME_SCALE * scale,
+			pitch: EXPLODE_SOUND_PITCH_BASE + EXPLODE_SOUND_PITCH_SCALE / scale
+		});
 	}
 
 	update() {

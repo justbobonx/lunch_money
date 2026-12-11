@@ -42,7 +42,7 @@ class oWallFaller extends oGround {
 		// it lies still on hitting something solid, after bouncing back a little
 		if (Math.abs(this.rspd) > 0 && this.instancePlace(this.x, this.y - WALL_FALLER_HIT_REACH, oObject) !== null) {
 			this.ang -= this.rspd * WALL_FALLER_BOUNCE_SHARE;
-			Hooks.sound(WALL_FALLER_HIT_SOUND);
+			Hooks.sound(WALL_FALLER_HIT_SOUND, { who: this });
 			this.rspd = 0;
 		}
 	}

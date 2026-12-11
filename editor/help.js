@@ -148,6 +148,7 @@ const ED_HELP_COLUMNS = [
 			["F2 right click", "switch on the areas under the mouse, leaving the other groups as they are"],
 			["CTRL F12", "area backdrops on / off"],
 			["CTRL F11", "outline area bounds, view bounds and stay in boxes, hidden layers too"],
+			["F4", "the sounds: play, stop and set the volume of each, F4 or ESC closes"],
 			["F1", "this help, F1 or ESC closes"]
 		]],
 		["find", [

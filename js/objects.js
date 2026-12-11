@@ -9,6 +9,8 @@ const INV_DEFAULT_BG = "s_inv_bag";
 // A player character's inventory: how many places it has and the rows of its full screen.
 const CHAR_INV_SIZE = 12;
 const CHAR_INV_ROWS = 3;
+// The thud of a player character landing picks its pitch between these.
+const CHAR_LAND_PITCH = [1.1, 1.2];
 // A player character's death sprays: the blood's colours, then for the float death, where the
 // drops drift on slowly, rise a little, fade and stay a while, the speed range, the air drag, the
 // lift, the opacity range and its change, and the lifetime range in updates.

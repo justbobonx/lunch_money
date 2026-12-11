@@ -55,7 +55,7 @@ class oRedButton extends oIaObject {
 		this.ifr = RED_BUTTON_FRAME_DOWN;
 		this.step = 0;
 
-		Hooks.sound(RED_BUTTON_SOUND);
+		Hooks.sound(RED_BUTTON_SOUND, { who: this });
 
 		Hooks.runScript(this.pushScript, this, this.skippable, this.skipScript, undefined, this);
 	}

@@ -1,8 +1,7 @@
 // The game shell: loads the world, the sprites and the fonts, then runs the world at a fixed
 // rate whatever the display rate. Each browser frame runs the updates that are due, then draws
 // once if any ran, telling the drawing how many it covers so animation keeps update pace.
-// Sound and the inventory are stand ins here that log
-// once what was asked of them, until their own stages exist.
+// The inventory is a stand in here that logs once what was asked of it, until its own stage exists.
 
 // the most steps run to catch up after a slow frame
 const MAX_CATCHUP_STEPS = 2;
@@ -81,8 +80,9 @@ const Hooks = {
 	debugLine(x1, y1, x2, y2, color) {
 		if (game.drawStats) this.lines.push({ x1: x1, y1: y1, x2: x2, y2: y2, color: color });
 	},
-	sound(name) {
-		this.todo("sound " + name);
+	// Plays a sound by name, with the options the sound player takes, and gives back the play.
+	sound(name, opts) {
+		return Sound.play(name, opts);
 	},
 	// A pop up message above someone, or at a room spot when who is 0, by default a little above
 	// the top of their sprite. Text that is a list shows one after another. The options can set its
@@ -466,6 +466,8 @@ const Shell = {
 		this.fit();
 		window.addEventListener("resize", () => this.fit());
 		Input.attach(window, canvas);
+		Sound.listenForGesture(window);
+		Sound.listenForMasterKeys(window);
 		Save.attach(window);
 		roomPicker.attach(canvas);
 
@@ -474,6 +476,10 @@ const Shell = {
 			return r.text();
 		});
 		const readJson = (path) => readText(path).then((t) => JSON.parse(t));
+		const readBuffer = (path) => fetch(path, { cache: FILE_FETCH_CACHE }).then((r) => {
+			if (!r.ok) throw new Error(path + " " + r.status);
+			return r.arrayBuffer();
+		});
 		const loadImage = (path) => new Promise((resolve, reject) => {
 			const img = new Image();
 			img.onload = () => resolve(img);
@@ -511,6 +517,7 @@ const Shell = {
 			history.replaceState(history.state, "", location.pathname + (rest !== "" ? "?" + rest : "") + location.hash);
 		}
 		const roomText = await game.loadFiles(readText, startName, loadScript, Loading);
+		await Sound.load(readJson, readBuffer, game.worldInfo, Loading);
 		await Sprites.load(readJson, loadImage, spriteNamesInRoom(roomText), undefined, Loading);
 		await Draw.loadFonts(readJson, loadImage);
 		game.start(startName, drop);
@@ -520,6 +527,8 @@ const Shell = {
 
 		const stepMs = 1000 / GAME_FPS;
 		const tick = (now) => {
+			// sound holds still with play and with the room picker
+			Sound.setPaused(game.simPaused || roomPicker.open);
 			if (this.lastTime === 0) this.lastTime = now;
 			this.acc += now - this.lastTime;
 			this.lastTime = now;

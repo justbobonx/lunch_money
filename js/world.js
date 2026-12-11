@@ -1211,6 +1211,7 @@ class World {
 	// name, building it the first time. A room's own enter script runs, the camera jumps.
 	switchRoom(rmi) {
 		console.log("room switch: " + rmi);
+		Sound.roomChanged();
 		if (typeof rmi === "string") rmi = this.roombyname[rmi];
 		if (this.curroom) {
 			this.curroom.lastlyr = this.guy.mylayer;
@@ -1341,10 +1342,12 @@ class World {
 
 	// One fixed step: the controller reads input first, then a waiting room change, then while play
 	// is not paused any screen over play, the room's own update, every object's update, every
-	// after update, the animation of every shown object and the weather, then the camera. Every object updates before any settles in its after update, so
+	// after update, the animation of every shown object and the weather, then the camera and last the
+	// sound. Every object updates before any settles in its after update, so
 	// an after update sees where everyone ended up: carried things following their carrier, riders
 	// and followers.
-	// The camera goes last so it frames where everything settled. A timer that runs out goes just
+	// The camera goes last so it frames where everything settled, and the sound after it, so what is
+	// heard follows what is seen. A timer that runs out goes just
 	// before its object's update.
 	step() {
 		Input.pollPad();
@@ -1393,6 +1396,7 @@ class World {
 			this.weather.update();
 		}
 		this.cam.update();
+		Sound.update();
 
 		Input.endFrame();
 	}

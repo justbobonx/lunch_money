@@ -152,7 +152,7 @@ const Editor = {
 			// even while a question or the settings panel has the keys
 			if (((e.ctrlKey || e.metaKey) && e.code === "KeyP") || (e.altKey && (e.code === "ArrowLeft" || e.code === "ArrowRight"))) e.preventDefault();
 			// a question, or typing in the settings panel, keeps every key from the editor
-			if (this.asking || EdPanel.el.contains(document.activeElement)) return;
+			if (this.asking || EdPanel.el.contains(document.activeElement) || EdSounds.el.contains(document.activeElement)) return;
 			mods(e);
 			// control letters are the editor's own, saving and reading again among them, and a field
 			// being edited takes every key
@@ -188,6 +188,7 @@ const Editor = {
 		// the help first, so escape closes it before the settings panel
 		EdHelp.install();
 		EdPanel.install();
+		EdSounds.install();
 		EdLink.start();
 		this.gate();
 		const tick = (now) => {
@@ -237,6 +238,7 @@ const Editor = {
 		const progress = { expect() {}, done() {} };
 		try {
 			await game.loadFiles(EdFolder.readText, undefined, EdFolder.loadScript, progress);
+			await Sound.load(EdFolder.readJson, (path) => EdFolder.readBytes(path).then((b) => b.buffer), game.worldInfo, progress);
 			await Sprites.load(EdFolder.readJson, EdFolder.loadImage, [], undefined, progress);
 			await Draw.loadFonts(EdFolder.readJson, EdFolder.loadImage);
 		} catch (e) {
@@ -461,7 +463,10 @@ const Editor = {
 		EdView.draw();
 		EdGui.draw();
 		EdView.drawMouse();
-		if (this.showAsPlayer) EdHelp.show(false);
+		if (this.showAsPlayer) {
+			EdHelp.show(false);
+			EdSounds.show(false);
+		}
 
 		const inp = this.inp;
 		for (const b of ["left", "middle", "right"]) {
