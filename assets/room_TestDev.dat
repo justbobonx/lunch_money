@@ -2,12 +2,12 @@
 	"layer_groups":{
 		
 	},
-	"camy":477.149111,
-	"camw":192,
+	"camy":469,
+	"camw":288,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":120,
+	"camh":180,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -5529,7 +5529,7 @@
 						"trigOnce": 0,
 						"only_inside": 1,
 						"triggerScript": [
-							[ "goto_obj", "td_wraparound_a",1,1 ]
+							[ "goto_obj", "td_wraparound_a",1,1,16,0 ]
 						]
 					}«,
 					"x":1500,
@@ -5568,14 +5568,14 @@
 				},
 				{
 					"objinit":»{
-						"visible":0,
+						"visible": 0,
 						"trigOnce": 0,
 						"only_inside": 1,
 						"triggerScript": [
-							[ "goto_obj", "td_wraparound_b",1,1 ]
+							[ "goto_obj", "td_wraparound_b", 1, 1, -16, 0 ]
 						]
 					}«,
-					"x":-300,
+					"x":-316,
 					"y_sc":40,
 					"x_sc":5,
 					"isobj":"oTrigScript",
@@ -5950,6 +5950,13 @@
 				"y":550,
 				"spi":"sFlutterby",
 				"name":"1910BE"
+			},{
+				"x":-587,
+				"y_sc":1.623629,
+				"x_sc":1.623629,
+				"y":-220.813953,
+				"spi":"sTree12",
+				"name":"1910BF"
 			}],
 			"name":"forgrd"
 		}
@@ -5960,5 +5967,5 @@
 	"last_sp_flt":"dog",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":1390.365253
+	"camx":1299
 }

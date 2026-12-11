@@ -736,8 +736,8 @@ const ScriptOps = {
 	},
 
 	// The actor jumps to a named object, by default keeping their offset from the caller, as from
-	// one door to another. The camera can keep its offset from the actor, or from whoever it last
-	// followed, so the view does not jump.
+	// one door to another, with an optional extra shift in pixels. The camera can keep its offset
+	// from the actor, or from whoever it last followed, so the view does not jump.
 	goto_obj(ca) {
 		const actor = this.actor;
 		const to = game.allObjects[ca[1]];
@@ -752,12 +752,6 @@ const ScriptOps = {
 		const eox = actor.x - this.trigger.x;
 		const eoy = actor.y - this.trigger.y;
 
-		// arriving inside a trigger counts as already in it
-		if (to.inTrigger !== undefined) {
-			to.inTrigger = 1;
-			to.triggered = 1;
-		}
-
 		actor.x = to.x;
 		actor.y = to.y;
 		actor.rx = 0;
@@ -765,6 +759,16 @@ const ScriptOps = {
 		if ((ca.length > 2 ? ca[2] : 1)) {
 			actor.x += eox;
 			actor.y += eoy;
+		}
+		if (ca.length > 4 && ca[4]) actor.x += ca[4];
+		if (ca.length > 5 && ca[5]) actor.y += ca[5];
+
+		// arriving overlapping a trigger counts as already in it, so it does not bounce back
+		if (to.inTrigger !== undefined
+			&& actor.bbox_left < to.bbox_right && actor.bbox_right > to.bbox_left
+			&& actor.bbox_top < to.bbox_bottom && actor.bbox_bottom > to.bbox_top) {
+			to.inTrigger = 1;
+			to.triggered = 1;
 		}
 
 		const syncCam = ca.length > 3 ? ca[3] : 0;
