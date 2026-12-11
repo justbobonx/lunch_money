@@ -3,6 +3,7 @@
 // Keys: the open key or a right click anywhere on the page toggles it, up and down or the mouse
 // wheel move, page keys and home and end jump, enter or a click goes to the room, escape closes.
 // The open key is not one the controller reads, so it never clashes with play.
+// The reset panel, further down, is a small pop up of the same kind that clears parts of the world save.
 // The screens over play: the full inventory screen and the ship console's screen. Play keeps
 // running under them, only the player's controls are off while one is up, and they read the menu
 // controller instead.
@@ -321,6 +322,241 @@ class RoomPicker {
 }
 
 const roomPicker = new RoomPicker();
+
+// The reset panel: a small pop up over the paused game that clears parts of the world save. Three
+// tick boxes, all unticked each time it opens: the loose items, the inventories, and the states.
+// Reset clears what is ticked and starts the current room again, and ticking all three wipes the
+// whole save. Keys: up and down move, space or enter ticks a box or presses a button, left and
+// right move between the buttons, escape or the open key closes. The mouse works too.
+
+// the panel's width, the margin, the title's height, a tick box row's height, the gap above the
+// buttons, a button's size and the gap between them, the room for the help lines under them, all
+// in overlay pixels
+const RESET_WIDTH = 340;
+const RESET_PAD = 8;
+const RESET_TITLE_H = 22;
+const RESET_ROW_H = 24;
+const RESET_BUTTON_GAP_ABOVE = 8;
+const RESET_BUTTON_W = 100;
+const RESET_BUTTON_H = 16;
+const RESET_BUTTON_GAP = 12;
+const RESET_FOOT_H = 30;
+// the tick box's size, how far in a tick is drawn, and where the text starts and the second line
+// of a row sits below the first
+const RESET_BOX_SIZE = 9;
+const RESET_TICK_INSET = 2;
+const RESET_TEXT_X = 18;
+const RESET_NOTE_DROP = 11;
+// where the button's text sits within it
+const RESET_BUTTON_TEXT_X = 8;
+const RESET_BUTTON_TEXT_Y = 2;
+// the parts that can be cleared, with the name and the line under it
+const RESET_PARTS = [
+	{ key: "loose", label: "Loose items", note: "dropped and used up items go back to their rooms" },
+	{ key: "inventories", label: "Inventories", note: "carried items go, lockers restock" },
+	{ key: "states", label: "States", note: "script states, saved fields and status go" }
+];
+// the places the selection moves through after the tick boxes
+const RESET_APPLY = RESET_PARTS.length;
+const RESET_CANCEL = RESET_PARTS.length + 1;
+const RESET_PLACES = RESET_PARTS.length + 2;
+
+class ResetPanel {
+	constructor() {
+		this.open = false;
+		this.ticked = RESET_PARTS.map(() => false);
+		this.selected = 0;
+		// a line of news under the buttons, such as the room not starting again
+		this.message = "";
+		// mouse happenings kept until the next frame, in overlay pixels
+		this.pending = [];
+	}
+
+	// Listens to the mouse on the game's canvas.
+	attach(canvas) {
+		const toOverlay = (e) => {
+			const r = canvas.getBoundingClientRect();
+			return { x: (e.clientX - r.left) / r.width * GUI_W, y: (e.clientY - r.top) / r.height * GUI_H };
+		};
+		canvas.addEventListener("mousemove", (e) => {
+			if (this.open) this.pending.push(Object.assign({ kind: "move" }, toOverlay(e)));
+		});
+		canvas.addEventListener("click", (e) => {
+			if (this.open) this.pending.push(Object.assign({ kind: "click" }, toOverlay(e)));
+		});
+	}
+
+	// Called once a frame before the game's step. Gives back whether the game may step. While the
+	// panel is up the frame's key presses are used up here so play never sees them.
+	update() {
+		if (!this.open) return true;
+		const events = this.pending;
+		this.pending = [];
+		this.handle(events);
+		Input.endFrame();
+		return false;
+	}
+
+	// Opens with every box unticked.
+	show() {
+		this.open = true;
+		this.ticked = RESET_PARTS.map(() => false);
+		this.selected = 0;
+		this.message = "";
+		this.pending = [];
+		Debug.showCursor();
+	}
+
+	close() {
+		this.open = false;
+		Debug.showCursor();
+	}
+
+	handle(events) {
+		if (Input.keyPressed("Escape")) {
+			this.close();
+			return;
+		}
+		if (Input.keyPressed("ArrowUp")) this.selected = Math.max(0, this.selected - 1);
+		if (Input.keyPressed("ArrowDown")) this.selected = Math.min(RESET_PLACES - 1, this.selected + 1);
+		if (Input.keyPressed("ArrowLeft") && this.selected === RESET_CANCEL) this.selected = RESET_APPLY;
+		if (Input.keyPressed("ArrowRight") && this.selected === RESET_APPLY) this.selected = RESET_CANCEL;
+		if (Input.keyPressed("Enter") || Input.keyPressed("NumpadEnter") || Input.keyPressed("Space")) {
+			this.activate(this.selected);
+			return;
+		}
+		for (const ev of events) {
+			const place = this.placeAt(ev.x, ev.y);
+			if (place < 0) continue;
+			this.selected = place;
+			if (ev.kind === "click") {
+				this.activate(place);
+				return;
+			}
+		}
+	}
+
+	// Ticks a box or unticks it, applies, or cancels, by the place.
+	activate(place) {
+		if (place < RESET_PARTS.length) this.ticked[place] = !this.ticked[place];
+		else if (place === RESET_APPLY) this.apply();
+		else this.close();
+	}
+
+	anyTicked() {
+		return this.ticked.some((t) => t);
+	}
+
+	// Clears the ticked parts and starts the room again, then keeps the new save, or with every
+	// part ticked takes the whole save out of the browser's keeping. Nothing ticked does nothing.
+	apply() {
+		if (!this.anyTicked()) return;
+		const parts = {};
+		RESET_PARTS.forEach((part, i) => { parts[part.key] = this.ticked[i]; });
+		const wipe = this.ticked.every((t) => t);
+		if (!game.resetWorldState(parts)) {
+			this.message = "the room would not start again";
+			return;
+		}
+		if (wipe) Save.clear();
+		else Save.write();
+		this.close();
+	}
+
+	// where the panel, its rows and its buttons sit in overlay pixels
+	layout() {
+		const listTop = RESET_TITLE_H;
+		const h = RESET_TITLE_H + RESET_PARTS.length * RESET_ROW_H + RESET_BUTTON_GAP_ABOVE + RESET_BUTTON_H + RESET_FOOT_H + RESET_PAD;
+		const x = Math.floor((GUI_W - RESET_WIDTH) / 2);
+		const y = Math.floor((GUI_H - h) / 2);
+		const buttonY = y + listTop + RESET_PARTS.length * RESET_ROW_H + RESET_BUTTON_GAP_ABOVE;
+		const buttonsW = RESET_BUTTON_W * 2 + RESET_BUTTON_GAP;
+		const bx = x + Math.floor((RESET_WIDTH - buttonsW) / 2);
+		return {
+			x: x, y: y, w: RESET_WIDTH, h: h, rowsTop: y + listTop, buttonY: buttonY,
+			applyX: bx, cancelX: bx + RESET_BUTTON_W + RESET_BUTTON_GAP
+		};
+	}
+
+	// the place under a spot, or minus one when the spot is on none
+	placeAt(px, py) {
+		const L = this.layout();
+		if (px >= L.x + RESET_PAD && px <= L.x + L.w - RESET_PAD && py >= L.rowsTop && py < L.rowsTop + RESET_PARTS.length * RESET_ROW_H) {
+			return Math.floor((py - L.rowsTop) / RESET_ROW_H);
+		}
+		if (py >= L.buttonY && py < L.buttonY + RESET_BUTTON_H) {
+			if (px >= L.applyX && px < L.applyX + RESET_BUTTON_W) return RESET_APPLY;
+			if (px >= L.cancelX && px < L.cancelX + RESET_BUTTON_W) return RESET_CANCEL;
+		}
+		return -1;
+	}
+
+	// The panel over a shaded game, in the overlay's own pixels with the small font.
+	draw() {
+		if (!this.open) return;
+		const L = this.layout();
+		Draw.base = { sx: DISPLAY_W / GUI_W, sy: DISPLAY_H / GUI_H, ox: 0, oy: 0 };
+		Draw.curdrawoffx = 0;
+		Draw.curdrawoffy = 0;
+		Draw.halign = "left";
+		Draw.valign = "top";
+
+		Draw.color = PICKER_SHADE_COLOR;
+		Draw.alpha = PICKER_SHADE_ALPHA;
+		Draw.rectangle(0, 0, GUI_W - 1, GUI_H - 1, false);
+		Draw.alpha = 1;
+		Draw.color = PICKER_PANEL_COLOR;
+		Draw.rectangle(L.x, L.y, L.x + L.w - 1, L.y + L.h - 1, false);
+		Draw.color = PICKER_BORDER_COLOR;
+		Draw.rectangle(L.x, L.y, L.x + L.w - 1, L.y + L.h - 1, true);
+
+		Draw.guiText(L.x + RESET_PAD, L.y + RESET_PAD / 2, "Reset the world save", PICKER_TEXT_COLOR);
+
+		for (let i = 0; i < RESET_PARTS.length; i++) {
+			const ry = L.rowsTop + i * RESET_ROW_H;
+			if (i === this.selected) {
+				Draw.color = PICKER_SELECT_COLOR;
+				Draw.rectangle(L.x + RESET_PAD, ry, L.x + L.w - RESET_PAD - 1, ry + RESET_ROW_H - 1, false);
+			}
+			const boxX = L.x + RESET_PAD + RESET_PAD / 2;
+			const boxY = ry + RESET_PAD / 2;
+			Draw.color = PICKER_BORDER_COLOR;
+			Draw.rectangle(boxX, boxY, boxX + RESET_BOX_SIZE - 1, boxY + RESET_BOX_SIZE - 1, true);
+			if (this.ticked[i]) {
+				Draw.color = PICKER_HERE_COLOR;
+				Draw.rectangle(boxX + RESET_TICK_INSET, boxY + RESET_TICK_INSET,
+					boxX + RESET_BOX_SIZE - 1 - RESET_TICK_INSET, boxY + RESET_BOX_SIZE - 1 - RESET_TICK_INSET, false);
+			}
+			const textX = boxX + RESET_TEXT_X;
+			Draw.guiText(textX, ry, RESET_PARTS[i].label, PICKER_TEXT_COLOR);
+			Draw.guiText(textX, ry + RESET_NOTE_DROP, RESET_PARTS[i].note, PICKER_DIM_COLOR);
+		}
+
+		const buttons = [
+			{ place: RESET_APPLY, x: L.applyX, text: "Reset", live: this.anyTicked() },
+			{ place: RESET_CANCEL, x: L.cancelX, text: "Cancel", live: true }
+		];
+		for (const b of buttons) {
+			if (b.place === this.selected) {
+				Draw.color = PICKER_SELECT_COLOR;
+				Draw.rectangle(b.x, L.buttonY, b.x + RESET_BUTTON_W - 1, L.buttonY + RESET_BUTTON_H - 1, false);
+			}
+			Draw.color = PICKER_BORDER_COLOR;
+			Draw.rectangle(b.x, L.buttonY, b.x + RESET_BUTTON_W - 1, L.buttonY + RESET_BUTTON_H - 1, true);
+			Draw.guiText(b.x + RESET_BUTTON_TEXT_X, L.buttonY + RESET_BUTTON_TEXT_Y, b.text, b.live ? PICKER_TEXT_COLOR : PICKER_DIM_COLOR);
+		}
+
+		const footY = L.buttonY + RESET_BUTTON_H + 2;
+		if (this.message !== "") Draw.guiText(L.x + RESET_PAD, footY, this.message, PICKER_ERROR_COLOR);
+		else Draw.guiText(L.x + RESET_PAD, footY, "tick all three to wipe the whole save", PICKER_DIM_COLOR);
+		Draw.guiText(L.x + RESET_PAD, footY + PICKER_ROW_H, "up down: choose   space: tick   enter: press   esc: close", PICKER_DIM_COLOR);
+
+		Draw.color = "#ffffff";
+		Draw.alpha = 1;
+	}
+}
+
+const resetPanel = new ResetPanel();
 
 // ---------------------------------------------------------------- screens over play
 

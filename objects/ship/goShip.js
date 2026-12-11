@@ -87,7 +87,8 @@ class oShipWallAlarm extends oBaseObject {
 
 // A locker that holds things out of play. The player opens it to see its inventory over their own
 // in the inventory screen, and it shuts once the screen closes. Its room can name things it starts
-// with, made the first time it is set up, and the name its screen shows.
+// with, made the first time it is set up, and the name its screen shows. What it holds is kept in
+// the world save, and once that is put back it does not make its start things again.
 class oShipLocker extends oIaObject {
 	constructor() {
 		super();
@@ -127,6 +128,11 @@ class oShipLocker extends oIaObject {
 	inv_done() {
 		this.ifr = LOCKER_CLOSED_FRAME;
 	}
+
+	// what it held was put back from the world save, so its start things are not made again
+	inventoryRestored() {
+		this.stocked = true;
+	}
 }
 oShipLocker.defaultSprite = "s_ship_locker_sm";
 
@@ -160,13 +166,13 @@ class oShipConsole extends oIaObject {
 }
 oShipConsole.defaultSprite = "s_ship_bridge_console";
 
-// A potted plant anyone can flip between its two looks. Kept from the original: it does not
-// remember which look it had once the room loads again, see saved object state.
+// A potted plant anyone can flip between its two looks. The look it has is kept in the world save.
 class oShipPottedPlant extends oIaObject {
 	acton(action, who) {
 		this.ifr = (Math.floor(this.ifr) + 1) % FLIP_FRAMES;
 	}
 }
+oShipPottedPlant.saveFields = ["ifr"];
 oShipPottedPlant.defaultSprite = "s_ship_potted_plant";
 
 // The science room's analyzer, a stand-in for something to come. Acting on it switches it on or

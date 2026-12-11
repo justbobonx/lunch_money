@@ -178,9 +178,11 @@ class World {
 		// scripts from the world's script file, by name
 		this.script_defs = {};
 		// what scripts remember while playing: values by name, and values kept per object name.
-		// Only in memory until saving comes along.
+		// They are part of the world save and last through clearing the world.
 		this.gameState = {};
 		this.objState = {};
+		// on while the world or a room is being taken apart, when what is destroyed is not used up
+		this.tearingDown = false;
 		// settings for named objects, gathered from each room's object file as rooms are built
 		this.object_defs = {};
 		// the world's goal list, for the goal keeper that comes with a later stage
@@ -419,7 +421,8 @@ class World {
 
 		this.loading = 1;
 		const info = this.worldInfo || DEFAULT_WORLD;
-		this.curuid = (info.curuid !== undefined ? hexToDec(info.curuid) : 0) + UID_PLAY_BUMP;
+		// the numbers names are made from go on past the last the world save handed out
+		this.curuid = Math.max((info.curuid !== undefined ? hexToDec(info.curuid) : 0) + UID_PLAY_BUMP, WorldState.data.uid);
 		let rmi = this.findRoomIndex(startrmi !== undefined ? startrmi : START_ROOM_NAME);
 		if (rmi < 0 || this.rooms[rmi].text === null) {
 			const fallback = info.startroomi !== undefined ? info.startroomi : 0;
@@ -432,8 +435,8 @@ class World {
 		if (this.curroom === null || this.curroom.layers === null) return;
 
 		if (this.guy === null) this.placeStandInGuy();
-		Hooks.todo("loading the player's saved state and inventory");
 		const guy = this.guy;
+		WorldState.restorePlayer(guy);
 		const dropLyr = drop !== undefined ? this.findLayer(drop.layer) : undefined;
 		if (dropLyr !== undefined && !Array.isArray(dropLyr) && !dropLyr.disabled) {
 			if (guy.mylayer !== dropLyr) this.layerInsert(dropLyr, guy);
@@ -452,15 +455,17 @@ class World {
 		this.last_cp = { x: this.guy.x, y: this.guy.y };
 	}
 
-	// What follows entering a room with the player in it, once they are in their area: the camera
-	// takes the room's size, top down players are lifted onto what they stand on, and the camera
-	// jumps to them.
+	// What follows entering a room with the player in it, once they are in their area: what they
+	// hold comes into their layer, the camera takes the room's size, top down players are lifted
+	// onto what they stand on, and the camera jumps to them.
 	settleGuy() {
 		const cam = this.cam;
 		const guy = this.guy;
 		// the original takes the size from the room the editor had open, the start room
 		cam.curw = this.curroom.wd;
 		cam.curh = this.curroom.wd * 9 / 16;
+		// what they hold is where they are
+		guy.inv.gather();
 
 		if (guy.ch_topd) {
 			guy.calcOnFloorAtWallTopd();
@@ -509,19 +514,28 @@ class World {
 
 	// A port of the original's world clearing, which it runs when play ends: every room's layers
 	// and everything in them destroyed, the shared system layers dropped, the lists of names,
-	// groups, object settings and what scripts remembered emptied, and the player forgotten.
+	// groups and object settings emptied, and the player forgotten.
+	// The world save is brought up to date first, and what scripts remembered stays, as does
+	// everything the save holds, so the world starts again with it laid back on.
 	// The rooms themselves stay listed with their files so any of them can be built again. The
 	// world's script and goal files are fixed data, so they stay loaded instead of being read again.
 	clearWorld() {
+		WorldState.capture();
 		this.guy = null;
 		// a screen over play goes with the world it showed
 		Screens.forget();
 		for (const rm of this.rooms) this.dropRoom(rm);
 		// whatever was left in no layer, such as masks and objects that never run
-		for (const name of Object.keys(this.allObjects)) {
-			const obj = this.allObjects[name];
-			if (obj instanceof oBaseObject) obj.destroy();
-			else this.forgetObject(obj);
+		const wasTearingDown = this.tearingDown;
+		this.tearingDown = true;
+		try {
+			for (const name of Object.keys(this.allObjects)) {
+				const obj = this.allObjects[name];
+				if (obj instanceof oBaseObject) obj.destroy();
+				else this.forgetObject(obj);
+			}
+		} finally {
+			this.tearingDown = wasTearingDown;
 		}
 		this.instances.length = 0;
 		rebuildCollisionGrid(this);
@@ -529,8 +543,6 @@ class World {
 		this.allObjects = Object.create(null);
 		this.obj_groups = Object.create(null);
 		this.object_defs = {};
-		this.gameState = {};
-		this.objState = {};
 		this.cur_areas_inview.length = 0;
 		this.popupLayer = null;
 		this.popupHdLayer = null;
@@ -551,11 +563,17 @@ class World {
 	dropRoom(rm) {
 		if (rm.layers !== null) {
 			rm.teardown();
-			for (const lyr of rm.layers) {
-				for (const obj of lyr.lsprites.slice()) {
-					if (obj instanceof oBaseObject) obj.destroy();
-					else this.forgetObject(obj);
+			const wasTearingDown = this.tearingDown;
+			this.tearingDown = true;
+			try {
+				for (const lyr of rm.layers) {
+					for (const obj of lyr.lsprites.slice()) {
+						if (obj instanceof oBaseObject) obj.destroy();
+						else this.forgetObject(obj);
+					}
 				}
+			} finally {
+				this.tearingDown = wasTearingDown;
 			}
 			for (const name of Object.keys(this.obj_groups)) {
 				const gp = this.obj_groups[name];
@@ -582,6 +600,19 @@ class World {
 		if (rmi < 0 || this.rooms[rmi].text === null) return false;
 		this.clearWorld();
 		this.start(rmi, drop);
+		return this.curroom !== null && this.curroom.layers !== null;
+	}
+
+	// Starts the current room again as a restart does, but with the parts of the world save asked
+	// for cleared first: the loose items, the inventories and the states. Everything else about the
+	// world carries over as it was. The live world is taken into the save before the clearing, so
+	// what is not asked for is kept as it is now. Gives back whether the room came up.
+	resetWorldState(parts) {
+		if (this.curroom === null) return false;
+		const rmi = this.curroomi;
+		this.clearWorld();
+		WorldState.clear(parts);
+		this.start(rmi);
 		return this.curroom !== null && this.curroom.layers !== null;
 	}
 
@@ -633,10 +664,14 @@ class World {
 	// defaults, the config laid on, joining the frame in creation order, put in a layer when one is
 	// given, then set up. A name asked for is made unique. While a room places its own objects their
 	// setup waits, since the room runs it once everything exists.
-	createObject(cls, cfg, layer, idx) {
+	// Saved values, from the world save, are laid on after the config and after its saved fields
+	// have noted where they started, and before the setup.
+	createObject(cls, cfg, layer, idx, saved) {
 		if (typeof cls === "string") cls = objectType(cls);
 		const obj = new cls();
 		obj.configure(cfg === undefined ? {} : cfg);
+		WorldState.noteBase(obj);
+		if (saved !== undefined) Object.assign(obj, saved);
 		if (obj.name !== undefined) obj.name = this.uniqueName(obj.name);
 		this.instances.push(obj);
 		trackCollision(obj);
@@ -670,12 +705,10 @@ class World {
 		unfileCollision(o);
 	}
 
-	// Makes this character the one the player controls and the camera follows.
+	// Makes this character the one the player controls and the camera follows. When it takes over
+	// from another, it takes the inventory and the status along, whatever kind of character each is.
 	setCharAsGuy(newguy) {
-		if (this.guy && this.guy !== newguy) {
-			Hooks.todo("copying state between player characters");
-			newguy.inv.inv_list = this.guy.inv.inv_list;
-		}
+		if (this.guy && this.guy !== newguy) newguy.inv.takeOver(this.guy.inv);
 		// forces the sprite to be picked again
 		newguy.drawSprite = null;
 		this.guy = newguy;
@@ -961,9 +994,16 @@ class World {
 	// Builds a room in the original's order: its areas, every layer and its things, then every
 	// object's own setup, then the layers saved as switched off, then masks, then layers
 	// regrouped by area, then the system layers on top, then the room's own setup block, then its setup.
+	// The world save is brought up to date first, so it knows what was moved or picked up in the
+	// rooms already built. As the room's things are placed the save is laid on them: what is held,
+	// used up or left in another room is not made, saved fields are laid on, and what was left in
+	// this room goes where it was left. Once all the layers exist, the things that hold items are
+	// given what they held, and items left here from elsewhere are made. All of it comes before any
+	// object's own setup.
 	loadRoom(rmi) {
 		const rm = this.rooms[rmi];
 		if (rm.text === null) return;
+		WorldState.capture();
 		rm.textNewer = false;
 		const smap = this.parseRoom(rm.text);
 		this.loadObjectDefs(rm);
@@ -1007,6 +1047,10 @@ class World {
 		}
 
 		this.placingRoom = true;
+		const held = WorldState.heldNames();
+		const placedNames = new Set();
+		const leftMoves = [];
+		const holders = [];
 		for (const laymap of smap.layers) {
 			let lyr;
 			// a name starting with a caret adds to the layer before it
@@ -1033,6 +1077,9 @@ class World {
 				const oname = spri.name;
 
 				let cls = spri.isobj !== undefined ? objectType(spri.isobj) : undefined;
+				// held, used up or left in another room, so this room does not make it
+				const left = cls !== undefined ? WorldState.placement(held, oname, rm.name) : undefined;
+				if (left === "absent") continue;
 				let spi = Sprites.exists(spri.spi) ? spri.spi : "sNoSprite";
 				if (spri.isobj !== undefined && cls === undefined) {
 					console.log("unknown object type " + spri.isobj + ", placed as a plain picture");
@@ -1078,7 +1125,9 @@ class World {
 				} else {
 					obj = new lpSprite(cfg);
 				}
-				Hooks.todo("saved object states");
+				WorldState.applyPlaced(obj, rm.name, left, leftMoves);
+				placedNames.add(obj.name);
+				if (WorldState.isHolder(obj)) holders.push(obj);
 
 				if (spri.groups !== undefined) {
 					obj.groups = spri.groups.map((gname) => {
@@ -1117,6 +1166,14 @@ class World {
 				}
 			}
 		}
+
+		for (const mv of leftMoves) {
+			const lyr = layers.find((l) => l.name === mv.layer);
+			if (lyr === undefined) console.log("the layer " + mv.layer + " an item was left in is not in room " + rm.name);
+			else this.layerInsert(lyr, mv.obj);
+		}
+		WorldState.spawnLoose(rm.name, layers, placedNames);
+		for (const holder of holders) WorldState.restoreHolder(holder);
 
 		this.placingRoom = false;
 
@@ -1325,6 +1382,8 @@ class World {
 
 		this.placeCarryOver();
 		this.findAndGotoAreaAtGuy();
+		// what they hold goes with them into the area they ended in
+		guy.inv.gather();
 
 		let gox = guy.x;
 		let goy = guy.y;

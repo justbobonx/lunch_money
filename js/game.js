@@ -8,9 +8,9 @@ const MAX_CATCHUP_STEPS = 2;
 // every file read asks the server whether it changed, so edits show without clearing the cache
 const FILE_FETCH_CACHE = "no-cache";
 
-// The saved game, kept in the browser: the room and the player's spot, layer and facing.
-// The key it is kept under, and how many updates pass between saves. It is also saved when the room
-// changes and when the page closes.
+// The saved game, kept in the browser: the room and the player's spot, layer and facing, and the
+// world save with it. The key it is kept under, and how many updates pass between saves. It is
+// also saved when the room changes and when the page closes.
 const SAVE_KEY = "lunch_money_save";
 const SAVE_EVERY_UPDATES = 300;
 // adding this to the page address clears the save and neither reads nor writes it that visit
@@ -33,6 +33,7 @@ const LOADING_BAR_H = 8;
 // With control (or command): restart the room fresh with the player alive at its start spot, from
 // the room as read before or, with shift too, from its file read again,
 // bring the player back alive where they stand with everything else about them reset,
+// open the reset panel, which clears the parts of the world save that are ticked,
 // switch scanlines, and switch pixel perfect scaling against the smooth fit to the window.
 // The weather key switches the weather on and off, with shift it steps to the next kind and turns
 // it on. The original used W, but the browser keeps control W (and with shift) to close the tab
@@ -42,6 +43,7 @@ const DEBUG_KEY_OVERLAY = "Tab";
 const DEBUG_KEY_HELP = "Backspace";
 const DEBUG_KEY_RESTART_ROOM = "KeyR";
 const DEBUG_KEY_REVIVE_PLAYER = "KeyE";
+const DEBUG_KEY_RESET_PANEL = "Backspace";
 const DEBUG_KEY_SCANLINES = "KeyF";
 const DEBUG_KEY_PIXEL_PERFECT = "KeyS";
 const DEBUG_KEY_WEATHER = "KeyG";
@@ -193,7 +195,9 @@ const Loading = {
 // The saved game: the room, the player's spot, layer and facing, and whether each of the room's
 // layers is switched on, so the player comes back in a layer that runs. Every layer is kept, not
 // just those that differ from the room file, since starting a room already switches off the areas
-// away from where the player starts. Nothing is saved while the player is dead, so a restore never puts them back in the middle
+// away from where the player starts. The world save goes in with it: the game and object states,
+// saved fields, loose items, inventories and the player's status, which come back as rooms are
+// built. Nothing is saved while the player is dead, so a restore never puts them back in the middle
 // of a pit. A browser that will not keep data just means nothing is saved.
 const Save = {
 	enabled: true,
@@ -241,11 +245,18 @@ const Save = {
 		};
 	},
 
+	// Writes the position and the world save, the world save brought up to date first.
 	write() {
 		if (!this.enabled) return;
 		const sv = this.snapshot();
 		if (sv === null) return;
+		WorldState.saveInto(sv);
 		try { localStorage.setItem(SAVE_KEY, JSON.stringify(sv)); } catch (e) { /* nothing kept */ }
+	},
+
+	// Takes the save out of the browser's keeping.
+	clear() {
+		try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* nothing kept */ }
 	},
 
 	// Back to where a save was taken, in the room just started, unless that is not the save's room,
@@ -318,6 +329,15 @@ const DEBUG_KEYS = [
 				if (o instanceof oFxParticler) o.particles.length = 0;
 			}
 			Save.write();
+		}
+	},
+	{
+		codes: [DEBUG_KEY_RESET_PANEL], ctrl: true, keys: "ctrl Backspace", label: "reset world save panel",
+		// opens the panel that clears parts of the world save, or closes it; not over the room picker
+		act: () => {
+			if (game.curroom === null || roomPicker.open) return;
+			if (resetPanel.open) resetPanel.close();
+			else resetPanel.show();
 		}
 	},
 	{
@@ -442,10 +462,11 @@ const Debug = {
 	},
 
 	// Hides the mouse pointer over the whole page, black bars included, unless the debug overlay is
-	// on or the room picker is up. Called at start, when a kept switch flips, and when the picker
-	// opens or closes.
+	// on or the room picker or the reset panel is up. Called at start, when a kept switch flips, and
+	// when either opens or closes.
 	showCursor() {
-		document.body.style.cursor = (game.drawStats || roomPicker.open) ? PLAYER_CURSOR_SHOWN : PLAYER_CURSOR_HIDDEN;
+		const shown = game.drawStats || roomPicker.open || resetPanel.open;
+		document.body.style.cursor = shown ? PLAYER_CURSOR_SHOWN : PLAYER_CURSOR_HIDDEN;
 	}
 };
 
@@ -470,6 +491,7 @@ const Shell = {
 		Sound.listenForMasterKeys(window);
 		Save.attach(window);
 		roomPicker.attach(canvas);
+		resetPanel.attach(canvas);
 
 		const readText = (path) => fetch(path, { cache: FILE_FETCH_CACHE }).then((r) => {
 			if (!r.ok) throw new Error(path + " " + r.status);
@@ -503,6 +525,7 @@ const Shell = {
 		// the usual way.
 		const params = new URLSearchParams(location.search);
 		const saved = Save.read();
+		WorldState.load(saved);
 		let startName = params.has(LINK_ROOM_PARAM) ? params.get(LINK_ROOM_PARAM) : undefined;
 		if (startName === undefined && saved !== null) startName = saved.room;
 		const dropx = parseFloat(params.get(LINK_X_PARAM));
@@ -528,15 +551,15 @@ const Shell = {
 		const stepMs = 1000 / GAME_FPS;
 		const tick = (now) => {
 			// sound holds still with play and with the room picker
-			Sound.setPaused(game.simPaused || roomPicker.open);
+			Sound.setPaused(game.simPaused || roomPicker.open || resetPanel.open);
 			if (this.lastTime === 0) this.lastTime = now;
 			this.acc += now - this.lastTime;
 			this.lastTime = now;
 			let steps = 0;
 			while (this.acc >= stepMs && steps < MAX_CATCHUP_STEPS) {
-				// the room picker pauses the game while it is up
+				// the reset panel and the room picker pause the game while they are up
 				Debug.update();
-				if (roomPicker.update()) {
+				if (resetPanel.update() && roomPicker.update()) {
 					game.step();
 					Save.update();
 				}
@@ -550,6 +573,7 @@ const Shell = {
 				Draw.frameSteps = steps;
 				game.draw();
 				roomPicker.draw();
+				resetPanel.draw();
 			}
 			requestAnimationFrame(tick);
 		};

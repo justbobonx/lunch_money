@@ -23,6 +23,13 @@ const CHAR_FLOAT_FADE = -0.004;
 const CHAR_FLOAT_LIFETIME = [180, 300];
 const INV_DROP_PUSH = 0.3;
 const INV_DROP_LIFT = 0.2;
+// How the world save treats an object nobody holds. Whatever is held in an inventory always stays
+// with its holder, whatever its tier. The tiers: respawn, the usual, goes back to its spot in its
+// room when the world is loaded again; persistent keeps where it was left, with its saved fields,
+// and stays gone once used up; disposable is not kept at all.
+const PERSIST_RESPAWN = "respawn";
+const PERSIST_PERSISTENT = "persistent";
+const PERSIST_DISPOSABLE = "disposable";
 // The quick pick wheel: updates the item button is held before it opens, the distance between
 // slots, the row's nudge left and height over the owner, the squeezed item's size, the on or off
 // light's place in a slot, and the pointer's height.
@@ -355,6 +362,36 @@ class Inventory {
 		return this.inv_list.length;
 	}
 
+	// Takes over everything another inventory holds, as when the player changes to another
+	// character: the items in their order and places, which one is in hand and which was before it,
+	// all now held by our owner, who also takes the other's status. The other is left empty handed.
+	// The list is kept as the same list the owner reads it by.
+	takeOver(other) {
+		this.inv_list = other.inv_list;
+		if (this.owner.inv_list !== undefined) this.owner.inv_list = this.inv_list;
+		this.cur_held_i = other.cur_held_i;
+		this.last_held_i = other.last_held_i;
+		this.owner.carrying = other.owner.carrying;
+		for (const item of this.inv_list) item.carriedBy = this.owner;
+		if (other.owner.status !== undefined) this.owner.status = other.owner.status;
+
+		other.inv_list = [];
+		if (other.owner.inv_list !== undefined) other.owner.inv_list = other.inv_list;
+		other.cur_held_i = -1;
+		other.last_held_i = -1;
+		other.owner.carrying = null;
+	}
+
+	// Brings every item that is in play into the owner's layer, where the owner is now, so held
+	// things run and show with them. Items kept out of play are left where they are.
+	gather() {
+		const lyr = this.owner.mylayer;
+		if (this.stows || !lyr) return;
+		for (const item of this.inv_list) {
+			if (item.mylayer !== lyr) game.layerInsert(lyr, item);
+		}
+	}
+
 	// Empties it for good: every item is destroyed. Unlike the original, the hand empties too.
 	clear() {
 		this.put_away_held();
@@ -479,6 +516,8 @@ class oBaseObject {
 		this.dmi = null;
 		// comes along when the player changes rooms
 		this.persistent = false;
+		// what the world save does with it when nobody holds it, one of the tiers above
+		this.persist = PERSIST_RESPAWN;
 		// on only while its room, its layer and the object itself are all switched on; off, it
 		// neither runs nor collides. Only the world sets it.
 		this.active = true;
@@ -574,8 +613,10 @@ class oBaseObject {
 	}
 
 	// Gone for good: out of its layer, its name and the frame. Anything that owns other objects
-	// destroys them here too, after this base. Destroying twice does nothing.
+	// destroys them here too, after this base. Destroying twice does nothing. A persistent one used
+	// up during play is remembered as gone by the world save.
 	destroy() {
+		WorldState.noteDestroyed(this);
 		game.forgetObject(this);
 	}
 

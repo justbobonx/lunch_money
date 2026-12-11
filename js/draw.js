@@ -935,7 +935,7 @@ const Draw = {
 
 		// The mouse is found on every layer by the same stretch and scroll the layer draws with,
 		// so parallax layers line up. Its spot on each layer is kept for the area test after.
-		const inspecting = g.drawStats && Input.mouseIn && !roomPicker.open;
+		const inspecting = g.drawStats && Input.mouseIn && !roomPicker.open && !resetPanel.open;
 		const hits = [];
 		const mouseOnLayer = new Map();
 
