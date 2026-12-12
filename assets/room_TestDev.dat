@@ -2,7 +2,7 @@
 	"layer_groups":{
 		
 	},
-	"camy":469,
+	"camy":122.927497,
 	"camw":288,
 	"roomw":320,
 	"bd_color":"000000",
@@ -5967,5 +5967,5 @@
 	"last_sp_flt":"dog",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":1299
+	"camx":151
 }

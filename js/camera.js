@@ -37,6 +37,12 @@ const CAM_BRAKE = 0.4;
 const CAM_ON_ME_PAN_TIME = 50;
 const CAM_ON_ME_BACK_TIME = 20;
 
+// how many overlapping camera boxes one push out resolves before stopping
+const CAM_PUSH_OUT_PASSES = 8;
+
+// the debug line drawn when the camera is pushed out of a camera box
+const CAM_PUSH_OUT_COLOR = "#ff22ff";
+
 class oCamera extends oBaseObject {
 	constructor() {
 		super();
@@ -266,6 +272,8 @@ class oCamera extends oBaseObject {
 		let movey = 0;
 		// only following a real character, with no pan, jump or zoom, moves like a mover
 		let following = false;
+		// a jump onto a real character still gets pushed out of camera boxes on the same frame
+		let jumped = false;
 		// where a directed frame puts the camera, with no box checks
 		let placex = null;
 		let placey = null;
@@ -301,6 +309,7 @@ class oCamera extends oBaseObject {
 					placey = foly;
 					this.idealx = folx;
 					this.idealy = foly;
+					jumped = !zooming && this.follow !== this.staticCam;
 				} else {
 					const lastx = this.idealx;
 					const lasty = this.idealy;
@@ -338,6 +347,7 @@ class oCamera extends oBaseObject {
 				this.x = Math.round(placex);
 				this.y = Math.round(placey);
 			}
+			if (jumped) this.pushedOutOfCamBoxes();
 		}
 
 		this.scrox = Math.floor(this.x - this.cx);
@@ -371,36 +381,33 @@ class oCamera extends oBaseObject {
 		return { x: tetherx * scale, y: tethery * scale };
 	}
 
-	// Steps the camera out of a camera box it was left inside, by a script or a jump, one pixel at a
-	// time as objects are stepped out of one: away from the box's middle, sideways before up or
-	// down, a further pixel each round, and the other way round if that way is shut. The view is as
-	// big as the room's own screen, so it is not stepped diagonally as an object is.
+	// Pushes the camera out of any camera boxes it landed inside, resolving one overlapping box
+	// at a time along its shortest single axis so tight corridors and corners never kick it off
+	// screen or bounce it into an opposite wall.
 	pushedOutOfCamBoxes() {
-		const box = this.instancePlace(this.x, this.y, oCamBox);
-		if (box === null) return;
+		const ox = this.x;
+		const oy = this.y;
+		for (let pass = 0; pass < CAM_PUSH_OUT_PASSES; pass++) {
+			const box = this.instancePlace(this.x, this.y, oCamBox);
+			if (box === null) break;
 
-		let xi = sign(this.sprite_cx() - box.sprite_cx());
-		let yi = sign(this.sprite_cy() - box.sprite_cy());
-		// dead centre, just go up
-		if (xi === 0 && yi === 0) yi = -1;
-		if (xi === 0) xi = 1;
-		if (yi === 0) yi = 1;
+			// inclusive pixel bounds need one pixel past the box edge to clear it
+			const pushLeft = (box.bbox_left - 1) - this.bbox_right;
+			const pushRight = (box.bbox_right + 1) - this.bbox_left;
+			const pushUp = (box.bbox_top - 1) - this.bbox_bottom;
+			const pushDown = (box.bbox_bottom + 1) - this.bbox_top;
 
-		for (let tries = 1; tries < PUSH_OUT_SAFETY_LIMIT; tries++) {
-			const ways = [
-				{ x: xi * tries, y: 0 }, { x: 0, y: yi * tries },
-				{ x: -xi * tries, y: 0 }, { x: 0, y: -yi * tries }
-			];
-			for (const way of ways) {
-				if (this.instancePlace(this.x + way.x, this.y + way.y, oCamBox) !== null) continue;
-				Debug.line(this.x, this.y, this.x + way.x, this.y + way.y, "#ff22ff");
-				this.x += way.x;
-				this.y += way.y;
-				this.rx = 0;
-				this.ry = 0;
-				this.catchup = 0;
-				return;
-			}
+			const dx = Math.abs(pushLeft) < Math.abs(pushRight) ? pushLeft : pushRight;
+			const dy = Math.abs(pushUp) < Math.abs(pushDown) ? pushUp : pushDown;
+
+			if (Math.abs(dx) <= Math.abs(dy)) this.x += dx;
+			else this.y += dy;
+		}
+		if (this.x !== ox || this.y !== oy) {
+			Debug.line(ox, oy, this.x, this.y, CAM_PUSH_OUT_COLOR);
+			this.rx = 0;
+			this.ry = 0;
+			this.catchup = 0;
 		}
 	}
 

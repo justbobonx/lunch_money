@@ -2,12 +2,12 @@
 	"layer_groups":{
 		
 	},
-	"camy":-0.572062,
-	"camw":288,
+	"camy":111.19538,
+	"camw":128,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":180,
+	"camh":80,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -1466,7 +1466,7 @@
 				"y_sc":7.5,
 				"x_sc":2.5,
 				"isobj":"oEmptyObject",
-				"y":165,
+				"y":164,
 				"spi":"sBlankGr",
 				"name":"ofm_bt_start_spot"
 			},{
@@ -1705,7 +1705,7 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"2",
+	"curlyri":"3",
 	"last_ob_flt":"bee",
 	"last_sp_flt":"bee",
 	"autogen_boundry_layers":null,
@@ -1715,5 +1715,5 @@
 			[ "exec_obj", "bt_the_hive", "reset" ],			
 		]		
 	}«,
-	"camx":-50.243902
+	"camx":64.579627
 }
