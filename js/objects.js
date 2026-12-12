@@ -1626,13 +1626,14 @@ class oChar extends oActor {
 			// an item can ask to be let go after its use; the original only cut it loose, leaving it
 			// hidden, without a mask and still in the inventory
 			if (this.con.iBtnX) {
-				if ((this.carrying || this).use(this) === "drop") this.inv.drop_held();
+				if (this.carrying.use(this) === "drop") this.inv.drop_held();
 			}
-			if (this.con.iBtnXd) {
-				(this.carrying || this).use_c(this);
+			// using it may have let it go, so check it is still held before the held and released uses
+			if (this.con.iBtnXd && this.carrying) {
+				this.carrying.use_c(this);
 			}
-			if (this.con.iBtnXr) {
-				(this.carrying || this).use_r(this);
+			if (this.con.iBtnXr && this.carrying) {
+				this.carrying.use_r(this);
 			}
 		} else if (this.lookObjs.length > 0) {
 			// only the one thing in view is acted on, the one drawn with the outline, and not when

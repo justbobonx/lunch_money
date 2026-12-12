@@ -1029,16 +1029,16 @@ const Draw = {
 					if (grp.bd_sprite === null) continue;
 					const bnd = grp.bounds;
 					const spw = grp.sp_w;
+					const sph = grp.sp_h;
 					const sprii = (g.frames * grp.sp_spd) % grp.sp_fnum;
 					const dx = Math.max(this.curdrawoffx, bnd.bbox_left);
 					const dy = Math.max(this.curdrawoffy, bnd.bbox_top);
 					const ox = ((dx % spw) + spw) % spw;
-					const oy = ((dy % spw) + spw) % spw;
+					const oy = ((dy % sph) + sph) % sph;
 					const tw = Math.min(lyrw, bnd.bbox_right - dx);
 					const th = Math.min(lyrh, bnd.bbox_bottom - dy);
-					// the original steps down by the width as well, so backdrops are meant to be square
 					for (let j = -ox; j < tw; j += spw) {
-						for (let k = -oy; k < th; k += spw) {
+						for (let k = -oy; k < th; k += sph) {
 							this.spriteExt(grp.bd_sprite, sprii, dx + j, dy + k, 1, 1, 0, NO_TINT, 1);
 						}
 					}

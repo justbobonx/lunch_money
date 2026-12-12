@@ -1064,6 +1064,7 @@ class World {
 			grp.bd_sprite = (grp.bd_sprite !== undefined && Sprites.exists(grp.bd_sprite)) ? grp.bd_sprite : null;
 			const rec = grp.bd_sprite !== null ? Sprites.get(grp.bd_sprite) : null;
 			grp.sp_w = rec ? rec.w : -1;
+			grp.sp_h = rec ? rec.h : -1;
 			grp.sp_fnum = rec ? rec.frameCount : -1;
 			grp.sp_spd = rec ? rec.imageSpeed : 0;
 			if (typeof grp.grp_init === "string") {
@@ -1594,11 +1595,10 @@ class World {
 	}
 
 	// Shown until a button moves it on, with the player's controls off meanwhile. Picked choices
-	// run as part of the script it belongs to, which is told when it is done. Kept from the
-	// original: offsets are not used, it always sits at the usual spot above the sayer. Gives back
-	// the message, or nothing when nothing was said.
-	sayWait(who, text, choices, script, onDone) {
-		const msg = this.popMessage(who, text, undefined, undefined, { fadetime: 0, drawbg: true });
+	// run as part of the script it belongs to, which is told when it is done. Offsets left out use
+	// the usual spot above the sayer. Gives back the message, or nothing when nothing was said.
+	sayWait(who, text, offx, offy, choices, script, onDone) {
+		const msg = this.popMessage(who, text, offx, offy, { fadetime: 0, drawbg: true });
 		if (msg === undefined) return undefined;
 		msg.conwasoff = this.controller.conOff;
 		this.controller.conOff = true;

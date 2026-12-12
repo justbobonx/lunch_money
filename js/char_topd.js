@@ -14,6 +14,9 @@ const TOPD_IDLE_FACE_DOWN_FRAMES = 600;
 // a climb jump straight up gets this much extra hop
 const TOPD_LADDER_JUMP_BOOST = 0.7;
 
+// letting go of jump before this many updates cuts the hop short
+const TOPD_SHORT_JUMP_FRAMES = 7;
+
 // above this move speed the run sprite is used instead of the walk
 const TOPD_RUN_SPRITE_SPEED = 1.4;
 
@@ -291,9 +294,9 @@ class oCharTopd extends oChar {
 		this.pushedByObjects();
 		this.calcOnFloorAtWallTopd();
 
-		// a held item can take over the controls, with nothing held this reads our own setting
-		if ((this.carrying || this).over_con !== false) {
-			(this.carrying || this).over_con(this.con, this);
+		// a held item can take over the controls
+		if (this.carrying && this.carrying.over_con !== false) {
+			this.carrying.over_con(this.con, this);
 		}
 
 		this.charActOnObjs();
@@ -566,8 +569,11 @@ class oCharTopd extends oChar {
 				this.diving = 0;
 			}
 		}
-		// the short jump pull back is switched off in the original, only the count resets
+		// letting go early takes some of the hop back, pulling down since up is positive here
 		if (this.jumping && !this.con.iBtnAd) {
+			if (this.jumping < TOPD_SHORT_JUMP_FRAMES) {
+				this.zspd -= this.jumph / 2 - (this.jumping * this.grav);
+			}
 			this.jumping = 0;
 		}
 
@@ -575,8 +581,7 @@ class oCharTopd extends oChar {
 		this.xmoving = this.con.iLeft || this.con.iRight;
 		this.ymoving = this.con.iUp || this.con.iDown;
 		this.moving = this.xmoving || this.ymoving;
-		// opposite speeds on the two axes also count as stopped, as in the original
-		this.spdis0 = this.xspd + this.yspd === 0;
+		this.spdis0 = this.xspd === 0 && this.yspd === 0;
 
 		// face along whichever stick axis leans more
 		if (!this.hit && !this.lockface && this.rolling === 0 && !this.diving && !this.sliding) {

@@ -321,10 +321,9 @@ class oCharSide extends oChar {
 
 		const landed = !this.onFloorL && this.onFloor;
 
-		// A held item can take over the controls. With nothing held the original read
-		// the player's own setting here, which is always off.
-		if ((this.carrying || this).over_con !== false) {
-			(this.carrying || this).over_con(this.con, this);
+		// A held item can take over the controls.
+		if (this.carrying && this.carrying.over_con !== false) {
+			this.carrying.over_con(this.con, this);
 		}
 
 		this.charActOnObjs();
@@ -591,9 +590,10 @@ class oCharSide extends oChar {
 				this.xspd = sign(this.xspd) * Math.max(Math.abs(this.xspd) - slow, 0);
 			}
 
-			// Hard stop when standing with nothing pressed. The check reads the speed from
-			// before friction, so it only fires when we were at exactly running speed.
-			if (this.onFloor && overspeed === 0 && !this.con.iLeft && !this.con.iRight) {
+			// Hard stop when standing with nothing pressed, as long as we are not above running
+			// speed. The check reads the speed from before friction, so anything faster still
+			// slows down by friction instead of being cut to a stop.
+			if (this.onFloor && overspeed <= 0 && !this.con.iLeft && !this.con.iRight) {
 				this.xspd = 0;
 				this.rx = 0;
 			}

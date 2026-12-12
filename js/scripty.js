@@ -219,10 +219,10 @@ const ScriptOps = {
 	},
 
 	// Shown until a button moves it on, with the player's controls off meanwhile, and waited on.
-	// Picked choices run as part of this script. Kept from the original: the offsets it is given
-	// are not used, it always sits at the usual spot above the sayer.
+	// Picked choices run as part of this script. Offsets left out use the usual spot above the sayer.
 	sayWfB(ca) {
 		const msg = game.sayWait(scriptLookup(ca.length > 2 ? ca[2] : this.actor, this.actor, this.trigger), ca[1],
+			scriptSaySlot(ca, 3, undefined), scriptSaySlot(ca, 4, undefined),
 			ca.length > 5 ? ca[5] : undefined, this, () => this.unpause());
 		if (msg === undefined) {
 			this.nexta = true;
@@ -599,13 +599,16 @@ const ScriptOps = {
 	},
 
 	// Shows one level of the player's area. The level can come from the script's named values
-	// with an at sign, or the game's with a dollar sign. Kept from the original: while that value
-	// is missing this holds, trying again each update.
+	// with an at sign, or the game's with a dollar sign. A missing value is logged and skipped.
 	enter_area_level(ca) {
 		let lvl = ca[1];
 		if (typeof lvl === "string" && lvl.charAt(0) === "@") lvl = this.temps[lvl.substring(1)];
 		else if (typeof lvl === "string" && lvl.charAt(0) === "$") lvl = game.gameState[lvl.substring(1)];
-		if (lvl === undefined) return;
+		if (lvl === undefined) {
+			console.log("scripty: " + JSON.stringify(ca) + " has no level " + ca[1] + ".");
+			this.nexta = true;
+			return;
+		}
 		game.areaSetLevel(lvl);
 		this.nexta = true;
 	},
