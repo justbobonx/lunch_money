@@ -65,8 +65,10 @@ const Movers = {
 		}
 		if (this.onFloor || this.hitFloor) {
 			this.xspd = sign(this.xspd) * Math.max(Math.abs(this.xspd) - this.fric, 0);
-			this.yspd = 0;
-			this.ry = 0;
+			if (this.yspd > 0 || (this.hitFloor && !this.onFloor)) {
+				this.yspd = 0;
+				this.ry = 0;
+			}
 		} else {
 			this.xspd = sign(this.xspd) * Math.max(Math.abs(this.xspd) - this.air_fric, 0);
 			if (this.swimming) {
