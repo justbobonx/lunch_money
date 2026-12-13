@@ -1684,7 +1684,7 @@ class World {
 			script: script,
 			actor: this.lookupInst(who, caller) || null,
 			skippable: !!skippable,
-			skipScript: Array.isArray(skipScript) ? skipScript : -1,
+			skipScript: Array.isArray(skipScript) ? skipScript : null,
 			onDone: done !== undefined ? done : null
 		}, this.etcLayer !== null ? this.etcLayer : undefined);
 		runner.update();

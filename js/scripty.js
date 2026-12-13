@@ -660,7 +660,7 @@ class oScripty extends oBaseObject {
 		this.temps = {};
 		// a button can cut the script short, running the skip script instead
 		this.skippable = false;
-		this.skipScript = -1;
+		this.skipScript = null;
 		this.nexta = false;
 		this.scrExit = false;
 		// called once it finishes

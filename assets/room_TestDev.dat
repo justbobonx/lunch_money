@@ -2,12 +2,12 @@
 	"layer_groups":{
 		
 	},
-	"camy":122.927497,
-	"camw":288,
+	"camy":185,
+	"camw":224,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":180,
+	"camh":140,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -1507,6 +1507,13 @@
 					"y":451,
 					"spi":"sShroom1",
 					"name":"1910BA"
+				},
+				{
+					"x":227,
+					"isobj":"oLadder",
+					"y":388,
+					"spi":"sLadder",
+					"name":"04E1E_11"
 				}
 			],
 			"name":"backgrd"
@@ -5967,5 +5974,5 @@
 	"last_sp_flt":"dog",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":151
+	"camx":816
 }

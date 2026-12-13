@@ -35,7 +35,7 @@ class oShipDoor extends oSolidGr {
 		this.ifr = 0;
 		this.open = false;
 		this.locked = false;
-		this.connected = -1;
+		this.connected = null;
 		this.sensorMask = "s_ship_door_sensor";
 	}
 

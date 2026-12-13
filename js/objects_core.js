@@ -746,14 +746,14 @@ class oLyrDoor extends oIaBgObject {
 		this.ifr = 0;
 		this.open = false;
 		this.locked = false;
-		this.connected = -1;
+		this.connected = null;
 		this.wall_obj = null;
 		this.enter_lyrs = "";
 		this.enter_clyr = "";
 		this.locked_message = "locked";
 		this.conRoom = undefined;
 		this.conRoomEnter = undefined;
-		this.entering = -1;
+		this.entering = null;
 		// for coming in from other rooms
 		this.inTrigger = 0;
 		this.triggered = 0;

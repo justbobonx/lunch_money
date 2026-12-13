@@ -86,7 +86,7 @@ function mixin(cls, addon) {
 	}
 }
 
-// Small seeded generator so runs and recorded traces can be replayed exactly.
+// Small seeded generator for minigames that want repeatable layouts from a seed.
 class Rng {
 	constructor(seed) {
 		this.state = (seed >>> 0) || 1;
@@ -116,4 +116,24 @@ class Rng {
 	}
 }
 
-const rng = new Rng(12345);
+// General random helpers backed by Math.random.
+const rng = {
+	next() {
+		return Math.random();
+	},
+	random(n) {
+		return Math.random() * n;
+	},
+	randomRange(a, b) {
+		return a + Math.random() * (b - a);
+	},
+	irandom(n) {
+		return Math.floor(Math.random() * (n + 1));
+	},
+	irandomRange(a, b) {
+		return a + Math.floor(Math.random() * (b - a + 1));
+	},
+	choose(...vals) {
+		return vals[Math.floor(Math.random() * vals.length)];
+	}
+};

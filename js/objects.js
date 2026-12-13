@@ -195,7 +195,7 @@ class Inventory {
 		// one press down in the wheel asks, a second drops
 		this.inv_ask_drop = 0;
 		// facts about particular spots, for the full inventory screen
-		this.spot_overs = -1;
+		this.spot_overs = null;
 		// the wheel is open, and how long the item button has been held
 		this.in_inv_sel = 0;
 		this.bdown_time = 0;
@@ -898,13 +898,13 @@ class oTrigScript extends oTrigger {
 		this.triggerScript = [["say", "triggered", "actor", 0, -20, 50]];
 		this.skippable = false;
 		this.skipScript = [];
-		this.trigOffScript = -1;
+		this.trigOffScript = null;
 	}
 	on_trigger() {
 		game.runScript(this.triggerScript, this.whotriggered, this.skippable, this.skipScript, undefined, this);
 	}
 	off_trigger() {
-		if (this.trigOffScript !== -1) game.runScript(this.trigOffScript, this.whotriggered, undefined, undefined, undefined, this);
+		if (this.trigOffScript) game.runScript(this.trigOffScript, this.whotriggered, undefined, undefined, undefined, this);
 	}
 }
 
