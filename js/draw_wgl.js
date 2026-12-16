@@ -427,11 +427,20 @@ const LP_SPRITE_DEFAULTS = new lpSprite();
 const LP_SAVED_FIELDS = ["spi", "ifr", "spd", "play_type", "x", "y", "exoffx", "exoffy", "x_sc", "y_sc", "ang", "col", "alpha",
 	"tiledx", "tiledy", "tile_loop"];
 
+// decimal places shown for the camera zoom and view size in the debug overlay
+const OVERLAY_DECIMALS = 2;
+
 const Draw = {
 	// the debug switches, the debug keys set them from what was kept at start
 	pixelPerfect: false,
-	// how many times the normal fit the debug zoom shows the canvas, set by its debug keys
+	// how many times larger the canvas zoom shows the game frame, set by its debug keys
 	debugZoom: 1,
+	// the copy of the finished frame the canvas zoom magnifies from, kept between frames
+	debugZoomTex: null,
+	// how far the middle of the part the canvas zoom magnifies is moved from the frame's middle, in
+	// room view pixels
+	debugPanX: 0,
+	debugPanY: 0,
 	scanlines: false,
 	// the shader settings in use, the defaults with what was kept laid over them
 	shader: null,
@@ -542,11 +551,8 @@ const Draw = {
 		const fit = this.pixelPerfect ? Math.max(1, Math.floor(room)) : room;
 		let scale = this.pixelPerfect ? Math.round(fit * pixelRatio) : Math.floor(fit * pixelRatio + SCALE_SNAP);
 		scale = Math.max(1, scale);
-		// The debug zoom shows the canvas that many times as large, so each game pixel stays the same
-		// block of canvas pixels and the scanlines in them grow with it. The canvas is held in the
-		// middle of the window, so past the window the edges are cropped evenly on both sides.
-		canvas.style.width = (viewW * fit * this.debugZoom) + "px";
-		canvas.style.height = (viewH * fit * this.debugZoom) + "px";
+		canvas.style.width = (viewW * fit) + "px";
+		canvas.style.height = (viewH * fit) + "px";
 		canvas.style.position = "absolute";
 		canvas.style.left = "50%";
 		canvas.style.top = "50%";
@@ -601,6 +607,8 @@ const Draw = {
 				if (t !== undefined) this.remake(t);
 			}
 			this.held = this.held.filter((ref) => ref.deref() !== undefined);
+			// the canvas zoom's copy is made again at its next use, since it has no picture or target to remake
+			this.debugZoomTex = null;
 			this.card = CARD_LIVE;
 			this.fitTargets(canvas);
 		});
@@ -1582,6 +1590,8 @@ const Draw = {
 		const inspecting = g.drawStats && Input.mouseIn && !roomPicker.open && !resetPanel.open;
 		const hits = [];
 		const mouseOnLayer = new Map();
+		// where the mouse is in the frame before the canvas zoom magnified it
+		const mouseAt = this.debugZoomBack(Input.mouseX, Input.mouseY);
 
 		for (const lyr of rm.layers) {
 			// The spotlight goes over the room's own layers, before the first of the shared popup layers
@@ -1668,8 +1678,8 @@ const Draw = {
 				}
 			}
 
-			const mlx = (Input.mouseX - destx) * lyrw / destw + this.curdrawoffx;
-			const mly = (Input.mouseY - desty) * lyrh / desth + this.curdrawoffy;
+			const mlx = (mouseAt.x - destx) * lyrw / destw + this.curdrawoffx;
+			const mly = (mouseAt.y - desty) * lyrh / desth + this.curdrawoffy;
 			mouseOnLayer.set(lyr, { x: mlx, y: mly });
 			const lyrHitsFrom = hits.length;
 
@@ -1795,6 +1805,7 @@ const Draw = {
 		this.curdrawoffy = 0;
 		// a screen over play, such as the inventory, under the debug overlay
 		Screens.draw();
+		this.debugZoomFrame();
 		this.overlay(g);
 
 		// The debug key help over everything, in the overlay's pixels: the keys, what they do, and
@@ -1875,6 +1886,82 @@ const Draw = {
 	},
 
 
+	// The canvas zoom: the middle of the finished frame, scanlines, the GUI layer and screens
+	// included, is copied into its own texture and magnified back over the whole page with hard
+	// pixels, before the debug overlay and key help, so those and what draws after the frame stay
+	// at normal size.
+	debugZoomFrame() {
+		const z = this.debugZoom;
+		if (z === 1) return;
+		const gl = this.gl;
+		this.setTarget(this.screen);
+		this.flush();
+		const w = this.screen.width;
+		const h = this.screen.height;
+		if (this.debugZoomTex === null) {
+			this.debugZoomTex = { tex: this.newTexture(), fb: null, image: null, width: 0, height: 0, flip: true };
+		}
+		const t = this.debugZoomTex;
+		gl.bindTexture(gl.TEXTURE_2D, t.tex);
+		if (t.width !== w || t.height !== h) {
+			// the page has no see-through part, so its copy has none either, or the copy is refused
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, w, h, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
+			t.width = w;
+			t.height = h;
+		}
+		gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+		const sw = w / z;
+		const sh = h / z;
+		this.debugPanClamp();
+		const sx = (this.viewW() / 2 + this.debugPanX) / this.viewW() * w - sw / 2;
+		const sy = (this.viewH() / 2 + this.debugPanY) / this.viewH() * h - sh / 2;
+		// the copy counts from its bottom as the card does, so it is read back flipped
+		this.matrix(1, 0, 0, 1, 0, 0);
+		this.quad(t, sx, sy, sw, sh, 0, 0, w, h, OPAQUE_WHITE, MODE_PICTURE, BLEND_OVER);
+		this.flush();
+	},
+
+	// The spot in the finished frame that shows under a spot on the canvas, in room view pixels,
+	// for the debug mouse inspect while the canvas zoom magnifies the middle of the frame.
+	debugZoomBack(x, y) {
+		const z = this.debugZoom;
+		const viewW = this.viewW();
+		const viewH = this.viewH();
+		return { x: viewW / 2 + this.debugPanX + (x - viewW / 2) / z, y: viewH / 2 + this.debugPanY + (y - viewH / 2) / z };
+	},
+
+	// Keeps the magnified part inside the frame, so it never reaches past the frame's edges. At no
+	// zoom the part is the whole frame, so it sits on the frame's middle again.
+	debugPanClamp() {
+		const z = this.debugZoom;
+		const reachX = this.viewW() / 2 * (1 - 1 / z);
+		const reachY = this.viewH() / 2 * (1 - 1 / z);
+		this.debugPanX = Math.min(Math.max(this.debugPanX, -reachX), reachX);
+		this.debugPanY = Math.min(Math.max(this.debugPanY, -reachY), reachY);
+	},
+
+	// Moves the middle of the magnified part to a move from the frame's middle, kept inside the frame.
+	debugPan(px, py) {
+		this.debugPanX = px;
+		this.debugPanY = py;
+		this.debugPanClamp();
+	},
+
+	// Changes the canvas zoom. With a spot on the canvas, in room view pixels, the frame point under
+	// it stays under it; without one, the middle of what shows stays. Back at no zoom the part sits
+	// on the frame's middle again.
+	debugZoomTo(z, mx, my) {
+		this.debugPanClamp();
+		if (mx !== undefined) {
+			const viewW = this.viewW();
+			const viewH = this.viewH();
+			this.debugPanX += (mx - viewW / 2) * (1 / this.debugZoom - 1 / z);
+			this.debugPanY += (my - viewH / 2) * (1 / this.debugZoom - 1 / z);
+		}
+		this.debugZoom = z;
+		this.debugPanClamp();
+	},
+
 	// The original's overlay: with stats on, frame rate and counts, the player's position, speeds and
 	// state, the camera, and the paths the movers report. With stats off, just the frame rate, faint.
 	overlay(g) {
@@ -1935,7 +2022,9 @@ const Draw = {
 				+ (guy.pushing ? " push" : ""));
 		}
 		const cam = g.cam;
-		lines.push(cam.curzoom + "  " + cam.x + "," + cam.y + "  " + (cam.curw / cam.curzoom) + "," + (cam.curh / cam.curzoom)
+		// zooms in thirds would run to long decimals, so the zoom and the view size are rounded
+		const short = (v) => Number(v.toFixed(OVERLAY_DECIMALS));
+		lines.push(short(cam.curzoom) + "  " + cam.x + "," + cam.y + "  " + short(cam.curw / cam.curzoom) + "," + short(cam.curh / cam.curzoom)
 			+ "  " + cam.curw + "," + cam.curh + "  D:" + this.debugZoom);
 		// the flags row: which renderer is drawing, canvas or webgl
 		lines.push("G:W");

@@ -41,8 +41,14 @@ const LOADING_BAR_H = 8;
 // on a letter nothing else uses in the game or the editor.
 // The renderer key switches between the 2D and the WebGL renderer and reloads the page, as a
 // canvas cannot change its kind of drawing once it has one.
-// The debug zoom keys show the canvas a whole number of times larger than its normal fit, or back
-// down, without touching the camera's zoom, so the scanlines can be checked at bigger pixels.
+// The camera zoom keys ease the camera's zoom to the next level up or down the list, stopping at
+// the ends, over the same number of updates each time, the way scripts zoom the camera.
+// The canvas zoom keys, and the wheel with control held over the canvas, show the game frame
+// larger or smaller by half steps, by magnifying part of it on the canvas itself, so the scanlines
+// grow with the pixels and the debug overlay, key help, room picker and reset panel stay at normal
+// size on top. The wheel zooms toward the mouse, keeping the spot under it in place. Dragging with
+// the middle mouse button moves the magnified part around while zoomed in.
+// Holding either control key shows the mouse pointer for as long as it is held.
 // The spotlight key turns the spotlight on and steps it smaller on each press, then off.
 const DEBUG_KEY_OVERLAY = "Tab";
 const DEBUG_KEY_HELP = "Backspace";
@@ -54,9 +60,25 @@ const DEBUG_KEY_PIXEL_PERFECT = "KeyS";
 const DEBUG_KEY_WEATHER = "KeyK";
 const DEBUG_KEY_RENDERER = "KeyG";
 const DEBUG_KEY_SPOTLIGHT = "KeyL";
-const DEBUG_KEY_ZOOM = "KeyZ";
-// The debug zoom levels, how many times the normal fit the canvas is shown, starting at the first.
-const DEBUG_ZOOM_LEVELS = [1, 2, 3, 4];
+const DEBUG_KEY_CAM_ZOOM = "KeyZ";
+// The camera zoom levels the camera zoom keys step through, starting at one.
+const DEBUG_CAM_ZOOM_LEVELS = [0.25, 1 / 3, 0.5, 2 / 3, 0.75, 1, 1.5, 2, 3, 4];
+// how many updates a camera zoom key takes to ease to its level
+const DEBUG_CAM_ZOOM_FRAMES = 30;
+const DEBUG_KEY_CANVAS_ZOOM_OUT = "Comma";
+const DEBUG_KEY_CANVAS_ZOOM_IN = "Period";
+// The canvas zoom levels, how many times larger the game frame is shown, starting at the first:
+// from one to ten in half steps.
+const DEBUG_CANVAS_ZOOM_LEVELS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+// The middle mouse button, which drags the magnified part around.
+const DEBUG_PAN_BUTTON = 1;
+// The two control keys, either of which shows the mouse pointer while held.
+const DEBUG_CTRL_CODES = ["ControlLeft", "ControlRight"];
+
+// Whether the debug keys, the debug wheel and drag, and the control key showing the pointer are
+// listened for at all. Off for a production build, where the canvas stays unzoomed and the pointer
+// stays hidden as for a player.
+const DEBUG_INPUT_ON = true;
 // The spotlight key turns the spotlight on at the view's diagonal easing down to the first of
 // these radii, each press after eases to the next, over this many updates, and past the last turns
 // it off.
@@ -343,22 +365,43 @@ const DEBUG_KEYS = [
 		}
 	},
 	{
-		codes: [DEBUG_KEY_ZOOM], ctrl: true, shift: false, alt: false, keys: "ctrl Z", label: "debug zoom in",
-		// steps to the next debug zoom level, stopping at the last, and shows the canvas fitted again
+		codes: [DEBUG_KEY_CAM_ZOOM], ctrl: true, shift: false, alt: false, keys: "ctrl Z", label: "camera zoom in",
+		// eases the camera to the first level above the zoom it is heading for, stopping at the last
 		act: () => {
-			const next = Math.min(DEBUG_ZOOM_LEVELS.indexOf(Draw.debugZoom) + 1, DEBUG_ZOOM_LEVELS.length - 1);
-			Draw.debugZoom = DEBUG_ZOOM_LEVELS[next];
-			Shell.fit();
+			const levels = DEBUG_CAM_ZOOM_LEVELS;
+			const next = levels.find((z) => z > game.cam.tarz);
+			game.cam.switchZoom(next !== undefined ? next : levels[levels.length - 1], DEBUG_CAM_ZOOM_FRAMES);
 		}
 	},
 	{
-		codes: [DEBUG_KEY_ZOOM], ctrl: true, shift: false, alt: true, keys: "ctrl alt Z", label: "debug zoom out",
-		// steps to the debug zoom level before, stopping at the first, and shows the canvas fitted again
+		codes: [DEBUG_KEY_CAM_ZOOM], ctrl: true, shift: false, alt: true, keys: "ctrl alt Z", label: "camera zoom out",
+		// eases the camera to the last level below the zoom it is heading for, stopping at the first
 		act: () => {
-			const next = Math.max(DEBUG_ZOOM_LEVELS.indexOf(Draw.debugZoom) - 1, 0);
-			Draw.debugZoom = DEBUG_ZOOM_LEVELS[next];
-			Shell.fit();
+			const below = DEBUG_CAM_ZOOM_LEVELS.filter((z) => z < game.cam.tarz);
+			game.cam.switchZoom(below.length > 0 ? below[below.length - 1] : DEBUG_CAM_ZOOM_LEVELS[0], DEBUG_CAM_ZOOM_FRAMES);
 		}
+	},
+	{
+		codes: [DEBUG_KEY_CANVAS_ZOOM_IN], ctrl: true, shift: false, alt: false, keys: "ctrl .", label: "canvas zoom in",
+		// steps to the next canvas zoom level, stopping at the last, keeping the middle of what shows
+		act: () => { Draw.debugZoomTo(Debug.canvasZoomStep(1)); }
+	},
+	{
+		codes: [DEBUG_KEY_CANVAS_ZOOM_OUT], ctrl: true, shift: false, alt: false, keys: "ctrl ,", label: "canvas zoom out",
+		// steps to the canvas zoom level before, stopping at the first, keeping the middle of what shows
+		act: () => { Draw.debugZoomTo(Debug.canvasZoomStep(-1)); }
+	},
+	{
+		codes: [], ctrl: true, keys: "ctrl wheel", label: "canvas zoom toward mouse",
+		act: () => {}
+	},
+	{
+		codes: [], ctrl: false, keys: "middle drag", label: "move zoomed canvas",
+		act: () => {}
+	},
+	{
+		codes: [], ctrl: false, keys: "ctrl held", label: "show mouse pointer",
+		act: () => {}
 	},
 	{
 		codes: [DEBUG_KEY_HELP], ctrl: false, keys: "Backspace", label: "this help",
@@ -389,8 +432,30 @@ const Debug = {
 	// keys caught on the way down whose release is caught too
 	held: {},
 	helpOpen: false,
+	// whether either control key is held, which shows the mouse pointer
+	ctrlHeld: false,
+	// where the middle mouse button went down and the magnified part's middle then, while it drags
+	panDrag: null,
 
-	// Brings back the switches as they were last left, then listens for the keys.
+	// The canvas zoom level one step up or down from the current one, stopping at the ends.
+	canvasZoomStep(dir) {
+		const levels = DEBUG_CANVAS_ZOOM_LEVELS;
+		if (dir > 0) {
+			const next = levels.find((z) => z > Draw.debugZoom);
+			return next !== undefined ? next : levels[levels.length - 1];
+		}
+		const below = levels.filter((z) => z < Draw.debugZoom);
+		return below.length > 0 ? below[below.length - 1] : levels[0];
+	},
+
+	// A mouse spot on the canvas, in room view pixels.
+	canvasSpot(canvas, e) {
+		const r = canvas.getBoundingClientRect();
+		return { x: (e.clientX - r.left) / r.width * Draw.viewW(), y: (e.clientY - r.top) / r.height * Draw.viewH() };
+	},
+
+	// Brings back the switches as they were last left, then listens for the keys, the wheel, the
+	// middle mouse drag and the control keys.
 	attach(target) {
 		for (const d of DEBUG_KEYS) {
 			if (!d.kept) continue;
@@ -415,6 +480,49 @@ const Debug = {
 			this.held[e.code] = false;
 			e.stopImmediatePropagation();
 		}, true);
+
+		target.addEventListener("keydown", (e) => {
+			if (!DEBUG_CTRL_CODES.includes(e.code) || this.ctrlHeld) return;
+			this.ctrlHeld = true;
+			this.showCursor();
+		});
+		target.addEventListener("keyup", (e) => {
+			if (!DEBUG_CTRL_CODES.includes(e.code)) return;
+			// the other control key may still be held
+			this.ctrlHeld = e.ctrlKey;
+			this.showCursor();
+		});
+		target.addEventListener("blur", () => {
+			this.ctrlHeld = false;
+			this.panDrag = null;
+			this.showCursor();
+		});
+
+		const canvas = Shell.canvas;
+		// the wheel with control held steps the canvas zoom toward the mouse, one level per turn
+		canvas.addEventListener("wheel", (e) => {
+			if (!e.ctrlKey) return;
+			e.preventDefault();
+			if (e.deltaY === 0) return;
+			const at = this.canvasSpot(canvas, e);
+			Draw.debugZoomTo(this.canvasZoomStep(e.deltaY < 0 ? 1 : -1), at.x, at.y);
+		}, { passive: false });
+		// the middle mouse button starts a drag of the magnified part while zoomed in
+		canvas.addEventListener("mousedown", (e) => {
+			if (e.button !== DEBUG_PAN_BUTTON) return;
+			e.preventDefault();
+			if (Draw.debugZoom === 1) return;
+			this.panDrag = { at: this.canvasSpot(canvas, e), px: Draw.debugPanX, py: Draw.debugPanY };
+		});
+		target.addEventListener("mousemove", (e) => {
+			if (this.panDrag === null) return;
+			const at = this.canvasSpot(canvas, e);
+			const z = Draw.debugZoom;
+			Draw.debugPan(this.panDrag.px - (at.x - this.panDrag.at.x) / z, this.panDrag.py - (at.y - this.panDrag.at.y) / z);
+		});
+		target.addEventListener("mouseup", (e) => {
+			if (e.button === DEBUG_PAN_BUTTON) this.panDrag = null;
+		});
 	},
 
 	update() {
@@ -432,10 +540,11 @@ const Debug = {
 	},
 
 	// Hides the mouse pointer over the whole page, black bars included, unless the debug overlay is
-	// on or the room picker or the reset panel is up. Called at start, when a kept switch flips, and
+	// on, the room picker, the reset panel or the shader popup is up, or a control key is held. Called at start, when a kept switch flips, and
 	// when either opens or closes.
 	showCursor() {
-		const shown = game.drawStats || roomPicker.open || resetPanel.open || (typeof ShaderPopup !== "undefined" && ShaderPopup.open);
+		const shown = game.drawStats || roomPicker.open || resetPanel.open || (typeof ShaderPopup !== "undefined" && ShaderPopup.open)
+			|| this.ctrlHeld;
 		document.body.style.cursor = shown ? PLAYER_CURSOR_SHOWN : PLAYER_CURSOR_HIDDEN;
 	}
 };
@@ -453,7 +562,8 @@ const Shell = {
 	async start(canvas) {
 		this.canvas = canvas;
 		// the switches come back first, so the first fit already knows how to scale
-		Debug.attach(window);
+		if (DEBUG_INPUT_ON) Debug.attach(window);
+		else Debug.showCursor();
 		this.fit();
 		window.addEventListener("resize", () => this.fit());
 		Input.attach(window, canvas);
