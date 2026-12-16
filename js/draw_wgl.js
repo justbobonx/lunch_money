@@ -45,6 +45,15 @@ const CRT_BEAM_MIN = 0.05;
 // how steeply the beam fades toward its edges: at the edges of the row, a beam as thick as its row
 // keeps about four fifths of its light, and one half as thick keeps about two fifths
 const CRT_BEAM_FADE = 0.22;
+// how far light and dark bleed across the left and right ends of a bright run along a row, out of a
+// hundred, zero being no bleed at all
+const CRT_SCAN_ENDS = 50;
+// how far the bleed reaches, as a share of a game pixel, when that setting is a hundred; kept small
+// because a longer reach makes the bright runs grow too much
+const CRT_SCAN_END_REACH = 0.15;
+// how wide, as a share of a game pixel, the soft blend is where the bled edge falls
+const CRT_SCAN_END_SOFT = 0.25;
+
 // whether the colour columns are on; they only line up cleanly when a game pixel is a whole
 // number of screen pixels wide, so they start off
 const CRT_PHOSPHOR_ON = false;
@@ -268,6 +277,7 @@ const PRESENT_FRAGMENT_SHADER = [
 	"uniform float uCrt;",
 	"uniform float uRatio;",
 	"uniform float uDepth;",
+	"uniform float uEnds;",
 	"uniform float uPhosphor;",
 	"uniform float uGpp;",
 	"uniform float uPhosphorLow;",
@@ -283,6 +293,50 @@ const PRESENT_FRAGMENT_SHADER = [
 	"	float below = (fromMiddle - 1.0) / halfWidth;",
 	"	float beam = exp(-" + CRT_BEAM_FADE.toFixed(2) + " * min(own * own, min(above * above, below * below)));",
 	"	float row = 1.0 - uDepth * (1.0 - beam);",
+	// At the left and right ends of a bright run along a row, where it meets a darker game pixel,
+	// light and dark bleed across the edge, by an amount that depends on how high in the beam this
+	// spot is. At the beam's middle the bright bleeds out into the dark; toward the beam's top and
+	// bottom the dark bleeds in into the bright, so each end becomes a rounded cap. How far the
+	// bleed reaches grows with the ends setting, up to about a game pixel. The blend eases along a
+	// cosine across a short stretch round the moved edge. The game pixels are read at the middle of
+	// this row.
+	"	vec3 lit = c.rgb;",
+	"	if (uEnds > 0.0) {",
+	"		float col = floor(floor(gl_FragCoord.x) / uRow);",
+	"		float inPix = (floor(gl_FragCoord.x) - col * uRow + 0.5) / uRow;",
+	"		float midY = uHeight - 1.0 - (floor((uHeight - 1.0 - floor(gl_FragCoord.y)) / uRow) + 0.5) * uRow;",
+	"		int last = textureSize(uScene, 0).x - 1;",
+	"		int cy = clamp(int(floor(midY + 0.5)), 0, int(uHeight) - 1);",
+	"		vec3 leftOf = col > 0.0 ? texelFetch(uScene, ivec2(clamp(int(floor((col - 0.5) * uRow)), 0, last), cy), 0).rgb : c.rgb;",
+	"		vec3 rightOf = (col + 1.0) * uRow < float(last + 1) ? texelFetch(uScene, ivec2(clamp(int(floor((col + 1.5) * uRow)), 0, last), cy), 0).rgb : c.rgb;",
+	"		vec3 lumaW = vec3(0.299, 0.587, 0.114);",
+	"		float lum = dot(c.rgb, lumaW);",
+	"		float reach = uEnds * " + CRT_SCAN_END_REACH.toFixed(2) + ";",
+	"		float shift = reach * (2.0 * cos((inRow - 0.5) * 3.14159265) - 1.0);",
+	"		float soft = " + CRT_SCAN_END_SOFT.toFixed(2) + ";",
+	// right edge: positive distance is into the darker side
+	"		float lumR = dot(rightOf, lumaW);",
+	"		float rMix = 0.0;",
+	"		if (lumR < lum) {",
+	"			float t = clamp((inPix - 1.0 - shift) / soft + 0.5, 0.0, 1.0);",
+	"			rMix = 0.5 - 0.5 * cos(t * 3.14159265);",
+	"		} else if (lumR > lum) {",
+	"			float t = clamp((shift - (1.0 - inPix)) / soft + 0.5, 0.0, 1.0);",
+	"			rMix = 0.5 - 0.5 * cos(t * 3.14159265);",
+	"		}",
+	"		lit = mix(lit, rightOf, rMix);",
+	// left edge, the same the other way round
+	"		float lumL = dot(leftOf, lumaW);",
+	"		float lMix = 0.0;",
+	"		if (lumL < lum) {",
+	"			float t = clamp((-inPix - shift) / soft + 0.5, 0.0, 1.0);",
+	"			lMix = 0.5 - 0.5 * cos(t * 3.14159265);",
+	"		} else if (lumL > lum) {",
+	"			float t = clamp((shift - inPix) / soft + 0.5, 0.0, 1.0);",
+	"			lMix = 0.5 - 0.5 * cos(t * 3.14159265);",
+	"		}",
+	"		lit = mix(lit, leftOf, lMix);",
+	"	}",
 	"	vec3 glow = vec3(1.0);",
 	"	if (uPhosphor > 0.5) {",
 	"		float inGame = mod(floor(gl_FragCoord.x), uRow) / uRow;",
@@ -290,7 +344,7 @@ const PRESENT_FRAGMENT_SHADER = [
 	"		glow = uPhosphorLow + vec3(equal(vec3(column), vec3(0.0, 1.0, 2.0))) * (1.0 - uPhosphorLow);",
 	"		glow *= 1.0 + uBoost * (3.0 / (1.0 + 2.0 * uPhosphorLow) - 1.0);",
 	"	}",
-	"	outColor = vec4(c.rgb * mix(vec3(1.0), glow * row, uCrt), 1.0);",
+	"	outColor = vec4(lit * mix(vec3(1.0), glow * row, uCrt), 1.0);",
 	"}"
 ].join("\n");
 
@@ -564,7 +618,7 @@ const Draw = {
 		gl.uniform1f(this.batchSolid, this.shader.outline_solid);
 		this.presentProgram = this.program(PRESENT_VERTEX_SHADER, PRESENT_FRAGMENT_SHADER, []);
 		this.presentAt = {};
-		for (const name of ["uRow", "uHeight", "uCrt", "uRatio", "uDepth", "uPhosphor", "uGpp", "uPhosphorLow", "uBoost"]) {
+		for (const name of ["uRow", "uHeight", "uCrt", "uRatio", "uDepth", "uEnds", "uPhosphor", "uGpp", "uPhosphorLow", "uBoost"]) {
 			this.presentAt[name] = gl.getUniformLocation(this.presentProgram, name);
 		}
 
@@ -867,6 +921,7 @@ const Draw = {
 		const sh = this.shader;
 		gl.uniform1f(at.uRatio, sh.scan_ratio / 100);
 		gl.uniform1f(at.uDepth, sh.scan_depth / 100);
+		gl.uniform1f(at.uEnds, sh.scan_ends / 100);
 		gl.uniform1f(at.uPhosphor, sh.phosphor_on ? 1 : 0);
 		gl.uniform1f(at.uGpp, sh.phosphor_gpp);
 		gl.uniform1f(at.uPhosphorLow, sh.phosphor_low / 100);
@@ -1948,6 +2003,7 @@ const SHADER_SETTINGS_KEY = "lunch_money_shaders";
 const SHADER_DEFAULTS = {
 	scan_ratio: CRT_SCAN_RATIO,
 	scan_depth: CRT_SCAN_DEPTH,
+	scan_ends: CRT_SCAN_ENDS,
 	phosphor_on: CRT_PHOSPHOR_ON,
 	phosphor_gpp: CRT_PHOSPHOR_GPP,
 	phosphor_low: CRT_PHOSPHOR_LOW,
@@ -1968,6 +2024,7 @@ const SHADER_ROWS = [
 	{ heading: "scanlines" },
 	{ key: "scan_ratio", label: "thickness", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_RATIO" },
 	{ key: "scan_depth", label: "depth", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_DEPTH" },
+	{ key: "scan_ends", label: "ends", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_ENDS" },
 	{ heading: "phosphor" },
 	{ key: "phosphor_on", label: "phosphor", kind: "tick", constant: "CRT_PHOSPHOR_ON" },
 	{ key: "phosphor_gpp", label: "groups per pixel", kind: "slider", min: 0.5, max: 4, step: 0.5, constant: "CRT_PHOSPHOR_GPP", phosphor: true },
