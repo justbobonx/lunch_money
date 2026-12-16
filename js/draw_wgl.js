@@ -27,33 +27,37 @@
 const SCALE_SNAP = 0.001;
 
 // Scanlines make the room look like an old screen, over the room and the dialog popups but under
-// the GUI layer and the overlay. Each game pixel row is drawn as a beam of light centred in the row, brightest in its
-// middle and fading smoothly toward its top and bottom edges, so the dark gap sits between rows
-// and each row holds one line. Where two rows meet, the gap is as bright as the brighter of the
-// two fading beams. When the colour columns are
-// on, the screen is also split into groups of red, green and blue columns, each colour shining
-// fully only in its own column.
-// how thick the beam is, out of a hundred: a higher number gives a fatter beam and thinner, lighter
-// gaps between rows, a hundred nearly no gap, and zero nearly all gap
+// the GUI layer and the overlay. Each game pixel row is drawn as a lit band centred in the row,
+// with soft edges, so the dark gap sits between rows and each row holds one line. The edges are
+// softened across about a canvas pixel, so a band edge that falls partway through a canvas pixel
+// shades it partway and the thickness changes smoothly below a whole pixel. Thickness alone sets
+// the band's height, so a full thickness fills every row and looks like no filter. Along a row,
+// near the edge between two game pixels, the colour blends with the neighbour, and how depends on
+// the height in the band: in its middle a brighter neighbour's light bleeds into the dark, and
+// toward its top and bottom a darker neighbour bleeds into the bright, so the ends of a bright run
+// get rounded caps. The bleed only works sideways. The light of neighbouring bands
+// adds, so two bands meeting at a row edge leave no seam. Outside the bands the picture is darkened.
+// how wide the lit band is, out of a hundred: zero is a hairline and a hundred fills the row
 const CRT_SCAN_RATIO = 50;
-// how dark the edges of each beam and the gaps between rows get, out of a hundred, a hundred being
-// black
+// how dark the picture gets outside the bands, out of a hundred, a hundred being black and zero no
+// darkening at all
 const CRT_SCAN_DEPTH = 50;
-// the thinnest beam, as a share of the row, so a thickness of zero still has a width to measure
-// against and fades out almost at once away from the middle
-const CRT_BEAM_MIN = 0.05;
-// how steeply the beam fades toward its edges: at the edges of the row, a beam as thick as its row
-// keeps about four fifths of its light, and one half as thick keeps about two fifths
-const CRT_BEAM_FADE = 0.22;
-// how far light and dark bleed across the left and right ends of a bright run along a row, out of a
-// hundred, zero being no bleed at all
-const CRT_SCAN_ENDS = 50;
-// how far the bleed reaches, as a share of a game pixel, when that setting is a hundred; kept small
-// because a longer reach makes the bright runs grow too much
-const CRT_SCAN_END_REACH = 0.15;
-// how wide, as a share of a game pixel, the soft blend is where the bled edge falls
-const CRT_SCAN_END_SOFT = 0.25;
-
+// how wide, as a share of a row, the soft fade across a band's edge is beyond the canvas pixel's
+// own size, so the edges stay soft even when a row is only a pixel tall; it is centred on the edge
+const CRT_SCAN_EDGE_SOFT = 0.1;
+// how far along a row the colour blend with the left and right neighbours reaches, out of a
+// hundred, zero being no bleed and two hundred reaching all the way across a pixel
+const CRT_SCAN_BLEED = 50;
+// how far, as a share of a game pixel, the blend with the left and right neighbours reaches from
+// their shared edge when the bleed is a hundred
+const CRT_SCAN_BLEED_REACH = 0.5;
+// how strongly a brighter neighbour's light bleeds into a darker pixel, out of a hundred, fullest
+// in the middle of the band and fading to nothing at its top and bottom; at a hundred the
+// neighbour gets half the shared edge, and at two hundred all of it
+const CRT_SCAN_BLEED_LIGHT = 100;
+// how strongly a darker neighbour bleeds into a brighter pixel, out of a hundred, fullest at the
+// band's top and bottom and nothing in its middle, which rounds the bright run's corners
+const CRT_SCAN_BLEED_DARK = 50;
 // whether the colour columns are on; they only line up cleanly when a game pixel is a whole
 // number of screen pixels wide, so they start off
 const CRT_PHOSPHOR_ON = false;
@@ -277,66 +281,79 @@ const PRESENT_FRAGMENT_SHADER = [
 	"uniform float uCrt;",
 	"uniform float uRatio;",
 	"uniform float uDepth;",
-	"uniform float uEnds;",
+	"uniform float uBleed;",
+	"uniform float uBleedLight;",
+	"uniform float uBleedDark;",
 	"uniform float uPhosphor;",
 	"uniform float uGpp;",
 	"uniform float uPhosphorLow;",
 	"uniform float uBoost;",
 	"out vec4 outColor;",
+	"const vec3 lumaW = vec3(0.299, 0.587, 0.114);",
+	// How much a neighbour's colour counts, given how much it counts at this spot along the row and
+	// how far up or down the band this spot is, from its middle to its edge. A brighter neighbour
+	// counts most in the middle, a darker one most at the top and bottom. A neighbour's share is held
+// to full so strong settings can't push the colour past it.
+	"float bleedWeight(float along, vec3 own, vec3 other, float centre) {",
+	"	float lo = dot(own, lumaW);",
+	"	float ln = dot(other, lumaW);",
+	"	if (ln > lo) return min(along * uBleedLight * centre, 1.0);",
+	"	if (ln < lo) return min(along * uBleedDark * (1.0 - centre), 1.0);",
+	"	return along;",
+	"}",
+	// how much of a band reaches a spot a given distance from its middle, fading across the soft
+	// width centred on the band's edge, so a half thickness band leaves a true half row gap
+	"float bandCover(float dist, float halfWidth, float soft) {",
+	"	return clamp((halfWidth - dist) / soft + 0.5, 0.0, 1.0);",
+	"}",
 	"void main() {",
 	"	vec4 c = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);",
-	"	float inRow = (mod(uHeight - 1.0 - floor(gl_FragCoord.y), uRow) + 0.5) / uRow;",
-	"	float fromMiddle = inRow - 0.5;",
-	"	float halfWidth = max(uRatio, " + CRT_BEAM_MIN.toFixed(2) + ") * 0.5;",
-	"	float own = fromMiddle / halfWidth;",
-	"	float above = (fromMiddle + 1.0) / halfWidth;",
-	"	float below = (fromMiddle - 1.0) / halfWidth;",
-	"	float beam = exp(-" + CRT_BEAM_FADE.toFixed(2) + " * min(own * own, min(above * above, below * below)));",
-	"	float row = 1.0 - uDepth * (1.0 - beam);",
-	// At the left and right ends of a bright run along a row, where it meets a darker game pixel,
-	// light and dark bleed across the edge, by an amount that depends on how high in the beam this
-	// spot is. At the beam's middle the bright bleeds out into the dark; toward the beam's top and
-	// bottom the dark bleeds in into the bright, so each end becomes a rounded cap. How far the
-	// bleed reaches grows with the ends setting, up to about a game pixel. The blend eases along a
-	// cosine across a short stretch round the moved edge. The game pixels are read at the middle of
-	// this row.
-	"	vec3 lit = c.rgb;",
-	"	if (uEnds > 0.0) {",
-	"		float col = floor(floor(gl_FragCoord.x) / uRow);",
-	"		float inPix = (floor(gl_FragCoord.x) - col * uRow + 0.5) / uRow;",
-	"		float midY = uHeight - 1.0 - (floor((uHeight - 1.0 - floor(gl_FragCoord.y)) / uRow) + 0.5) * uRow;",
-	"		int last = textureSize(uScene, 0).x - 1;",
-	"		int cy = clamp(int(floor(midY + 0.5)), 0, int(uHeight) - 1);",
-	"		vec3 leftOf = col > 0.0 ? texelFetch(uScene, ivec2(clamp(int(floor((col - 0.5) * uRow)), 0, last), cy), 0).rgb : c.rgb;",
-	"		vec3 rightOf = (col + 1.0) * uRow < float(last + 1) ? texelFetch(uScene, ivec2(clamp(int(floor((col + 1.5) * uRow)), 0, last), cy), 0).rgb : c.rgb;",
-	"		vec3 lumaW = vec3(0.299, 0.587, 0.114);",
-	"		float lum = dot(c.rgb, lumaW);",
-	"		float reach = uEnds * " + CRT_SCAN_END_REACH.toFixed(2) + ";",
-	"		float shift = reach * (2.0 * cos((inRow - 0.5) * 3.14159265) - 1.0);",
-	"		float soft = " + CRT_SCAN_END_SOFT.toFixed(2) + ";",
-	// right edge: positive distance is into the darker side
-	"		float lumR = dot(rightOf, lumaW);",
-	"		float rMix = 0.0;",
-	"		if (lumR < lum) {",
-	"			float t = clamp((inPix - 1.0 - shift) / soft + 0.5, 0.0, 1.0);",
-	"			rMix = 0.5 - 0.5 * cos(t * 3.14159265);",
-	"		} else if (lumR > lum) {",
-	"			float t = clamp((shift - (1.0 - inPix)) / soft + 0.5, 0.0, 1.0);",
-	"			rMix = 0.5 - 0.5 * cos(t * 3.14159265);",
-	"		}",
-	"		lit = mix(lit, rightOf, rMix);",
-	// left edge, the same the other way round
-	"		float lumL = dot(leftOf, lumaW);",
-	"		float lMix = 0.0;",
-	"		if (lumL < lum) {",
-	"			float t = clamp((-inPix - shift) / soft + 0.5, 0.0, 1.0);",
-	"			lMix = 0.5 - 0.5 * cos(t * 3.14159265);",
-	"		} else if (lumL > lum) {",
-	"			float t = clamp((shift - inPix) / soft + 0.5, 0.0, 1.0);",
-	"			lMix = 0.5 - 0.5 * cos(t * 3.14159265);",
-	"		}",
-	"		lit = mix(lit, leftOf, lMix);",
+	// rows counted from the top; the spot's place in its row, and the size of one canvas pixel in rows
+	"	float fromTop = uHeight - 1.0 - floor(gl_FragCoord.y);",
+	"	int rowIdx = int(floor(fromTop / uRow));",
+	"	float inRow = (mod(fromTop, uRow) + 0.5) / uRow;",
+	"	float soft = 1.0 / uRow + " + CRT_SCAN_EDGE_SOFT.toFixed(2) + ";",
+	"	float col = floor(floor(gl_FragCoord.x) / uRow);",
+	"	float inPix = (floor(gl_FragCoord.x) - col * uRow + 0.5) / uRow;",
+	"	ivec2 size = textureSize(uScene, 0);",
+	"	int lastRow = int(floor(float(size.y) / uRow)) - 1;",
+	// how much the left and right neighbours count here, half at the shared edge and nothing past the reach
+	"	float reach = uBleed * " + CRT_SCAN_BLEED_REACH.toFixed(2) + ";",
+	"	float wLeft = 0.0;",
+	"	float wRight = 0.0;",
+	"	if (reach > 0.0) {",
+	"		wLeft = 0.5 * (1.0 - smoothstep(0.0, reach, inPix));",
+	"		wRight = 0.5 * (1.0 - smoothstep(0.0, reach, 1.0 - inPix));",
 	"	}",
+	// Each of this row and the rows above and below gives its band at the thickness, with its own
+	// colour blended along the row with its left and right neighbours. The game pixels are read at the
+	// middle of their rows, and past the screen's edge the edge pixel stands in.
+	"	vec3 beam = vec3(0.0);",
+	"	float cover = 0.0;",
+	"	for (int k = -1; k <= 1; k++) {",
+	"		int r = clamp(rowIdx + k, 0, lastRow);",
+	"		int cy = clamp(int(floor(uHeight - 1.0 - (float(r) + 0.5) * uRow + 0.5)), 0, size.y - 1);",
+	"		int cx = clamp(int(floor((col + 0.5) * uRow)), 0, size.x - 1);",
+	"		int lx = clamp(int(floor((col - 0.5) * uRow)), 0, size.x - 1);",
+	"		int rx = clamp(int(floor((col + 1.5) * uRow)), 0, size.x - 1);",
+	"		vec3 mid = texelFetch(uScene, ivec2(cx, cy), 0).rgb;",
+	"		vec3 leftOf = texelFetch(uScene, ivec2(lx, cy), 0).rgb;",
+	"		vec3 rightOf = texelFetch(uScene, ivec2(rx, cy), 0).rgb;",
+	// the spot's height in this band, one at its middle easing to nothing at its edge
+	"		float dist = abs(inRow - 0.5 - float(k));",
+	"		float centre = 0.5 + 0.5 * cos(clamp(dist / max(uRatio * 0.5, 0.0001), 0.0, 1.0) * 3.14159265);",
+	"		vec3 tint = mix(mix(mid, leftOf, bleedWeight(wLeft, mid, leftOf, centre)), rightOf, bleedWeight(wRight, mid, rightOf, centre));",
+	"		float coverK = bandCover(dist, uRatio * 0.5, soft);",
+	"		beam += tint * coverK;",
+	"		cover += coverK;",
+	"	}",
+	// a band's soft edge can reach a little past its row, so the summed cover is held to full
+	"	cover = min(cover, 1.0);",
+	// outside the bands the picture is darkened by the depth, black at full depth
+	"	vec3 scanned = beam + c.rgb * (1.0 - uDepth) * (1.0 - cover);",
+	"	vec3 lit = mix(c.rgb, scanned, uCrt);",
+	// the scanline light is already in the lit colour, so the row factor is one
+	"	vec3 row = vec3(1.0);",
 	"	vec3 glow = vec3(1.0);",
 	"	if (uPhosphor > 0.5) {",
 	"		float inGame = mod(floor(gl_FragCoord.x), uRow) / uRow;",
@@ -626,7 +643,7 @@ const Draw = {
 		gl.uniform1f(this.batchSolid, this.shader.outline_solid);
 		this.presentProgram = this.program(PRESENT_VERTEX_SHADER, PRESENT_FRAGMENT_SHADER, []);
 		this.presentAt = {};
-		for (const name of ["uRow", "uHeight", "uCrt", "uRatio", "uDepth", "uEnds", "uPhosphor", "uGpp", "uPhosphorLow", "uBoost"]) {
+		for (const name of ["uRow", "uHeight", "uCrt", "uRatio", "uDepth", "uBleed", "uBleedLight", "uBleedDark", "uPhosphor", "uGpp", "uPhosphorLow", "uBoost"]) {
 			this.presentAt[name] = gl.getUniformLocation(this.presentProgram, name);
 		}
 
@@ -929,7 +946,9 @@ const Draw = {
 		const sh = this.shader;
 		gl.uniform1f(at.uRatio, sh.scan_ratio / 100);
 		gl.uniform1f(at.uDepth, sh.scan_depth / 100);
-		gl.uniform1f(at.uEnds, sh.scan_ends / 100);
+		gl.uniform1f(at.uBleed, sh.scan_bleed / 100);
+		gl.uniform1f(at.uBleedLight, sh.scan_bleed_light / 100);
+		gl.uniform1f(at.uBleedDark, sh.scan_bleed_dark / 100);
 		gl.uniform1f(at.uPhosphor, sh.phosphor_on ? 1 : 0);
 		gl.uniform1f(at.uGpp, sh.phosphor_gpp);
 		gl.uniform1f(at.uPhosphorLow, sh.phosphor_low / 100);
@@ -2092,7 +2111,9 @@ const SHADER_SETTINGS_KEY = "lunch_money_shaders";
 const SHADER_DEFAULTS = {
 	scan_ratio: CRT_SCAN_RATIO,
 	scan_depth: CRT_SCAN_DEPTH,
-	scan_ends: CRT_SCAN_ENDS,
+	scan_bleed: CRT_SCAN_BLEED,
+	scan_bleed_light: CRT_SCAN_BLEED_LIGHT,
+	scan_bleed_dark: CRT_SCAN_BLEED_DARK,
 	phosphor_on: CRT_PHOSPHOR_ON,
 	phosphor_gpp: CRT_PHOSPHOR_GPP,
 	phosphor_low: CRT_PHOSPHOR_LOW,
@@ -2113,7 +2134,9 @@ const SHADER_ROWS = [
 	{ heading: "scanlines" },
 	{ key: "scan_ratio", label: "thickness", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_RATIO" },
 	{ key: "scan_depth", label: "depth", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_DEPTH" },
-	{ key: "scan_ends", label: "ends", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_ENDS" },
+	{ key: "scan_bleed", label: "bleed", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_BLEED" },
+	{ key: "scan_bleed_light", label: "bleed light", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_BLEED_LIGHT" },
+	{ key: "scan_bleed_dark", label: "bleed dark", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_BLEED_DARK" },
 	{ heading: "phosphor" },
 	{ key: "phosphor_on", label: "phosphor", kind: "tick", constant: "CRT_PHOSPHOR_ON" },
 	{ key: "phosphor_gpp", label: "groups per pixel", kind: "slider", min: 0.5, max: 4, step: 0.5, constant: "CRT_PHOSPHOR_GPP", phosphor: true },
