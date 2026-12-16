@@ -2,7 +2,7 @@
 	"layer_groups":{
 		
 	},
-	"camy":448.314976,
+	"camy":469,
 	"camw":288,
 	"roomw":320,
 	"bd_color":"000000",
@@ -1507,13 +1507,6 @@
 					"y":451,
 					"spi":"sShroom1",
 					"name":"1910BA"
-				},
-				{
-					"x":227,
-					"isobj":"oLadder",
-					"y":388,
-					"spi":"sLadder",
-					"name":"04E1E_11"
 				}
 			],
 			"name":"backgrd"
@@ -4452,7 +4445,7 @@
 						"trigOnce": 0,
 						"only_inside": 1,
 						"triggerScript": [
-							[ "sayWfB","Teleport?","actor",0,-40,
+							[ "sayWfB","Teleport?","actor",null,null,
 								[ ["Yes" , [
 									[ "conOff" ],
 									[ ".obj_fade", "main_char", "alpha", 0, 90 ],
@@ -5974,5 +5967,5 @@
 	"last_sp_flt":"dog",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":188.411014
+	"camx":1299
 }

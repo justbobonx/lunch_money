@@ -132,7 +132,7 @@ const Interactive = {
 	// by default say the description if there is one
 	acton(action, who, pars) {
 		if (this.description !== undefined) {
-			game.runScript([["sayWfB", this.description, "actor", 0, -10, 0, 0]], this, undefined, undefined, undefined, this);
+			game.runScript([["sayWfB", this.description, "actor", null, null, 0, 0]], this, undefined, undefined, undefined, this);
 		}
 	},
 

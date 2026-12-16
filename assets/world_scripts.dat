@@ -23,12 +23,12 @@
 					"Go try the other side.",
 					"You just have to duck down.",
 					". . . How?\nIt's easy, just press down.",
-				], "cnj_backroom_gobby", 0, -34 ],
+				], "cnj_backroom_gobby", null, null ],
 			],
 			[ 
 				[ "sayWfB",  [
 					"Nice day though.",				
-				], "cnj_backroom_gobby", 0, -34 ]
+				], "cnj_backroom_gobby", null, null ]
 			]
 		],
 		[ "adjInstVar", "main_char","canCrawl", true ],

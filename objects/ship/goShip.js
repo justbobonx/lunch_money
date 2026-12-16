@@ -19,11 +19,9 @@ const CONSOLE_POP_X = 9;
 const CONSOLE_POP_Y = -27;
 
 // The potted plant and the analyzer each flip between two frames when acted on. On its second
-// frame the analyzer says what it is for. The height is the original's, which the waiting say
-// step ignores for now, always sitting at the usual spot above the sayer.
+// frame the analyzer says what it is for, at the usual spot above the sayer.
 const FLIP_FRAMES = 2;
 const ANALYZER_ON_FRAME = 1;
-const ANALYZER_SAY_Y = -40;
 const ANALYZER_LINES = ["This would be used to analyse\nstuff you found on the planets.",
 	"Maybe have a minigame\nfor the analysis."];
 
@@ -181,7 +179,7 @@ class oShipAnalizer extends oIaObject {
 	acton(action, who) {
 		this.ifr = (Math.floor(this.ifr) + 1) % FLIP_FRAMES;
 		if (this.ifr !== ANALYZER_ON_FRAME) return;
-		game.runScript([["sayWfB", ANALYZER_LINES, "actor", 0, ANALYZER_SAY_Y, 0, 0]], this, undefined, undefined, undefined, this);
+		game.runScript([["sayWfB", ANALYZER_LINES, "actor", null, null, 0, 0]], this, undefined, undefined, undefined, this);
 	}
 }
 oShipAnalizer.defaultSprite = "ship_sci_analyizer";

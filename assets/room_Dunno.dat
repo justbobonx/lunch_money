@@ -1422,7 +1422,7 @@
 					"objinit":»{
 						"trigOnce": 0,
 						"triggerScript": [
-							[ "sayWfB", "Wowee.\nWowee.\nWowee.", "actor", 0, -40, 0, 0 ]
+							[ "sayWfB", "Wowee.\nWowee.\nWowee.", "actor", null, null, 0, 0 ]
 						]
 					}«,
 					"x":233,

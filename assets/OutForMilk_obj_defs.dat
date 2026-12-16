@@ -41,7 +41,7 @@
 			] ],
 			[ "look", ["rando", 5, 10], [ "say", "Hi Tem, Nice day." ] ],
 			[ "look", 1, 
-				[ "sayWfB", ["Hello Tem.","Got my milk?"],"actor", 0, -30, [
+				[ "sayWfB", ["Hello Tem.","Got my milk?"],"actor", null, null, [
 						["Yes", ["say","saweeet!","actor"] ],
 						["No", ["say", ["whatevs","don't take forever"], "actor"]  ]
 					]
@@ -53,13 +53,13 @@
 		"interacts": [
 			[ "look", 0.1, ["say","I need a drink"] ],
 			[ "look", 1, [
-				[ "sayWfB", ["Good day sir, \nwould you like to play a game?"],"actor", 0, 0,
+				[ "sayWfB", ["Good day sir, \nwould you like to play a game?"],"actor", null, null,
 					[						
-						[ "Yes", [ "sayWfB", ["Excellent, which one?"],"actor", 0, 0,
+						[ "Yes", [ "sayWfB", ["Excellent, which one?"],"actor", null, null,
 							[
 								[ "Golf", [ "say", "golf it is!  Grab a putter" ] ],
-								[ "Darts", [ "sayWfB", "Step up to the booth","actor", 0, 0 ] ],
-								[ "Splacko", [ "sayWfB", "What's that now?","actor", 0, 0 ] ]
+								[ "Darts", [ "sayWfB", "Step up to the booth","actor", null, null ] ],
+								[ "Splacko", [ "sayWfB", "What's that now?","actor", null, null ] ]
 					      ] ]
 						],
 						[ "No", ["say","too bad"] ],
@@ -97,7 +97,7 @@
 					["sayWfB","er"],
 					["loop", 2, ["sayWfB","oh"] ] ]
 				],
-				[ "sayWfB", ["Do you have any candy?"],"actor", 0, 0, [
+				[ "sayWfB", ["Do you have any candy?"],"actor", null, null, [
 					[ "Yes", [ "say", "Gimme, gimmie!!" ] ],
 					[ "No", [ [ "say", "Waaaaaaaaaa" ], ["wait", 90], ["goto","restart"] ] ]
 				] ],

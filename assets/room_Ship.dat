@@ -750,7 +750,7 @@
 						[ "sayWfB", 
 							["This would be used to analyse\n",
 						 	"stuff you found on the planets.\n",
-						 	"Maybe have a minigame for the analysis"], "actor", 0, -40, 0, 0 ]
+						 	"Maybe have a minigame for the analysis"], "actor", null, null, 0, 0 ]
 						]
 					}«,
 					"x":340,
@@ -1707,7 +1707,7 @@
 					"objinit":»{
 						"trigOnce": 0,
 						"triggerScript": [
-							[ "sayWfB", "A vent.  I LOVE vents!\nI wonder what's in this one. ... Air?", "actor", 0, -40, 0, 0 ]
+							[ "sayWfB", "A vent.  I LOVE vents!\nI wonder what's in this one. ... Air?", "actor", null, null, 0, 0 ]
 						]
 					}«,
 					"x":200,
@@ -1723,7 +1723,7 @@
 						"trigOnce": 0,
 						"only_inside":1,
 						"triggerScript": [
-							[ "sayWfB",[ "Check the comm?" ],"actor",0,-40,
+							[ "sayWfB",[ "Check the comm?" ],"actor",null,null,
 							[ ["Yes", [ ["exec_obj", "ship_dr_hall_to_sci","set_open",1,1] ] ],
 							  ["No",  [ ["say","whatevs","actor",0,-40]] ] ]
 							]
@@ -1742,7 +1742,7 @@
 						"trigOnce": 0,
 						"triggerScript": [
 							[ "sayWfB", [ "A vent.", "I LOVE vents!", "I wonder what's in this one.", "...", "Air?" ],
-							"actor", 0, -40, 0, 0 ]
+							"actor", null, null, 0, 0 ]
 						],
 					}«,
 					"x":12,
@@ -2037,7 +2037,7 @@
 				{
 					"objinit":»{
 						"actonScript": [
-							[ "sayWfB",[ "Check the comm?" ],"actor",0,-40,
+							[ "sayWfB",[ "Check the comm?" ],"actor",null,null,
 								[ ["Yes", [ ["exec_obj", "ship_dr_hall_to_sci","set_open",1,1] ] ],
 							 	 ["No",  [ ["say","whatevs","actor",0,-40]] ] ]
 							]
@@ -5833,7 +5833,7 @@
 						"trigOnce": 0,
 						"only_inside": 1,
 						"triggerScript": [							
-							[ "sayWfB","Teleport?","actor",0,-40,
+							[ "sayWfB","Teleport?","actor",null,null,
 								[ ["Yes" , [
 									[ "conOff" ],
 									[ "setVis", "ship_tel_1_speck", 1 ],
