@@ -10,7 +10,7 @@
 // Tints and outlines are worked out by the card for every pixel, so nothing is copied or kept.
 // A layer only gets its own offscreen target when it has a mask. The room draws into an offscreen
 // picture the size of the canvas, which one last pass copies onto the page with its scanlines,
-// before the popups and the overlay draw straight onto the page.
+// before the GUI layer and the overlay draw straight onto the page.
 
 
 // The game view is the current room's own size, so a wider room shows more of itself at smaller
@@ -26,8 +26,8 @@
 // size does not move the smooth fit a whole multiple
 const SCALE_SNAP = 0.001;
 
-// Scanlines make the room look like an old screen, over the room but under the popups and the
-// overlay. Each game pixel row is drawn as a beam of light centred in the row, brightest in its
+// Scanlines make the room look like an old screen, over the room and the dialog popups but under
+// the GUI layer and the overlay. Each game pixel row is drawn as a beam of light centred in the row, brightest in its
 // middle and fading smoothly toward its top and bottom edges, so the dark gap sits between rows
 // and each row holds one line. Where two rows meet, the gap is as bright as the brighter of the
 // two fading beams. When the colour columns are
@@ -1551,7 +1551,7 @@ const Draw = {
 			shy = Math.round((Math.random() * 2 - 1) * cam.ymag) * SHAKE_PIXELS * viewW / GUI_W;
 		}
 
-		// the room draws into the offscreen frame until the popups
+		// the room and the popups draw into the offscreen frame until the GUI layer
 		this.main = this.scene;
 		this.setTarget(this.scene);
 		this.targetScale = this.screenScale;
@@ -1586,11 +1586,11 @@ const Draw = {
 		for (const lyr of rm.layers) {
 			// The spotlight goes over the room's own layers, before the first of the shared popup layers
 			// and under the scanlines, as the original drew it onto its screen before its screen filters.
-			// Then the room goes onto the page with its scanlines, so popups and the overlay stay crisp.
-			if (lyr === g.popupLayer) {
-				if (g.spotOn) this.spotlight(g, shx, shy, viewW, viewH);
-				this.present(this.scanlines);
-			}
+			if (lyr === g.popupLayer && g.spotOn) this.spotlight(g, shx, shy, viewW, viewH);
+
+			// Then the room and the popups go onto the page with their scanlines, so the GUI layer
+			// and the overlay stay crisp.
+			if (lyr === g.guiLayer) this.present(this.scanlines);
 			if (lyr.disabled) continue;
 
 			let lyrw = lyr.wd;
@@ -1769,7 +1769,7 @@ const Draw = {
 				}
 			}
 		}
-		// a room whose layers never reached the popups still goes onto the page, without scanlines as
+		// a room whose layers never reached the GUI layer still goes onto the page, without scanlines as
 		// the 2D one shows it
 		if (this.main === this.scene) this.present(false);
 

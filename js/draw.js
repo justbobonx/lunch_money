@@ -21,8 +21,8 @@
 // size does not move the smooth fit a whole multiple
 const SCALE_SNAP = 0.001;
 
-// Scanlines darken the bottom part of every game pixel row, like an old screen, over the room but
-// under the popups and the overlay. Their colour, how dark, and how much of each row they take.
+// Scanlines darken the bottom part of every game pixel row, like an old screen, over the room and
+// the dialog popups but under the GUI layer and the overlay. Their colour, how dark, and how much of each row they take.
 const SCANLINE_COLOR = "#000000";
 const SCANLINE_ALPHA = 0.4;
 const SCANLINE_SHARE = 0.5;
@@ -987,10 +987,10 @@ const Draw = {
 			// and under the scanlines, as the original drew it onto its screen before its screen filters.
 			if (lyr === g.popupLayer && g.spotOn) this.spotlight(g, shx, shy, viewW, viewH);
 
-			// Scanlines go over the room's own layers, before the first of the shared popup layers, so
-			// popups and the overlay stay crisp. The row repeats from the canvas corner with no
+			// Scanlines go over the room and the popups, before the shared GUI layer, so the GUI layer
+			// and the overlay stay crisp. The row repeats from the canvas corner with no
 			// stretch, so its bands sit on the game pixel rows.
-			if (lyr === g.popupLayer && this.scanlines) {
+			if (lyr === g.guiLayer && this.scanlines) {
 				if (this.scanPattern === null) {
 					const rowh = this.screenScale;
 					const band = Math.max(1, Math.round(rowh * SCANLINE_SHARE));
