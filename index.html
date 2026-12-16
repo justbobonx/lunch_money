@@ -13,7 +13,16 @@
 <canvas id="view" width="640" height="360"></canvas>
 <script src="js/utils.js"></script>
 <script src="js/sprites.js"></script>
-<script src="js/draw.js"></script>
+<script>
+	// The renderer is picked before the scripts after it load, from the switch the renderer debug key
+	// keeps under this name, so the 2D one runs unless the WebGL one was chosen. Written into the page
+	// here, it still loads in order with the rest.
+	(function () {
+		let webgl = false;
+		try { webgl = localStorage.getItem("lunch_money_webgl") === "1"; } catch (e) { /* nothing kept */ }
+		document.write('<script src="js/' + (webgl ? "draw_wgl.js" : "draw.js") + '"><\/script>');
+	})();
+</script>
 <script src="js/collision.js"></script>
 <script src="js/objects_movers.js"></script>
 <script src="js/objects.js"></script>

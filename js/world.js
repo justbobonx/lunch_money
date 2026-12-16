@@ -57,14 +57,11 @@ const LGT_CONNECTED = 1;
 const LGT_POPUP = 3;
 const LGT_EDGE = 4;
 
-// The layers every room gets on top: effects at room size, effects at twice that, and the overlay.
+// The layers every room gets on top: effects at room size, and the overlay.
 // One more holds things that run without drawing and is never in a room's layer list.
 const POPUP_LAYER_NAME = "_popup";
-const POPUP_HD_LAYER_NAME = "_popup_hd";
 const GUI_LAYER_NAME = "_gui";
 const ETC_LAYER_NAME = "_etc";
-const GUI_LAYER_W = 640;
-const GUI_LAYER_H = 360;
 const ETC_LAYER_SIZE = 10;
 
 // What a plain say shows: updates before it fades and updates the fade takes.
@@ -215,7 +212,6 @@ class World {
 		// the debug keys bring the overlay back the way it was last left
 		this.drawStats = DRAW_STATS_AT_START;
 		this.popupLayer = null;
-		this.popupHdLayer = null;
 		this.guiLayer = null;
 		this.etcLayer = null;
 		this.spotOn = false;
@@ -558,7 +554,6 @@ class World {
 		this.object_defs = {};
 		this.cur_areas_inview.length = 0;
 		this.popupLayer = null;
-		this.popupHdLayer = null;
 		this.guiLayer = null;
 		this.etcLayer = null;
 		this.curroom = null;
@@ -1265,17 +1260,11 @@ class World {
 		layers.push(this.popupLayer);
 		this.popupLayer.wd = rm.wd;
 		this.popupLayer.ht = rm.ht;
-		if (this.popupHdLayer === null) {
-			this.popupHdLayer = new Layer(POPUP_HD_LAYER_NAME);
-			this.popupHdLayer.wd = rm.wd * 2;
-			this.popupHdLayer.ht = rm.ht * 2;
-		}
-		layers.push(this.popupHdLayer);
 		// Kept from the original, which notes the overlay layer does not handle scroll or zoom right.
 		if (this.guiLayer === null) {
 			this.guiLayer = new Layer(GUI_LAYER_NAME);
-			this.guiLayer.wd = GUI_LAYER_W;
-			this.guiLayer.ht = GUI_LAYER_H;
+			this.guiLayer.wd = GUI_W;
+			this.guiLayer.ht = GUI_H;
 			this.guiLayer.offset0 = 1;
 		}
 		layers.push(this.guiLayer);

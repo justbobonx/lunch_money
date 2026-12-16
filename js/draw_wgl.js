@@ -1,0 +1,2195 @@
+// The WebGL 2 renderer, a stand in for the 2D one with the same drawing calls, so the rest of the
+// game never knows which one runs. The page loads one or the other by the kept renderer switch.
+// Everything that puts pixels on the screen: sprites with scale, turn, tint and fade,
+// placed sprites, which room pictures and objects share, with their one draw and animation step,
+// tiled sprites, rectangles, text in the game's own pixel fonts, and the whole frame,
+// which draws every room layer in order with its scroll, parallax,
+// looping, depth sorting, area backdrops and masks, then the overlay on top.
+// Pictures are not drawn one at a time: each is four corners added to a list, and the list goes to
+// the graphics card in one draw whenever the texture or the blend changes, or the list fills.
+// Tints and outlines are worked out by the card for every pixel, so nothing is copied or kept.
+// A layer only gets its own offscreen target when it has a mask. The room draws into an offscreen
+// picture the size of the canvas, which one last pass copies onto the page with its scanlines,
+// before the popups and the overlay draw straight onto the page.
+
+
+// The game view is the current room's own size, so a wider room shows more of itself at smaller
+// pixels. Before the first room is up, the default room width stands in for it.
+
+// Pixel perfect shows the canvas at the largest whole multiple of the room view that fits the
+// window, with real pixels matching the screen's, and draws straight onto it. Otherwise it fills
+// the window at the view's shape, and the canvas holds the largest whole multiple of the room view
+// that fits the shown size, screen pixels included, stretched smoothly up onto the page, which is
+// fastest and keeps every game pixel the same size. The room and its layers are laid out in room
+// view pixels and scaled up by the multiple, and the overlay and screens on the overlay grid.
+// a scale this close to a whole number counts as that number, so rounding noise in the window
+// size does not move the smooth fit a whole multiple
+const SCALE_SNAP = 0.001;
+
+// Scanlines make the room look like an old screen, over the room but under the popups and the
+// overlay. Each game pixel row is drawn as a beam of light centred in the row, brightest in its
+// middle and fading smoothly toward its top and bottom edges, so the dark gap sits between rows
+// and each row holds one line. Where two rows meet, the gap is as bright as the brighter of the
+// two fading beams. When the colour columns are
+// on, the screen is also split into groups of red, green and blue columns, each colour shining
+// fully only in its own column.
+// how thick the beam is, out of a hundred: a higher number gives a fatter beam and thinner, lighter
+// gaps between rows, a hundred nearly no gap, and zero nearly all gap
+const CRT_SCAN_RATIO = 50;
+// how dark the edges of each beam and the gaps between rows get, out of a hundred, a hundred being
+// black
+const CRT_SCAN_DEPTH = 50;
+// the thinnest beam, as a share of the row, so a thickness of zero still has a width to measure
+// against and fades out almost at once away from the middle
+const CRT_BEAM_MIN = 0.05;
+// how steeply the beam fades toward its edges: at the edges of the row, a beam as thick as its row
+// keeps about four fifths of its light, and one half as thick keeps about two fifths
+const CRT_BEAM_FADE = 0.22;
+// whether the colour columns are on; they only line up cleanly when a game pixel is a whole
+// number of screen pixels wide, so they start off
+const CRT_PHOSPHOR_ON = false;
+// how many red, green and blue groups fit across one game pixel
+const CRT_PHOSPHOR_GPP = 1;
+// how bright a colour stays outside its own column, out of a hundred
+const CRT_PHOSPHOR_LOW = 30;
+// how much of the light the columns take away is given back, out of a hundred, a hundred giving
+// it all back
+const CRT_PHOSPHOR_BOOST = 100;
+
+// The outline drawn round a sprite's shape: how wide, in room pixels, and how solid a pixel of the
+// picture has to be, nothing to full, to count as part of the shape it goes round.
+const OUTLINE_WIDTH = 1;
+const OUTLINE_SOLID = 0.8;
+
+// the overlay is laid out on this grid
+const GUI_W = 640;
+const GUI_H = 360;
+
+// how far each step of shake strength moves the room, as a share of the screen width out of the
+// overlay grid's width, so a shake looks the same size whatever the room view is
+const SHAKE_PIXELS = 1;
+
+// what the screen clears to with no room, or a room without a backdrop colour; the original
+// cleared to black under every room, never using the saved colours
+const SCREEN_CLEAR_COLOR = "#000000";
+
+// the blend colour that leaves a picture as it is
+const NO_TINT = "#ffffff";
+
+// the dark the spotlight lays around its circle
+const SPOTLIGHT_DARK_COLOR = "#000000";
+
+// fonts read at start, each a json glyph table and a png beside it
+const FONT_DIR = "sprites/fonts/";
+const FONT_NAMES = ["ftSmall", "ftTiny", "ftTinyer", "ftArcade2", "ftConsole"];
+
+// rooms ask for fonts that were never converted, those draw with this one instead
+const FONT_FALLBACK = "ftSmall";
+
+// the debug overlay of the original was on from the start, here it starts off, tab switches it
+const DRAW_STATS_AT_START = false;
+
+// Objects whose behavior is not ported yet get an outline and their name over their picture.
+const SHOW_UNPORTED_MARKERS = true;
+const UNPORTED_COLOR = "#ff00ff";
+const UNPORTED_LABEL_COLOR = "#ffffff";
+// the name is in the game's own smallest font, as the card has no browser text
+const UNPORTED_LABEL_FONT = "ftTinyer";
+
+// The one thing the player would act on gets an outline, yellow when it can be picked up and orange
+// when it can only be acted on, its fade slowly pulsing.
+const INVIEW_PICKUP_COLOR = "#ffee33";
+const INVIEW_ACTON_COLOR = "#ff9933";
+const INVIEW_ALPHA = 0.8;
+const INVIEW_PULSE = 0.2;
+// how quickly the pulse goes, in turns of the wave per second
+const INVIEW_PULSE_SPEED = 2;
+
+// How many layer pixels past the edge of what a layer shows a sprite's box may reach and still be
+// drawn, so an outline, a position rounded to whole pixels or the part pixel of a stretch is never cut
+const CULL_MARGIN = 4;
+
+// sprites missing from the converted set are a faint box of their guessed size in their blend colour
+const MISSING_PICTURE_ALPHA = 0.35;
+
+// colours of the debug overlay
+const STATS_COLOR = "#ffffff";
+const STATS_ALPHA = 0.8;
+const STATS_ALPHA_OFF = 0.3;
+
+// how far the debug text sits from the corner and how far apart its lines are, in overlay pixels
+const STATS_X = 6;
+const STATS_Y = -2;
+const STATS_LINE = 10;
+
+// With the debug overlay on, everything under the mouse is outlined and listed by the cursor.
+// The label's font, its gap from the cursor and its backing, in overlay pixels,
+// the fields shown when an object has them, and how long a shown value may run.
+const INSPECT_FONT = "ftTiny";
+const INSPECT_OFFSET_X = 8;
+const INSPECT_OFFSET_Y = 8;
+const INSPECT_PAD = 2;
+const INSPECT_TEXT_COLOR = "#ffffff";
+const INSPECT_BACK_COLOR = "#000000";
+const INSPECT_BACK_ALPHA = 0.6;
+const INSPECT_FIELDS = ["triggerScript", "trigOffScript", "lookScript", "enter_script", "winScript", "conRoom", "message"];
+const INSPECT_VALUE_MAX = 40;
+
+// The debug key help, in the middle of the overlay: its font, line spacing, padding and the gap
+// between its columns in overlay pixels, its colours, and its backing's fade.
+const HELP_FONT = "ftSmall";
+const HELP_LINE = 10;
+const HELP_PAD = 6;
+const HELP_GAP = 12;
+const HELP_TITLE_COLOR = "#ffee33";
+const HELP_KEY_COLOR = "#aaccff";
+const HELP_TEXT_COLOR = "#ffffff";
+const HELP_ON_COLOR = "#66ff66";
+const HELP_OFF_COLOR = "#ff6666";
+const HELP_BACK_COLOR = "#000000";
+const HELP_BACK_ALPHA = 0.75;
+
+// ---------------------------------------------------------------- the graphics card
+
+// how the drawing context is asked for: an opaque page, no smoothing of edges, no depth
+const GL_CONTEXT = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false };
+
+// how many pictures one draw can hold; corners are counted in sixteen bits, four to a picture
+const QUAD_CAPACITY = 16384;
+// each corner: its spot and its picture spot as four floats, its colour as four bytes, its kind as
+// one byte with three spare, and for an outline the frame's box in the picture as four whole
+// numbers and the outline's width in picture pixels as two, all in sixteen bits, so every corner
+// lines up on four bytes
+const VERTEX_BYTES = 36;
+const VERTEX_WORDS = VERTEX_BYTES / 4;
+// the outline width is kept in steps of this part of a picture pixel
+const OUTLINE_STEP_UNITS = 256;
+
+// how a picture lands on what is there: over it, keeping only what it covers, or cutting it away
+const BLEND_OVER = 0;
+const BLEND_KEEP_COVERED = 1;
+const BLEND_CUT = 2;
+
+// the kind byte: a picture multiplied by its colour, or only an outline round its shape in the colour
+const MODE_PICTURE = 0;
+const MODE_OUTLINE = 255;
+
+// white and fully opaque, as a corner colour
+const OPAQUE_WHITE = 0xffffffff;
+
+// Where the graphics card stands: not asked for yet, drawing, lost by the browser until it gives
+// the card back, or never there. Only a drawing card takes any drawing; the game runs on meanwhile.
+const CARD_UNSTARTED = 0;
+const CARD_LIVE = 1;
+const CARD_LOST = 2;
+const CARD_FAILED = 3;
+
+// what the page says in place of the canvas when WebGL 2 will not start, and how it looks
+const CARD_FAILED_TEXT = "WebGL 2 failed to start. Press Ctrl+G to return to 2D";
+const CARD_FAILED_COLOR = "#ffffff";
+const CARD_FAILED_FONT = "16px monospace";
+
+// how many straight sides the spotlight's circle is cut with
+const CIRCLE_SEGMENTS = 96;
+
+// Pictures and shapes. Colours come already multiplied by their fade, as the textures are, so
+// everything blends the same way.
+// An outline is drawn on a box grown by its width all round. A pixel gets the outline colour when
+// it is not part of the shape and the shape is one outline width away to its left, right, top or
+// bottom. Anything outside the frame's own box in the picture counts as empty, as the picture may
+// hold other frames beside it.
+const BATCH_VERTEX_SHADER = [
+	"#version 300 es",
+	"in vec2 aPos;",
+	"in vec2 aUv;",
+	"in vec4 aCol;",
+	"in float aMode;",
+	"in vec4 aRect;",
+	"in vec2 aStep;",
+	"uniform vec2 uSize;",
+	"out vec2 vUv;",
+	"out vec4 vCol;",
+	"out float vMode;",
+	"flat out vec4 vRect;",
+	"flat out vec2 vStep;",
+	"void main() {",
+	"	vUv = aUv;",
+	"	vCol = aCol;",
+	"	vMode = aMode;",
+	"	vRect = aRect;",
+	"	vStep = aStep / " + OUTLINE_STEP_UNITS + ".0;",
+	"	gl_Position = vec4(aPos.x / uSize.x * 2.0 - 1.0, 1.0 - aPos.y / uSize.y * 2.0, 0.0, 1.0);",
+	"}"
+].join("\n");
+const BATCH_FRAGMENT_SHADER = [
+	"#version 300 es",
+	"precision highp float;",
+	"uniform sampler2D uTex;",
+	"uniform float uSolid;",
+	"in vec2 vUv;",
+	"in vec4 vCol;",
+	"in float vMode;",
+	"flat in vec4 vRect;",
+	"flat in vec2 vStep;",
+	"out vec4 outColor;",
+	"float solidAt(vec2 p, vec2 size) {",
+	"	bool inside = all(greaterThanEqual(p, vRect.xy)) && all(lessThan(p, vRect.zw));",
+	"	return inside && texture(uTex, p / size).a >= uSolid ? 1.0 : 0.0;",
+	"}",
+	"void main() {",
+	"	if (vMode < 0.5) {",
+	"		outColor = texture(uTex, vUv) * vCol;",
+	"		return;",
+	"	}",
+	"	vec2 size = vec2(textureSize(uTex, 0));",
+	"	vec2 p = vUv * size;",
+	"	float edge = max(max(solidAt(p - vec2(vStep.x, 0.0), size), solidAt(p + vec2(vStep.x, 0.0), size)),",
+	"		max(solidAt(p - vec2(0.0, vStep.y), size), solidAt(p + vec2(0.0, vStep.y), size)));",
+	"	outColor = vCol * edge * (1.0 - solidAt(p, size));",
+	"}"
+].join("\n");
+
+// The last pass: one triangle over the whole page copies the frame pixel for pixel, with the old
+// screen look when scanlines are on. Rows are counted from the top, so they sit on the game pixel
+// rows, and each pixel is measured at its middle. Columns are counted from the left edge of the
+// game pixel they fall in, so each group of colour columns starts on a game pixel edge.
+const PRESENT_VERTEX_SHADER = [
+	"#version 300 es",
+	"void main() {",
+	"	gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);",
+	"}"
+].join("\n");
+const PRESENT_FRAGMENT_SHADER = [
+	"#version 300 es",
+	"precision highp float;",
+	"uniform sampler2D uScene;",
+	"uniform float uRow;",
+	"uniform float uHeight;",
+	"uniform float uCrt;",
+	"uniform float uRatio;",
+	"uniform float uDepth;",
+	"uniform float uPhosphor;",
+	"uniform float uGpp;",
+	"uniform float uPhosphorLow;",
+	"uniform float uBoost;",
+	"out vec4 outColor;",
+	"void main() {",
+	"	vec4 c = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);",
+	"	float inRow = (mod(uHeight - 1.0 - floor(gl_FragCoord.y), uRow) + 0.5) / uRow;",
+	"	float fromMiddle = inRow - 0.5;",
+	"	float halfWidth = max(uRatio, " + CRT_BEAM_MIN.toFixed(2) + ") * 0.5;",
+	"	float own = fromMiddle / halfWidth;",
+	"	float above = (fromMiddle + 1.0) / halfWidth;",
+	"	float below = (fromMiddle - 1.0) / halfWidth;",
+	"	float beam = exp(-" + CRT_BEAM_FADE.toFixed(2) + " * min(own * own, min(above * above, below * below)));",
+	"	float row = 1.0 - uDepth * (1.0 - beam);",
+	"	vec3 glow = vec3(1.0);",
+	"	if (uPhosphor > 0.5) {",
+	"		float inGame = mod(floor(gl_FragCoord.x), uRow) / uRow;",
+	"		float column = floor(mod(inGame * uGpp, 1.0) * 3.0);",
+	"		glow = uPhosphorLow + vec3(equal(vec3(column), vec3(0.0, 1.0, 2.0))) * (1.0 - uPhosphorLow);",
+	"		glow *= 1.0 + uBoost * (3.0 / (1.0 + 2.0 * uPhosphorLow) - 1.0);",
+	"	}",
+	"	outColor = vec4(c.rgb * mix(vec3(1.0), glow * row, uCrt), 1.0);",
+	"}"
+].join("\n");
+
+// ---------------------------------------------------------------- placed sprites
+
+// A placed sprite: everything drawing needs to show one sprite asset somewhere, and nothing else.
+// Layer pictures are bare ones of these. Every object starts as a copy of the defaults below, so
+// objects and pictures share one set of drawing fields, and the one sprite draw and the one
+// animation step in the drawing code serve both. It has no methods on purpose, so that copying its
+// fields onto an object brings everything along. A field added here reaches every object.
+// The names are the ones room files save, so a room's entry for a picture or object can be
+// handed over as it is. Defaults stay plain numbers and text, never shared lists.
+class lpSprite {
+	constructor(cfg) {
+		// the sprite asset, the frame showing, and the animation speed, one being the asset's own pace
+		this.spi = null;
+		this.ifr = 0;
+		this.spd = 1;
+		// called with the sprite whenever its animation reaches the end its play type watches for
+		this.onAnimEnd = null;
+		// which way a ping pong sprite is going, one forward and minus one back
+		this.animdir = 1;
+		// the play type this placed sprite plays by when it is not its sprite's; none means its
+		// sprite's, whichever sprite it is set to, so changing the sprite changes how it plays,
+		// while one that was set stays through every change of sprite
+		this.play_type = null;
+
+		// where it is, and how far back from there the picture is drawn, so a footprint can sit
+		// apart from its picture
+		this.x = 0;
+		this.y = 0;
+		this.exoffx = 0;
+		this.exoffy = 0;
+
+		// stretch, turn counterclockwise in degrees, blend colour and opacity
+		this.x_sc = 1;
+		this.y_sc = 1;
+		this.ang = 0;
+		this.col = NO_TINT;
+		this.alpha = 1;
+
+		// repeated instead of stretched, one way or both, and sliding with the camera to look endless
+		this.tiledx = 0;
+		this.tiledy = 0;
+		this.tile_loop = 0;
+
+		// worked out from the asset each time it is set: odd sizes, and the tiling layout
+		this.xodd = 0;
+		this.yodd = 0;
+		this.tiled = 0;
+		this.t_w = 0;
+		this.t_h = 0;
+		this.t_stx = 0;
+		this.t_sty = 0;
+		this.t_spw = 0;
+		this.t_sph = 0;
+		this.t_flipx = 1;
+		this.t_flipy = 1;
+
+		// shown in play, and switched off by itself or with its group
+		this.visible = true;
+		this.disabled = 0;
+
+		// its name in the room, the layer it sits in, and whether it is gone
+		this.name = undefined;
+		this.mylayer = null;
+		this.destroyed = false;
+
+		if (cfg) {
+			Object.assign(this, cfg);
+			Draw.setSprite(this, this.spi);
+		}
+	}
+}
+
+// The defaults every object copies onto itself first thing.
+const LP_SPRITE_DEFAULTS = new lpSprite();
+
+// What a room file saves for everything it places. A missing one takes the default.
+const LP_SAVED_FIELDS = ["spi", "ifr", "spd", "play_type", "x", "y", "exoffx", "exoffy", "x_sc", "y_sc", "ang", "col", "alpha",
+	"tiledx", "tiledy", "tile_loop"];
+
+const Draw = {
+	// the debug switches, the debug keys set them from what was kept at start
+	pixelPerfect: false,
+	scanlines: false,
+	// the shader settings in use, the defaults with what was kept laid over them
+	shader: null,
+	// the stretch from layer pixels to target pixels, set per layer
+	base: { sx: 1, sy: 1, ox: 0, oy: 0 },
+	// screen pixels per display pixel on the page canvas, and the one in use for the current target,
+	// which is one while drawing into a layer's own target
+	screenScale: 1,
+	targetScale: 1,
+	// the room view width the canvas was last fitted for, so a room of another width refits it
+	fittedViewW: 0,
+	// set while drawing a parallax layer, whose scroll and positions are not snapped to whole
+	// layer pixels, so it slides by screen pixels instead of hopping by game pixels
+	subpixel: false,
+	// how many updates the frame being drawn covers, so decor animation keeps update pace
+	frameSteps: 1,
+	// the scroll of the layer being drawn, taken off every room position
+	curdrawoffx: 0,
+	curdrawoffy: 0,
+	// draw state, as the original kept it between calls
+	color: "#ffffff",
+	alpha: 1,
+	font: FONT_FALLBACK,
+	halign: "left",
+	valign: "top",
+
+	fonts: {},
+	toldMissingFont: {},
+
+	// the spotlight's offscreen target, kept between frames
+	spotlightSurf: null,
+	totSpriteCnt: 0,
+	totSpriteDrwn: 0,
+	// how many of this frame's sprites were not hidden, drawn or left out for being wholly out of view
+	totSpriteShown: 0,
+	// smoothed frames per second for the overlay
+	fpsHist: 0,
+	lastFrameTime: 0,
+	// what the mouse was over in the last frame, top first, for the debug overlay
+	inspectHits: [],
+	inspectAreas: [],
+
+	// the graphics card's drawing context, made at the first fit, and where the card stands
+	gl: null,
+	card: CARD_UNSTARTED,
+	// the page canvas's own pixels, the offscreen picture of the same size the room draws into,
+	// the one of those two the frame is drawing to between layers, and where drawing goes now
+	screen: null,
+	scene: null,
+	main: null,
+	target: null,
+	// the two programs, with where their settings go
+	batchProgram: null,
+	batchSize: null,
+	batchSolid: null,
+	presentProgram: null,
+	presentAt: null,
+	// the corner layout for pictures, an empty one for the last pass, and the corner store
+	corners: null,
+	noCorners: null,
+	cornerBuffer: null,
+	// the card's blend settings for each way a picture lands
+	blends: null,
+	// pictures waiting to go to the card in one draw, all from one texture with one blend; the draw
+	// is also sent once the code drawing now is done, so nothing is left unsent at the end of a frame
+	verts: new ArrayBuffer(QUAD_CAPACITY * 4 * VERTEX_BYTES),
+	vertFloats: null,
+	vertWords: null,
+	quadCount: 0,
+	batchTex: null,
+	batchBlend: BLEND_OVER,
+	flushQueued: false,
+	// a texture for each picture drawn, a plain white one for shapes, and colours read so far
+	textures: new WeakMap(),
+	// every texture and offscreen target made, held loosely, so a card given back after it was lost
+	// can make each again in place for whatever still holds it
+	held: [],
+	white: null,
+	colors: new Map(),
+	// the loading word, drawn by the browser at the shown size before the fonts arrive
+	loadingWord: null,
+	// the current placing from drawing pixels to target pixels
+	ma: 1,
+	mb: 0,
+	mc: 0,
+	md: 1,
+	me: 0,
+	mf: 0,
+
+	// The current room's view in room pixels, the default room width before the first room is up.
+	viewW() {
+		return game.curroom ? game.curroom.wd : DEFAULT_ROOM_W;
+	},
+
+	viewH() {
+		return game.curroom ? game.curroom.ht : DEFAULT_ROOM_W * 9 / 16;
+	},
+
+	// Sizes the page canvas to the window. The canvas always holds a whole multiple of the room view,
+	// so game pixels stay square inside it. Pixel perfect shows it at the largest whole multiple that
+	// fits, with real pixels matching the screen's. Otherwise the browser stretches it smoothly to
+	// fill the window at the view's shape, which costs nothing here, and the multiple drawn is the
+	// largest that fits the shown size. The offscreen frame follows the canvas size.
+	fitCanvas(canvas, winW, winH, pixelRatio) {
+		const viewW = this.viewW();
+		const viewH = this.viewH();
+		const room = Math.min(winW / viewW, winH / viewH);
+		const fit = this.pixelPerfect ? Math.max(1, Math.floor(room)) : room;
+		let scale = this.pixelPerfect ? Math.round(fit * pixelRatio) : Math.floor(fit * pixelRatio + SCALE_SNAP);
+		scale = Math.max(1, scale);
+		canvas.style.width = (viewW * fit) + "px";
+		canvas.style.height = (viewH * fit) + "px";
+		canvas.style.imageRendering = this.pixelPerfect ? "pixelated" : "auto";
+		if (this.card === CARD_UNSTARTED) this.startCard(canvas);
+		this.flush();
+		canvas.width = viewW * scale;
+		canvas.height = viewH * scale;
+		this.screenScale = scale;
+		this.targetScale = scale;
+		this.fittedViewW = viewW;
+		if (this.card === CARD_LIVE) this.fitTargets(canvas);
+	},
+
+	// The page's own target and the offscreen frame at the canvas size, with drawing pointed at the page.
+	fitTargets(canvas) {
+		this.screen = { fb: null, tex: null, width: canvas.width, height: canvas.height, flip: false };
+		this.scene = this.surface(this.scene, canvas.width, canvas.height);
+		this.main = this.screen;
+		this.target = null;
+		this.setTarget(this.screen);
+	},
+
+	// Gets the drawing context and builds what drawing needs. Without WebGL 2 the canvas gives way
+	// to a line of page text saying so, nothing is ever drawn, and the game runs on, so the renderer
+	// key can still switch back. A card the browser takes away stops drawing until it is given back,
+	// then everything on it is built again.
+	startCard(canvas) {
+		const gl = canvas.getContext("webgl2", GL_CONTEXT);
+		if (gl === null) {
+			this.card = CARD_FAILED;
+			const note = document.createElement("div");
+			note.textContent = CARD_FAILED_TEXT;
+			note.style.color = CARD_FAILED_COLOR;
+			note.style.font = CARD_FAILED_FONT;
+			canvas.style.display = "none";
+			canvas.parentNode.insertBefore(note, canvas);
+			return;
+		}
+		this.gl = gl;
+		canvas.addEventListener("webglcontextlost", (e) => {
+			// asking for the card back
+			e.preventDefault();
+			this.card = CARD_LOST;
+			this.quadCount = 0;
+		});
+		canvas.addEventListener("webglcontextrestored", () => {
+			this.buildCard();
+			for (const ref of this.held) {
+				const t = ref.deref();
+				if (t !== undefined) this.remake(t);
+			}
+			this.held = this.held.filter((ref) => ref.deref() !== undefined);
+			this.card = CARD_LIVE;
+			this.fitTargets(canvas);
+		});
+		this.buildCard();
+		this.card = CARD_LIVE;
+	},
+
+	// The programs, the corner store, the blends and the white texture, made fresh on the card.
+	buildCard() {
+		const gl = this.gl;
+		this.batchProgram = this.program(BATCH_VERTEX_SHADER, BATCH_FRAGMENT_SHADER, ["aPos", "aUv", "aCol", "aMode", "aRect", "aStep"]);
+		this.batchSize = gl.getUniformLocation(this.batchProgram, "uSize");
+		gl.useProgram(this.batchProgram);
+		this.batchSolid = gl.getUniformLocation(this.batchProgram, "uSolid");
+		gl.uniform1f(this.batchSolid, this.shader.outline_solid);
+		this.presentProgram = this.program(PRESENT_VERTEX_SHADER, PRESENT_FRAGMENT_SHADER, []);
+		this.presentAt = {};
+		for (const name of ["uRow", "uHeight", "uCrt", "uRatio", "uDepth", "uPhosphor", "uGpp", "uPhosphorLow", "uBoost"]) {
+			this.presentAt[name] = gl.getUniformLocation(this.presentProgram, name);
+		}
+
+		this.vertFloats = new Float32Array(this.verts);
+		this.vertWords = new Uint32Array(this.verts);
+		this.corners = gl.createVertexArray();
+		gl.bindVertexArray(this.corners);
+		this.cornerBuffer = gl.createBuffer();
+		gl.bindBuffer(gl.ARRAY_BUFFER, this.cornerBuffer);
+		gl.bufferData(gl.ARRAY_BUFFER, this.verts.byteLength, gl.DYNAMIC_DRAW);
+		gl.enableVertexAttribArray(0);
+		gl.vertexAttribPointer(0, 2, gl.FLOAT, false, VERTEX_BYTES, 0);
+		gl.enableVertexAttribArray(1);
+		gl.vertexAttribPointer(1, 2, gl.FLOAT, false, VERTEX_BYTES, 8);
+		gl.enableVertexAttribArray(2);
+		gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, VERTEX_BYTES, 16);
+		gl.enableVertexAttribArray(3);
+		gl.vertexAttribPointer(3, 1, gl.UNSIGNED_BYTE, true, VERTEX_BYTES, 20);
+		gl.enableVertexAttribArray(4);
+		gl.vertexAttribPointer(4, 4, gl.UNSIGNED_SHORT, false, VERTEX_BYTES, 24);
+		gl.enableVertexAttribArray(5);
+		gl.vertexAttribPointer(5, 2, gl.UNSIGNED_SHORT, false, VERTEX_BYTES, 32);
+		// every picture is two triangles over its four corners
+		const order = new Uint16Array(QUAD_CAPACITY * 6);
+		for (let q = 0; q < QUAD_CAPACITY; q++) {
+			order.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
+		}
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
+		this.noCorners = gl.createVertexArray();
+		gl.bindVertexArray(null);
+
+		this.blends = [];
+		this.blends[BLEND_OVER] = [gl.ONE, gl.ONE_MINUS_SRC_ALPHA];
+		this.blends[BLEND_KEEP_COVERED] = [gl.ZERO, gl.SRC_ALPHA];
+		this.blends[BLEND_CUT] = [gl.ZERO, gl.ONE_MINUS_SRC_ALPHA];
+		gl.enable(gl.BLEND);
+		// pictures arrive multiplied by their own see through amount, as colours are
+		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+		const tex = this.newTexture();
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+		this.white = { tex: tex, width: 1, height: 1, flip: false };
+	},
+
+	// A program from its two shaders, with the corner inputs at fixed places.
+	program(vertexSource, fragmentSource, inputs) {
+		const gl = this.gl;
+		const p = gl.createProgram();
+		for (const [kind, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]]) {
+			const s = gl.createShader(kind);
+			gl.shaderSource(s, source);
+			gl.compileShader(s);
+			if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error("shader would not build: " + gl.getShaderInfoLog(s));
+			gl.attachShader(p, s);
+		}
+		inputs.forEach((name, i) => gl.bindAttribLocation(p, i, name));
+		gl.linkProgram(p);
+		if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("program would not link: " + gl.getProgramInfoLog(p));
+		return p;
+	},
+
+	// A texture read by nearest pixel and never repeated, matching the 2D drawing with smoothing off.
+	newTexture() {
+		const gl = this.gl;
+		const tex = gl.createTexture();
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		return tex;
+	},
+
+	// A picture's texture, sent to the card the first time it is drawn and kept with the picture, so
+	// new art is a new picture and gets its own.
+	// Nothing comes back while the card is not drawing.
+	texture(image) {
+		if (this.card !== CARD_LIVE) return null;
+		let t = this.textures.get(image);
+		if (t === undefined) {
+			t = { tex: null, fb: null, image: image, width: image.naturalWidth || image.width,
+				height: image.naturalHeight || image.height, flip: false };
+			this.remake(t);
+			this.textures.set(image, t);
+			this.held.push(new WeakRef(t));
+		}
+		return t;
+	},
+
+	// Makes a texture or an offscreen target on the card, at its size, from its picture when it has one.
+	remake(t) {
+		const gl = this.gl;
+		t.tex = this.newTexture();
+		if (t.image !== null) {
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, t.image);
+			return;
+		}
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, t.width, t.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+		t.fb = gl.createFramebuffer();
+		gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
+		// the target bound for drawing has just changed, so the next one asked for is bound again
+		this.target = null;
+	},
+
+	// An offscreen target of a size, the one given when it already is that size. Drawn into upside
+	// down by the card's own count, so it is read back flipped.
+	surface(old, w, h) {
+		if (old && old.width === w && old.height === h) return old;
+		const gl = this.gl;
+		this.flush();
+		if (old) {
+			gl.deleteFramebuffer(old.fb);
+			gl.deleteTexture(old.tex);
+			this.held = this.held.filter((ref) => ref.deref() !== old);
+		}
+		const t = { tex: null, fb: null, image: null, width: w, height: h, flip: true };
+		this.remake(t);
+		this.held.push(new WeakRef(t));
+		return t;
+	},
+
+	// Points drawing at a target, sending what was waiting for the last one first.
+	setTarget(t) {
+		if (t === this.target) return;
+		this.flush();
+		this.target = t;
+		this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, t.fb);
+		this.gl.viewport(0, 0, t.width, t.height);
+	},
+
+	// clears the current target to see through
+	clearTarget() {
+		const gl = this.gl;
+		this.flush();
+		gl.clearColor(0, 0, 0, 0);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+	},
+
+	// Sends the waiting pictures to the card in one draw.
+	flush() {
+		if (this.quadCount === 0) return;
+		const gl = this.gl;
+		gl.useProgram(this.batchProgram);
+		gl.uniform2f(this.batchSize, this.target.width, this.target.height);
+		gl.bindVertexArray(this.corners);
+		gl.bindBuffer(gl.ARRAY_BUFFER, this.cornerBuffer);
+		// a fresh store each time, so the card never waits on the last draw still reading it, and only
+		// as big as this batch, since a texture change can send a batch of a single picture
+		gl.bufferData(gl.ARRAY_BUFFER, this.vertFloats.subarray(0, this.quadCount * 4 * VERTEX_WORDS), gl.STREAM_DRAW);
+		gl.bindTexture(gl.TEXTURE_2D, this.batchTex.tex);
+		const b = this.blends[this.batchBlend];
+		gl.blendFunc(b[0], b[1]);
+		gl.drawElements(gl.TRIANGLES, this.quadCount * 6, gl.UNSIGNED_SHORT, 0);
+		this.quadCount = 0;
+	},
+
+	// Readies the list for one more picture from a texture with a blend, sending it first when it
+	// holds another texture or blend or is full. Whether the card takes it; only a drawing card does.
+	use(t, blend) {
+		if (this.card !== CARD_LIVE) return false;
+		if (this.quadCount > 0 && (t !== this.batchTex || blend !== this.batchBlend || this.quadCount === QUAD_CAPACITY)) this.flush();
+		this.batchTex = t;
+		this.batchBlend = blend;
+		if (!this.flushQueued) {
+			this.flushQueued = true;
+			queueMicrotask(() => {
+				this.flushQueued = false;
+				this.flush();
+			});
+		}
+		return true;
+	},
+
+	// One corner of the picture being added, placed by the current placing.
+	corner(i, x, y, u, v, color, mode) {
+		const at = (this.quadCount * 4 + i) * VERTEX_WORDS;
+		const f = this.vertFloats;
+		f[at] = this.ma * x + this.mc * y + this.me;
+		f[at + 1] = this.mb * x + this.md * y + this.mf;
+		f[at + 2] = u;
+		f[at + 3] = v;
+		this.vertWords[at + 4] = color;
+		this.vertWords[at + 5] = mode;
+	},
+
+	// A part of a texture onto a box, both given from their top left corner, in a colour and kind.
+	quad(t, sx, sy, sw, sh, dx, dy, dw, dh, color, mode, blend) {
+		if (!this.use(t, blend)) return;
+		this.quadCorners(t, sx, sy, sw, sh, dx, dy, dw, dh, color, mode);
+		this.quadCount++;
+	},
+
+	// An outline round a frame's shape, its box grown by the width each way, in picture pixels,
+	// which the frame's box from a spot covers one to one. Only outlines read the frame's box and the
+	// width, so other pictures leave those parts of their corners as they were.
+	outlineQuad(t, f, dx, dy, wx, wy, color) {
+		if (!this.use(t, BLEND_OVER)) return;
+		this.quadCorners(t, f[0] - wx, f[1] - wy, f[2] + wx * 2, f[3] + wy * 2, dx - wx, dy - wy, f[2] + wx * 2, f[3] + wy * 2,
+			color, MODE_OUTLINE);
+		const near = (f[0] | (f[1] << 16)) >>> 0;
+		const far = ((f[0] + f[2]) | ((f[1] + f[3]) << 16)) >>> 0;
+		const step = (Math.min(0xffff, Math.round(wx * OUTLINE_STEP_UNITS))
+			| (Math.min(0xffff, Math.round(wy * OUTLINE_STEP_UNITS)) << 16)) >>> 0;
+		for (let i = 0; i < 4; i++) {
+			const at = (this.quadCount * 4 + i) * VERTEX_WORDS;
+			this.vertWords[at + 6] = near;
+			this.vertWords[at + 7] = far;
+			this.vertWords[at + 8] = step;
+		}
+		this.quadCount++;
+	},
+
+	// the four corners of a picture part onto a box, for the picture being added
+	quadCorners(t, sx, sy, sw, sh, dx, dy, dw, dh, color, mode) {
+		const u0 = sx / t.width;
+		const u1 = (sx + sw) / t.width;
+		const v0 = t.flip ? 1 - sy / t.height : sy / t.height;
+		const v1 = t.flip ? 1 - (sy + sh) / t.height : (sy + sh) / t.height;
+		this.corner(0, dx, dy, u0, v0, color, mode);
+		this.corner(1, dx + dw, dy, u1, v0, color, mode);
+		this.corner(2, dx + dw, dy + dh, u1, v1, color, mode);
+		this.corner(3, dx, dy + dh, u0, v1, color, mode);
+	},
+
+	// Any four sided shape in one colour, corners in order around it.
+	shape(x0, y0, x1, y1, x2, y2, x3, y3, color, blend) {
+		if (!this.use(this.white, blend)) return;
+		this.corner(0, x0, y0, 0, 0, color, MODE_PICTURE);
+		this.corner(1, x1, y1, 0, 0, color, MODE_PICTURE);
+		this.corner(2, x2, y2, 0, 0, color, MODE_PICTURE);
+		this.corner(3, x3, y3, 0, 0, color, MODE_PICTURE);
+		this.quadCount++;
+	},
+
+	// a filled box in the current placing
+	fill(x, y, w, h, color) {
+		this.quad(this.white, 0, 0, 1, 1, x, y, w, h, color, MODE_PICTURE, BLEND_OVER);
+	},
+
+	// A one pixel wide stroke around a path through these corners, drawn as four bars that never
+	// overlap, so a faded outline has the same fade all round.
+	strokeBox(x, y, w, h, color) {
+		if (w === 0 && h === 0) return;
+		const l = x - 0.5;
+		const t = y - 0.5;
+		if (h === 0) {
+			this.fill(x, t, w, 1, color);
+			return;
+		}
+		if (w === 0) {
+			this.fill(l, y, 1, h, color);
+			return;
+		}
+		this.fill(l, t, w + 1, 1, color);
+		this.fill(l, t + h, w + 1, 1, color);
+		if (h > 1) {
+			this.fill(l, t + 1, 1, h - 1, color);
+			this.fill(l + w, t + 1, 1, h - 1, color);
+		}
+	},
+
+	// a one pixel wide line with square cut ends, which a line of no length does not show
+	strokeLine(x1, y1, x2, y2, color) {
+		const len = Math.hypot(x2 - x1, y2 - y1);
+		if (len === 0) return;
+		const nx = -(y2 - y1) / len * 0.5;
+		const ny = (x2 - x1) / len * 0.5;
+		this.shape(x1 + nx, y1 + ny, x2 + nx, y2 + ny, x2 - nx, y2 - ny, x1 - nx, y1 - ny, color, BLEND_OVER);
+	},
+
+	// a circle in the current placing, as a fan of thin slices
+	circle(cx, cy, r, color, blend) {
+		const step = Math.PI * 2 / CIRCLE_SEGMENTS;
+		for (let i = 0; i < CIRCLE_SEGMENTS; i++) {
+			const x0 = cx + Math.cos(i * step) * r;
+			const y0 = cy + Math.sin(i * step) * r;
+			const x1 = cx + Math.cos((i + 1) * step) * r;
+			const y1 = cy + Math.sin((i + 1) * step) * r;
+			this.shape(cx, cy, x0, y0, x1, y1, x1, y1, color, blend);
+		}
+	},
+
+	// a whole offscreen target onto a box in the current placing
+	drawSurface(t, dx, dy, dw, dh, blend) {
+		this.quad(t, 0, 0, t.width, t.height, dx, dy, dw, dh, OPAQUE_WHITE, MODE_PICTURE, blend);
+	},
+
+	// The offscreen frame onto the page, pixel for pixel, with scanlines when asked. Everything after
+	// draws straight onto the page.
+	present(scan) {
+		const gl = this.gl;
+		this.setTarget(this.screen);
+		this.flush();
+		const at = this.presentAt;
+		gl.useProgram(this.presentProgram);
+		gl.uniform1f(at.uRow, this.screenScale);
+		gl.uniform1f(at.uHeight, this.screen.height);
+		gl.uniform1f(at.uCrt, scan ? 1 : 0);
+		const sh = this.shader;
+		gl.uniform1f(at.uRatio, sh.scan_ratio / 100);
+		gl.uniform1f(at.uDepth, sh.scan_depth / 100);
+		gl.uniform1f(at.uPhosphor, sh.phosphor_on ? 1 : 0);
+		gl.uniform1f(at.uGpp, sh.phosphor_gpp);
+		gl.uniform1f(at.uPhosphorLow, sh.phosphor_low / 100);
+		gl.uniform1f(at.uBoost, sh.phosphor_boost / 100);
+		gl.bindVertexArray(this.noCorners);
+		gl.bindTexture(gl.TEXTURE_2D, this.scene.tex);
+		gl.disable(gl.BLEND);
+		gl.drawArrays(gl.TRIANGLES, 0, 3);
+		gl.enable(gl.BLEND);
+		this.main = this.screen;
+	},
+
+	// A colour written as a hash and three or six hex digits, as red, green and blue from 0 to 255.
+	colorOf(c) {
+		let rgb = this.colors.get(c);
+		if (rgb === undefined) {
+			const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c);
+			if (m === null) throw new Error("colour not understood: " + c);
+			let hex = m[1];
+			if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+			const n = parseInt(hex, 16);
+			rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+			this.colors.set(c, rgb);
+		}
+		return rgb;
+	},
+
+	// A colour and fade as one corner colour, multiplied by the fade. A fade outside nothing to
+	// full is held to it.
+	rgba(c, alpha) {
+		const rgb = this.colorOf(c);
+		const a = Math.min(1, Math.max(0, alpha));
+		return (Math.round(rgb[0] * a) | (Math.round(rgb[1] * a) << 8) | (Math.round(rgb[2] * a) << 16) | (Math.round(a * 255) << 24)) >>> 0;
+	},
+
+	// A blend colour and fade; no colour leaves the picture as it is, as the 2D drawing does.
+	tint(c, alpha) {
+		return this.rgba(c ? c : NO_TINT, alpha);
+	},
+
+	// The loading screen, laid out on the overlay grid, which the canvas may not match a whole
+	// number of times, with the bar filled to the share of files that have arrived.
+	loading(share) {
+		if (this.card !== CARD_LIVE) return;
+		const guiScale = this.screenScale * this.viewW() / GUI_W;
+		this.setTarget(this.screen);
+		this.main = this.screen;
+		this.matrix(guiScale, 0, 0, guiScale, 0, 0);
+		this.fill(0, 0, GUI_W, GUI_H, this.rgba(LOADING_BG_COLOR, 1));
+		const barx = Math.floor((GUI_W - LOADING_BAR_W) / 2);
+		const bary = Math.floor((GUI_H - LOADING_BAR_H) / 2);
+		this.fill(barx, bary, LOADING_BAR_W, LOADING_BAR_H, this.rgba(LOADING_BAR_BACK_COLOR, 1));
+		this.fill(barx, bary, Math.round(LOADING_BAR_W * share), LOADING_BAR_H, this.rgba(LOADING_BAR_COLOR, 1));
+
+		// the word's middle bottom sits over the bar, placed on whole page pixels
+		const word = this.loadingLabel(guiScale);
+		const t = word.picture;
+		this.matrix(1, 0, 0, 1, 0, 0);
+		this.quad(t, 0, 0, t.width, t.height, Math.round(GUI_W / 2 * guiScale - t.width / 2),
+			Math.round((bary - LOADING_TEXT_GAP) * guiScale - word.up), t.width, t.height, OPAQUE_WHITE, MODE_PICTURE, BLEND_OVER);
+	},
+
+	// The loading word comes before the game's own fonts, so the browser draws it once in its
+	// font at the size it shows, kept as a picture until the size changes.
+	loadingLabel(scale) {
+		if (this.loadingWord !== null && this.loadingWord.scale === scale) return this.loadingWord;
+		const canvas = this.makeCanvas(1, 1);
+		const g = canvas.getContext("2d");
+		g.font = LOADING_FONT;
+		g.textBaseline = "bottom";
+		const m = g.measureText(LOADING_TEXT);
+		const up = Math.ceil(m.actualBoundingBoxAscent * scale) + 1;
+		const down = Math.ceil(Math.max(0, m.actualBoundingBoxDescent) * scale) + 1;
+		const w = Math.ceil(m.width * scale) + 2;
+		// a new size forgets the drawing settings
+		canvas.width = w;
+		canvas.height = up + down;
+		g.setTransform(scale, 0, 0, scale, 0, 0);
+		g.font = LOADING_FONT;
+		g.textAlign = "center";
+		g.textBaseline = "bottom";
+		g.fillStyle = LOADING_TEXT_COLOR;
+		g.fillText(LOADING_TEXT, w / 2 / scale, up / scale);
+		this.loadingWord = { scale: scale, picture: this.texture(canvas), up: up };
+		return this.loadingWord;
+	},
+
+	// ------------------------------------------------------------ placing
+
+	matrix(a, b, c, d, e, f) {
+		this.ma = a;
+		this.mb = b;
+		this.mc = c;
+		this.md = d;
+		this.me = e;
+		this.mf = f;
+	},
+
+	translate(x, y) {
+		this.me += this.ma * x + this.mc * y;
+		this.mf += this.mb * x + this.md * y;
+	},
+
+	scale(sx, sy) {
+		this.ma *= sx;
+		this.mb *= sx;
+		this.mc *= sy;
+		this.md *= sy;
+	},
+
+	// turns by an angle in radians, clockwise on the screen as the 2D drawing turns
+	rotate(r) {
+		const cos = Math.cos(r);
+		const sin = Math.sin(r);
+		const a = this.ma;
+		const b = this.mb;
+		this.ma = a * cos + this.mc * sin;
+		this.mb = b * cos + this.md * sin;
+		this.mc = this.mc * cos - a * sin;
+		this.md = this.md * cos - b * sin;
+	},
+
+
+	// Reads the font tables and pictures. A font that will not load is left out and falls back.
+	async loadFonts(readJson, loadImage) {
+		this.fonts = {};
+		await Promise.all(FONT_NAMES.map(async (name) => {
+			try {
+				const f = await readJson(FONT_DIR + name + ".json");
+				const image = await loadImage(FONT_DIR + f.image_file);
+				this.fonts[name] = { name: name, image: image, lineHeight: f.line_height, glyphs: f.glyphs };
+			} catch (e) {
+				console.warn("font would not load: " + name, e);
+			}
+		}));
+	},
+
+	// A canvas of a size, in the page or in a worker, or none where neither exists.
+	makeCanvas(w, h) {
+		if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(w, h);
+		if (typeof document !== "undefined") {
+			const c = document.createElement("canvas");
+			c.width = w;
+			c.height = h;
+			return c;
+		}
+		return null;
+	},
+
+	// starts every drawing call from the current layer's stretch
+	resetTransform() {
+		const b = this.base;
+		const k = this.targetScale;
+		this.matrix(b.sx * k, 0, 0, b.sy * k, b.ox * k, b.oy * k);
+	},
+
+	// ------------------------------------------------------------ sprites
+
+	// The engine's sprite draw: a frame placed by its origin at a spot in the current target,
+	// stretched, turned counterclockwise in degrees, multiplied by a colour and faded.
+	// Frame numbers wrap around the frame count both ways.
+	// Given an outline colour it draws only a rim round the frame's shape in that colour, one room
+	// pixel wide whatever the stretch, for drawing under the frame itself.
+	spriteRaw(name, subimg, x, y, xscale, yscale, rot, col, alpha, outline) {
+		const rec = Sprites.peek(name);
+		if (!rec) return;
+		const n = rec.frames ? rec.frames.length : 1;
+		let fi = Math.floor(subimg) % n;
+		if (fi < 0) fi += n;
+		this.resetTransform();
+		this.translate(x, y);
+		if (rot !== 0) this.rotate(-degToRad(rot));
+		this.scale(xscale, yscale);
+		if (rec.image && rec.frames) {
+			const f = rec.frames[fi];
+			const t = this.texture(rec.image);
+			if (outline) {
+				this.outlineQuad(t, f, -rec.ox, -rec.oy, this.shader.outline_width / Math.abs(xscale || 1), this.shader.outline_width / Math.abs(yscale || 1),
+					this.rgba(outline, alpha));
+				return;
+			}
+			this.quad(t, f[0], f[1], f[2], f[3], -rec.ox, -rec.oy, f[2], f[3], this.tint(col, alpha), MODE_PICTURE, BLEND_OVER);
+		} else if (rec.guessed) {
+			this.fill(-rec.ox, -rec.oy, rec.w, rec.h, this.tint(col, alpha * MISSING_PICTURE_ALPHA));
+		}
+	},
+
+
+	// The pulsing outline on the one thing the player would act on, drawn under its picture, at a
+	// screen position. Nothing is drawn for anything else, or while it is carried.
+	inViewRaw(s, name, subimg, x, y, xscale, yscale, rot) {
+		if (!s.inview || s.carriedBy) return;
+		const sh = this.shader;
+		const pulse = sh.inview_alpha + Math.sin(game.frames / GAME_FPS * sh.inview_speed * Math.PI * 2) * sh.inview_pulse;
+		this.spriteRaw(name, subimg, x, y, xscale, yscale, rot, NO_TINT, s.alpha * pulse,
+			s.pickupable ? sh.inview_pickup_color : sh.inview_acton_color);
+	},
+
+	// The same outline at a room position, for things that draw their own picture, placed the way
+	// the picture is so the two line up.
+	inViewExt(s, name, subimg, x, y, xscale, yscale, rot) {
+		this.inViewRaw(s, name, subimg, Math.floor(x) - Math.floor(this.curdrawoffx), Math.floor(y) - Math.floor(this.curdrawoffy),
+			xscale, yscale, rot);
+	},
+
+	// The room position versions take the layer scroll off, both rounded down, as the original did.
+	spriteExt(name, subimg, x, y, xscale, yscale, rot, col, alpha) {
+		this.spriteRaw(name, subimg, Math.floor(x) - Math.floor(this.curdrawoffx), Math.floor(y) - Math.floor(this.curdrawoffy),
+			xscale, yscale, rot, col, alpha);
+	},
+
+	// Guess: the plain sprite draw takes the current draw colour and fade, the aim dots rely on that.
+	sprite(name, subimg, x, y) {
+		this.spriteRaw(name, subimg, Math.floor(x) - Math.floor(this.curdrawoffx), Math.floor(y) - Math.floor(this.curdrawoffy),
+			1, 1, 0, this.color, this.alpha);
+	},
+
+	// part of one frame, measured from its top left corner, without an origin or a turn
+	spritePartExt(name, subimg, left, top, width, height, x, y, xscale, yscale, col, alpha) {
+		const rec = Sprites.peek(name);
+		if (!rec || !rec.image || !rec.frames) return;
+		const n = rec.frames.length;
+		let fi = Math.floor(subimg) % n;
+		if (fi < 0) fi += n;
+		const f = rec.frames[fi];
+		const w = Math.min(width, f[2] - left);
+		const h = Math.min(height, f[3] - top);
+		if (w <= 0 || h <= 0) return;
+		this.resetTransform();
+		this.translate(Math.floor(x) - Math.floor(this.curdrawoffx), Math.floor(y) - Math.floor(this.curdrawoffy));
+		this.scale(xscale, yscale);
+		this.quad(this.texture(rec.image), f[0] + left, f[1] + top, w, h, 0, 0, w, h, this.tint(col, alpha), MODE_PICTURE, BLEND_OVER);
+	},
+
+
+	// one frame stretched to a size, ignoring its origin, in the current draw colour and fade
+	spriteStretched(name, subimg, x, y, width, height) {
+		const rec = Sprites.peek(name);
+		if (!rec) return;
+		const sx = width / rec.w;
+		const sy = height / rec.h;
+		this.spriteRaw(name, subimg, Math.floor(x) - Math.floor(this.curdrawoffx) + rec.ox * sx,
+			Math.floor(y) - Math.floor(this.curdrawoffy) + rec.oy * sy, sx, sy, 0, this.color, this.alpha);
+	},
+
+	// The one draw for placed sprites, layer pictures and objects alike: the sprite at its spot less
+	// its draw offset, taking off the layer scroll. Tiled ones repeat the frame one way or both
+	// instead of stretching it, keeping the stretch the other way. Looping tiles slide with the
+	// camera scroll so they look endless. Nothing is drawn without a sprite.
+	// On a parallax layer nothing is snapped, the canvas puts it on the nearest screen pixel.
+	lpSprite(s) {
+		if (!s.spi) return;
+		const snap = this.subpixel ? (v) => v : Math.floor;
+		const bx = snap(s.x) - snap(s.exoffx);
+		const by = snap(s.y) - snap(s.exoffy);
+		let xo = -this.curdrawoffx;
+		let yo = -this.curdrawoffy;
+		if (!s.tiled) {
+			this.inViewRaw(s, s.spi, s.ifr, bx + snap(xo), by + snap(yo), s.x_sc, s.y_sc, s.ang);
+			this.spriteRaw(s.spi, s.ifr, bx + snap(xo), by + snap(yo), s.x_sc, s.y_sc, s.ang, s.col, s.alpha);
+			return;
+		}
+		const tx = s.tiledx;
+		const ty = s.tiledy;
+		if (s.tile_loop) {
+			xo -= tx ? (game.cam.scrox % s.t_w) : 0;
+			yo -= ty ? (game.cam.scroy % s.t_h) : 0;
+		}
+		const stx = tx ? s.t_stx : 0;
+		const sty = ty ? s.t_sty : 0;
+		const jinc = tx ? s.t_w : s.t_spw;
+		const kinc = ty ? s.t_h : s.t_sph;
+		// a zero step would never finish
+		if (!(jinc > 0) || !(kinc > 0)) return;
+		const flipx = tx ? s.t_flipx : s.x_sc;
+		const flipy = ty ? s.t_flipy : s.y_sc;
+		// Every copy sits a whole step from the first, so snapping the first places them all.
+		this.spriteGrid(s.spi, s.ifr, bx + snap(xo - stx), by + snap(yo - sty), Math.ceil(s.t_spw / jinc), Math.ceil(s.t_sph / kinc),
+			jinc, kinc, flipx, flipy, s.ang, s.col, s.alpha);
+	},
+
+	// Whether a placed sprite, drawn by the one sprite draw, lies wholly outside a view given in
+	// layer pixels, so drawing it can be skipped. Its box is worked out as the draw places it: the
+	// rounded spot less its draw offset, the frame stretched with flips about its origin, and for a
+	// tiled one every copy from the first to the last. A turned one is held in the circle around its
+	// origin that any turn stays inside. A height lifts the box both ways. Looping tiles slide with
+	// the camera and are never skipped, nor is anything whose sprite is not known yet.
+	offView(s, view) {
+		if (!s.spi || s.tile_loop) return false;
+		const rec = Sprites.peek(s.spi);
+		if (!rec) return false;
+		let stepx = 0;
+		let stepy = 0;
+		let across = 1;
+		let down = 1;
+		let stx = 0;
+		let sty = 0;
+		let xs = s.x_sc;
+		let ys = s.y_sc;
+		if (s.tiled) {
+			stx = s.tiledx ? s.t_stx : 0;
+			sty = s.tiledy ? s.t_sty : 0;
+			stepx = s.tiledx ? s.t_w : s.t_spw;
+			stepy = s.tiledy ? s.t_h : s.t_sph;
+			// a zero step is never drawn
+			if (!(stepx > 0) || !(stepy > 0)) return false;
+			across = Math.ceil(s.t_spw / stepx);
+			down = Math.ceil(s.t_sph / stepy);
+			if (s.tiledx) xs = s.t_flipx;
+			if (s.tiledy) ys = s.t_flipy;
+		}
+		const startx = Math.floor(s.x) - Math.floor(s.exoffx) + Math.floor(-this.curdrawoffx - stx);
+		const starty = Math.floor(s.y) - Math.floor(s.exoffy) + Math.floor(-this.curdrawoffy - sty);
+		const lift = Math.abs(s.z || 0);
+		let left;
+		let right;
+		let top;
+		let bottom;
+		if (s.ang !== 0) {
+			const reach = Math.hypot(rec.w * Math.abs(xs), rec.h * Math.abs(ys));
+			left = -reach;
+			right = reach;
+			top = -reach;
+			bottom = reach;
+		} else {
+			left = Math.min(-rec.ox * xs, (rec.w - rec.ox) * xs);
+			right = Math.max(-rec.ox * xs, (rec.w - rec.ox) * xs);
+			top = Math.min(-rec.oy * ys, (rec.h - rec.oy) * ys);
+			bottom = Math.max(-rec.oy * ys, (rec.h - rec.oy) * ys);
+		}
+		return startx + (across - 1) * stepx + right < view.l - CULL_MARGIN || startx + left > view.r + CULL_MARGIN
+			|| starty + (down - 1) * stepy + bottom + lift < view.t - CULL_MARGIN || starty + top - lift > view.b + CULL_MARGIN;
+	},
+
+	// A grid of copies of one frame, across and down by the steps, each placed, stretched, turned,
+	// tinted and faded exactly as the one sprite draw would place it, the first at the spot given.
+	// Copies across are drawn before copies down, as one by one drawing did. Each copy is one more
+	// picture in the same draw to the card, so there is nothing to gain from a repeating fill.
+	spriteGrid(name, subimg, x, y, across, down, stepx, stepy, xscale, yscale, rot, col, alpha) {
+		if (!(across > 0) || !(down > 0)) return;
+		for (let j = 0; j < across; j++) {
+			for (let k = 0; k < down; k++) this.spriteRaw(name, subimg, x + j * stepx, y + k * stepy, xscale, yscale, rot, col, alpha);
+		}
+	},
+
+
+	// Moves a placed sprite's animation on by a number of updates, at the asset's own pace times its
+	// speed and by its asset's play type, and calls its end of animation function when that reports
+	// the type's end. The world moves objects on by one each update; the frame drawing moves decor
+	// pictures on by the updates the frame covers, right after drawing each.
+	animate(s, steps) {
+		if (!s.spi) return;
+		if (advanceAnimation(s, Sprites.get(s.spi), steps) && s.onAnimEnd !== null) s.onAnimEnd(s);
+	},
+
+	// Sets a placed sprite's asset and works out what drawing needs from it: odd sizes for flipped
+	// drawing, and for tiled ones the tile size, flips and where tiling starts so the stretched area
+	// is covered from the origin out. These are worked out here once, not as it draws, so a later
+	// change of stretch only shows once the asset is set again. A placed sprite that plays as the
+	// state type also starts stopped: whatever speed it had, even one a room saved, is put to
+	// nothing, and code that gives it a speed afterwards plays it. One set to play some other way
+	// keeps its speed, whatever its sprite's own type is.
+	setSprite(s, name) {
+		s.spi = name;
+		const rec = Sprites.get(name);
+		if (rec && effectivePlayType(s, rec) === PLAY_STATE) s.spd = 0;
+		const tw = rec ? rec.w : 0;
+		const th = rec ? rec.h : 0;
+		s.xodd = (tw * Math.abs(s.x_sc)) % 2 !== 0;
+		s.yodd = (th * Math.abs(s.y_sc)) % 2 !== 0;
+		s.tiled = s.tiledx || s.tiledy;
+		if (s.tiled) {
+			s.t_flipx = sign(s.x_sc);
+			s.t_flipy = sign(s.y_sc);
+			const ofx = rec ? rec.ox : 0;
+			const ofy = rec ? rec.oy : 0;
+			s.t_stx = ofx * (Math.abs(s.x_sc) - 1) * s.t_flipx + (s.t_flipx < 0 ? (Math.abs(s.x_sc) - 1) * tw : 0);
+			s.t_sty = ofy * (Math.abs(s.y_sc) - 1) * s.t_flipy + (s.t_flipy < 0 ? (Math.abs(s.y_sc) - 1) * th : 0);
+			s.t_spw = Math.abs(tw * s.x_sc);
+			s.t_sph = Math.abs(th * s.y_sc);
+		}
+		s.t_w = tw;
+		s.t_h = th;
+	},
+
+	// ------------------------------------------------------------ shapes
+
+	// A box of any size built from a small sprite: its corners stay as they are, the single pixel
+	// row and column through its middle stretch to fill the edges and the inside. In the draw
+	// colour and fade, at a room position. A box smaller than the sprite draws nothing.
+	// Its edges first move to whole layer pixels, so a height that is not whole cannot leave a
+	// gap between the middle and the bottom. The far corner takes whatever of the picture is left
+	// after the near corner and the middle row or column, so an even-sized picture is used in full.
+	bgSquare(fx, fy, fw, fh, sprite) {
+		if (sprite === undefined) sprite = "sBgBlox";
+		const rec = Sprites.peek(sprite);
+		if (!rec) return;
+		const sprw = rec.w;
+		const sprh = rec.h;
+		const x0 = Math.floor(fx);
+		const y0 = Math.floor(fy);
+		const x1 = Math.floor(fx + fw);
+		const y1 = Math.floor(fy + fh);
+		if (x1 - x0 < sprw || y1 - y0 < sprh) return;
+
+		const cornw = Math.floor(sprw / 2);
+		const cornh = Math.floor(sprh / 2);
+		const farw = sprw - cornw - 1;
+		const farh = sprh - cornh - 1;
+		const midw = (x1 - x0) - cornw - farw;
+		const midh = (y1 - y0) - cornh - farh;
+		const cc = this.color;
+		const ca = this.alpha;
+
+		// corners: top left, top right, bottom left, bottom right
+		this.spritePartExt(sprite, 0, 0, 0, cornw, cornh, x0, y0, 1, 1, cc, ca);
+		this.spritePartExt(sprite, 0, cornw + 1, 0, farw, cornh, x1 - farw, y0, 1, 1, cc, ca);
+		this.spritePartExt(sprite, 0, 0, cornh + 1, cornw, farh, x0, y1 - farh, 1, 1, cc, ca);
+		this.spritePartExt(sprite, 0, cornw + 1, cornh + 1, farw, farh, x1 - farw, y1 - farh, 1, 1, cc, ca);
+
+		// edges: top, bottom, left, right
+		this.spritePartExt(sprite, 0, cornw, 0, 1, cornh, x0 + cornw, y0, midw, 1, cc, ca);
+		this.spritePartExt(sprite, 0, cornw, cornh + 1, 1, farh, x0 + cornw, y1 - farh, midw, 1, cc, ca);
+		this.spritePartExt(sprite, 0, 0, cornh, cornw, 1, x0, y0 + cornh, 1, midh, cc, ca);
+		this.spritePartExt(sprite, 0, cornw + 1, cornh, farw, 1, x1 - farw, y0 + cornh, 1, midh, cc, ca);
+
+		// inside
+		this.spritePartExt(sprite, 0, cornw, cornh, 1, 1, x0 + cornw, y0 + cornh, midw, midh, cc, ca);
+	},
+
+	// A box between two corners, both included, in the draw colour and fade.
+	rectangle(x1, y1, x2, y2, outline) {
+		const l = Math.floor(x1) - Math.floor(this.curdrawoffx);
+		const t = Math.floor(y1) - Math.floor(this.curdrawoffy);
+		const r = Math.floor(x2) - Math.floor(this.curdrawoffx);
+		const b = Math.floor(y2) - Math.floor(this.curdrawoffy);
+		this.resetTransform();
+		const color = this.rgba(this.color, this.alpha);
+		if (outline) this.strokeBox(Math.min(l, r) + 0.5, Math.min(t, b) + 0.5, Math.abs(r - l), Math.abs(b - t), color);
+		else this.fill(Math.min(l, r), Math.min(t, b), Math.abs(r - l) + 1, Math.abs(b - t) + 1, color);
+	},
+
+
+	// ------------------------------------------------------------ text
+
+	setFont(name) {
+		if (!this.fonts[name] && !this.toldMissingFont[name]) {
+			this.toldMissingFont[name] = true;
+			console.log("font " + name + " is not converted, " + FONT_FALLBACK + " stands in");
+		}
+		this.font = name;
+	},
+
+	currentFont() {
+		return this.fonts[this.font] || this.fonts[FONT_FALLBACK] || null;
+	},
+
+	// Splits text into the lines it draws as: at line breaks, and where a width is given,
+	// between words before a line grows past it. A single word wider than that stays whole.
+	textLines(font, text, width) {
+		const lines = [];
+		for (const para of String(text).split("\n")) {
+			if (!(width > 0)) {
+				lines.push(para);
+				continue;
+			}
+			let line = "";
+			for (const word of para.split(" ")) {
+				const tryLine = line === "" ? word : line + " " + word;
+				if (line !== "" && this.lineWidth(font, tryLine) > width) {
+					lines.push(line);
+					line = word;
+				} else {
+					line = tryLine;
+				}
+			}
+			lines.push(line);
+		}
+		return lines;
+	},
+
+	// Guess: a letter missing from the font moves on by a space.
+	lineWidth(font, line) {
+		let w = 0;
+		for (const ch of line) {
+			const g = font.glyphs[ch.codePointAt(0)] || font.glyphs[32];
+			if (g) w += g[4];
+		}
+		return w;
+	},
+
+	stringWidth(text) {
+		const font = this.currentFont();
+		if (!font) return 0;
+		let w = 0;
+		for (const line of String(text).split("\n")) w = Math.max(w, this.lineWidth(font, line));
+		return w;
+	},
+
+	stringHeight(text) {
+		const font = this.currentFont();
+		return font ? String(text).split("\n").length * font.lineHeight : 0;
+	},
+
+	// The size of text as the full text draw lays it out: lines a given distance apart, or the
+	// font's own line height when that is minus one, wrapped at a width unless it is minus one.
+	// Guess: the height is the line count times the distance, the same as the text draw uses.
+	stringWidthExt(text, sep, width) {
+		const font = this.currentFont();
+		if (!font) return 0;
+		let w = 0;
+		for (const line of this.textLines(font, text, width)) w = Math.max(w, this.lineWidth(font, line));
+		return w;
+	},
+
+	stringHeightExt(text, sep, width) {
+		const font = this.currentFont();
+		if (!font) return 0;
+		const lh = sep === undefined || sep < 0 ? font.lineHeight : sep;
+		return this.textLines(font, text, width).length * lh;
+	},
+
+	// The engine's full text draw in target pixels: lines a given distance apart, or the font's
+	// own line height when that is minus one, wrapped at a width unless it is minus one,
+	// stretched and turned about the spot, lined up by the current alignment,
+	// in the draw colour and fade.
+	// Guess: centred lines start half their width to the left, rounded down, and the same up and down.
+	textRaw(x, y, text, sep, width, xscale, yscale, angle) {
+		const font = this.currentFont();
+		if (!font) return;
+		const lh = sep === undefined || sep < 0 ? font.lineHeight : sep;
+		const lines = this.textLines(font, text, width);
+		const total = lines.length * lh;
+		let yo = 0;
+		if (this.valign === "middle") yo = -Math.floor(total / 2);
+		else if (this.valign === "bottom") yo = -total;
+
+		const color = this.tint(this.color, this.alpha);
+		this.resetTransform();
+		this.translate(x, y);
+		if (angle) this.rotate(-degToRad(angle));
+		this.scale(xscale === undefined ? 1 : xscale, yscale === undefined ? 1 : yscale);
+		for (let i = 0; i < lines.length; i++) {
+			const lw = this.lineWidth(font, lines[i]);
+			let cx = 0;
+			if (this.halign === "center") cx = -Math.floor(lw / 2);
+			else if (this.halign === "right") cx = -lw;
+			this.glyphRun(font, lines[i], cx, yo + i * lh, color);
+		}
+	},
+
+	// One line of a font's letters from a spot in the current placing, in a corner colour.
+	glyphRun(font, line, x, y, color) {
+		const t = this.texture(font.image);
+		let cx = x;
+		for (const ch of line) {
+			const g = font.glyphs[ch.codePointAt(0)] || font.glyphs[32];
+			if (!g) continue;
+			if (g[2] > 0 && g[3] > 0) this.quad(t, g[0], g[1], g[2], g[3], cx + g[5], y, g[2], g[3], color, MODE_PICTURE, BLEND_OVER);
+			cx += g[4];
+		}
+	},
+
+
+	// text at a room position, less the layer scroll
+	text(x, y, text) {
+		this.textRaw(Math.floor(x) - Math.floor(this.curdrawoffx), Math.floor(y) - Math.floor(this.curdrawoffy), text, -1, -1, 1, 1, 0);
+	},
+
+	textTransformed(x, y, text, sep, width, xscale, yscale, angle) {
+		this.textRaw(Math.floor(x) - Math.floor(this.curdrawoffx), Math.floor(y) - Math.floor(this.curdrawoffy),
+			text, sep, width, xscale, yscale, angle);
+	},
+
+	// Text with a drop shadow, by default one pixel down and right, black and mostly opaque.
+	textShadow(x, y, text, shxo, shyo, shcolor, shalpha) {
+		if (shxo === undefined) shxo = 1;
+		if (shyo === undefined) shyo = 1;
+		if (shcolor === undefined) shcolor = "#000000";
+		if (shalpha === undefined) shalpha = 0.7;
+		const c = this.color;
+		const a = this.alpha;
+		this.color = shcolor;
+		this.alpha = shalpha;
+		this.text(x + shxo, y + shyo, text);
+		this.color = c;
+		this.alpha = a;
+		this.text(x, y, text);
+	},
+
+	// Overlay text in overlay pixels, shadowed, then the draw state back to white and opaque.
+	guiText(tx, ty, text, tcolor, talpha, font) {
+		if (tcolor === undefined) tcolor = "#ffffff";
+		if (talpha === undefined) talpha = 1;
+		this.setFont(font === undefined ? "ftSmall" : font);
+		this.color = "#000000";
+		this.alpha = talpha * 0.8;
+		this.textRaw(tx + 1, ty + 1, text, -1, -1, 1, 1, 0);
+		this.color = tcolor;
+		this.alpha = talpha;
+		this.textRaw(tx, ty, text, -1, -1, 1, 1, 0);
+		this.color = "#ffffff";
+		this.alpha = 1;
+	},
+
+	// ------------------------------------------------------------ the frame
+
+	// The whole frame: every room layer, then the shake and the overlay. Decor pictures animate right
+	// after they draw, unless play is paused; objects animate in the world's update instead.
+	// Screen shake moves the room layers only, the overlay stays still, as in the original.
+	// Shake uses the page's own random numbers so drawing never moves the game's seeded ones.
+	frame(g) {
+		// a room of another width changes the view, so the canvas is fitted again for it
+		if (this.viewW() !== this.fittedViewW) Shell.fit();
+		// Without a drawing card the whole frame waits, decor animation included; parallax layers
+		// catch up on the camera when drawing comes back.
+		if (this.card !== CARD_LIVE) return;
+		const cam = g.cam;
+		const rm = g.curroom;
+		const viewW = this.viewW();
+		const viewH = this.viewH();
+
+		let shx = 0;
+		let shy = 0;
+		if (cam.shake > 0) {
+			shx = Math.round((Math.random() * 2 - 1) * cam.xmag) * SHAKE_PIXELS * viewW / GUI_W;
+			shy = Math.round((Math.random() * 2 - 1) * cam.ymag) * SHAKE_PIXELS * viewW / GUI_W;
+		}
+
+		// the room draws into the offscreen frame until the popups
+		this.main = this.scene;
+		this.setTarget(this.scene);
+		this.targetScale = this.screenScale;
+		this.matrix(this.screenScale, 0, 0, this.screenScale, 0, 0);
+		// the room's backdrop colour behind everything, black with no room
+		this.fill(0, 0, viewW, viewH, this.rgba(rm && rm.bd_color ? rm.bd_color : SCREEN_CLEAR_COLOR, 1));
+		if (!rm || rm.layers === null) {
+			this.present(false);
+			return;
+		}
+
+		// zoom: while zooming the layers are drawn at the smaller of the two zooms and stretched
+		const curzoom = cam.get_cur_minzoom();
+		const zoomdif = cam.curzoom - curzoom;
+		let zoffw = 0;
+		let zoffh = 0;
+		if (zoomdif !== 0) {
+			zoffw = viewW * (zoomdif / curzoom);
+			zoffh = viewH * (zoomdif / curzoom);
+		}
+
+		this.totSpriteCnt = 0;
+		this.totSpriteDrwn = 0;
+		this.totSpriteShown = 0;
+
+		// The mouse is found on every layer by the same stretch and scroll the layer draws with,
+		// so parallax layers line up. Its spot on each layer is kept for the area test after.
+		const inspecting = g.drawStats && Input.mouseIn && !roomPicker.open && !resetPanel.open;
+		const hits = [];
+		const mouseOnLayer = new Map();
+
+		for (const lyr of rm.layers) {
+			// The spotlight goes over the room's own layers, before the first of the shared popup layers
+			// and under the scanlines, as the original drew it onto its screen before its screen filters.
+			// Then the room goes onto the page with its scanlines, so popups and the overlay stay crisp.
+			if (lyr === g.popupLayer) {
+				if (g.spotOn) this.spotlight(g, shx, shy, viewW, viewH);
+				this.present(this.scanlines);
+			}
+			if (lyr.disabled) continue;
+
+			let lyrw = lyr.wd;
+			let lyrh = lyr.ht;
+			if (!lyr.gui) {
+				lyrw = Math.floor(lyr.wd / curzoom);
+				lyrh = Math.floor(lyr.ht / curzoom);
+			}
+
+			const plxXMod = 1 - lyr.plx_x;
+			const plxYMod = 1 - lyr.plx_y;
+			const paraxing = plxXMod !== 0 || plxYMod !== 0;
+			// a layer on its own target is drawn at game pixels, so it stays snapped
+			const buffered = lyr.mask_list.length > 0;
+			this.subpixel = paraxing && !lyr.gui && !buffered;
+
+			// A parallax layer follows the camera's own unsnapped spot, so the part of the scroll it
+			// keeps is a fraction of a pixel when the camera moves one. Other layers stay on whole pixels.
+			const scrollx = this.subpixel ? cam.x - cam.cx : cam.scrox;
+			const scrolly = this.subpixel ? cam.y - cam.cy : cam.scroy;
+			this.curdrawoffx = this.subpixel ? scrollx + (lyr.wd - lyrw) / 2 : Math.floor(scrollx + (lyr.wd - lyrw) / 2);
+			this.curdrawoffy = this.subpixel ? scrolly + (lyr.ht - lyrh) / 2 : Math.floor(scrolly + (lyr.ht - lyrh) / 2);
+
+			// how far the camera moved since this layer last drew, so a layer that was off catches up
+			const oxdiff = lyr.lastscrox - scrollx;
+			const oydiff = lyr.lastscroy - scrolly;
+			lyr.lastscrox = scrollx;
+			lyr.lastscroy = scrolly;
+
+			if (lyr.zsort) g.zsortLayer(lyr);
+
+			const lzoffw = lyr.gui ? 0 : zoffw;
+			const lzoffh = lyr.gui ? 0 : zoffh;
+			const destx = -Math.floor(lzoffw / 2) + shx;
+			const desty = -Math.floor(lzoffh / 2) + shy;
+			const destw = viewW + lzoffw;
+			const desth = viewH + lzoffh;
+
+			// a mask needs the layer on its own target
+			if (buffered) {
+				lyr.layerSurf = this.surface(lyr.layerSurf, lyrw, lyrh);
+				this.setTarget(lyr.layerSurf);
+				this.clearTarget();
+				this.base = { sx: 1, sy: 1, ox: 0, oy: 0 };
+				this.targetScale = 1;
+			} else {
+				this.base = { sx: destw / lyrw, sy: desth / lyrh, ox: destx, oy: desty };
+			}
+
+			this.color = "#ffffff";
+			this.alpha = 1;
+
+			// area backdrops go under the first layer that draws
+			if (this.totSpriteCnt === 0) {
+				this.totSpriteCnt++;
+				this.totSpriteShown++;
+				this.totSpriteDrwn++;
+				for (const grp of g.cur_areas_inview) {
+					if (grp.bd_sprite === null) continue;
+					const bnd = grp.bounds;
+					const spw = grp.sp_w;
+					const sph = grp.sp_h;
+					const sprii = (g.frames * grp.sp_spd) % grp.sp_fnum;
+					const dx = Math.max(this.curdrawoffx, bnd.bbox_left);
+					const dy = Math.max(this.curdrawoffy, bnd.bbox_top);
+					const ox = ((dx % spw) + spw) % spw;
+					const oy = ((dy % sph) + sph) % sph;
+					const tw = Math.min(lyrw, bnd.bbox_right - dx);
+					const th = Math.min(lyrh, bnd.bbox_bottom - dy);
+					for (let j = -ox; j < tw; j += spw) {
+						for (let k = -oy; k < th; k += sph) {
+							this.spriteExt(grp.bd_sprite, sprii, dx + j, dy + k, 1, 1, 0, NO_TINT, 1);
+						}
+					}
+				}
+			}
+
+			const mlx = (Input.mouseX - destx) * lyrw / destw + this.curdrawoffx;
+			const mly = (Input.mouseY - desty) * lyrh / desth + this.curdrawoffy;
+			mouseOnLayer.set(lyr, { x: mlx, y: mly });
+			const lyrHitsFrom = hits.length;
+
+			const loopX = lyr.loop_x;
+			const loopY = lyr.loop_y;
+			// What the canvas shows of this layer, in layer pixels. Shake and zoom move and shrink it.
+			// Only plain layers skip what is out of view: parallax and looping ones move their things
+			// as they go, a masked one is drawn on a target of its own, and a gui one is never scrolled.
+			const view = {
+				l: -destx * lyrw / destw, t: -desty * lyrh / desth,
+				r: (viewW - destx) * lyrw / destw, b: (viewH - desty) * lyrh / desth
+			};
+			const cullable = !(buffered || paraxing || loopX || loopY || lyr.gui);
+			const lpStx = cam.x - loopX / 2;
+			const lpSty = cam.y - loopY / 2;
+
+			// a copy, in case drawing an object takes something out of the layer
+			for (const obj of lyr.lsprites.slice()) {
+				this.totSpriteCnt++;
+				// parallax and looping move the things themselves, as in the original
+				if (paraxing) {
+					obj.x -= oxdiff * plxXMod;
+					obj.y -= oydiff * plxYMod;
+				}
+				if (loopX) obj.x = lpStx + ((obj.x - lpStx + loopX) % loopX);
+				if (loopY) obj.y = lpSty + ((obj.y - lpSty + loopY) % loopY);
+
+				// hidden objects count too, so triggers and markers can be found
+				if (inspecting && obj instanceof oBaseObject && obj.active && !obj.destroyed) {
+					let shape = maskShape(obj, obj.x, obj.y - obj.z);
+					const rec = shape ? null : Sprites.peek(obj.spi);
+					if (rec) {
+						// no mask, so the sprite's box, turning ignored
+						const x0 = -rec.ox * obj.x_sc;
+						const x1 = (rec.w - rec.ox) * obj.x_sc;
+						const y0 = -rec.oy * obj.y_sc;
+						const y1 = (rec.h - rec.oy) * obj.y_sc;
+						shape = {
+							l: Math.floor(obj.x + Math.min(x0, x1)), t: Math.floor(obj.y - obj.z + Math.min(y0, y1)),
+							r: Math.ceil(obj.x + Math.max(x0, x1)) - 1, b: Math.ceil(obj.y - obj.z + Math.max(y0, y1)) - 1,
+							poly: null, circle: null
+						};
+					}
+					if (shape && pointInShape(shape, mlx, mly)) hits.push({ obj: obj, layer: lyr, shape: shape });
+				}
+
+				if (!obj.visible || obj.disabled) continue;
+				this.totSpriteShown++;
+				const picture = !(obj instanceof oBaseObject);
+				if (cullable && (picture || obj.draw === oBaseObject.prototype.draw) && this.offView(obj, view)) {
+					// not drawn, but a picture still moves on so it stays in step with the ones showing
+					if (picture && !g.simPaused) this.animate(obj, this.frameSteps);
+				} else {
+					this.totSpriteDrwn++;
+					// objects draw themselves, by default through the same sprite draw as pictures
+					if (picture) {
+						this.lpSprite(obj);
+						if (!g.simPaused) this.animate(obj, this.frameSteps);
+					} else {
+						obj.draw();
+					}
+				}
+				if (SHOW_UNPORTED_MARKERS && obj.constructor.ported === false) this.unportedMarker(obj);
+			}
+
+			if (buffered) {
+				// the mask keeps only the layer pixels it covers, scaled by its own opacity
+				lyr.maskSurf = this.surface(lyr.maskSurf, lyrw, lyrh);
+				this.setTarget(lyr.maskSurf);
+				this.clearTarget();
+				for (const mobj of lyr.mask_list) this.lpSprite(mobj);
+				this.setTarget(lyr.layerSurf);
+				this.matrix(1, 0, 0, 1, 0, 0);
+				this.drawSurface(lyr.maskSurf, 0, 0, lyrw, lyrh, BLEND_KEEP_COVERED);
+
+				this.setTarget(this.main);
+				this.targetScale = this.screenScale;
+				this.matrix(this.screenScale, 0, 0, this.screenScale, 0, 0);
+				this.drawSurface(lyr.layerSurf, destx, desty, destw, desth, BLEND_OVER);
+			}
+
+			// The layer's share of the weather goes over it, after the mask as in the original, so the
+			// mask never cuts it. It is drawn at the layer's stretch even when the layer was buffered.
+			if (g.weather.on) {
+				this.base = { sx: destw / lyrw, sy: desth / lyrh, ox: destx, oy: desty };
+				g.weather.draw(lyr);
+			}
+
+			// outlines over everything the layer drew, at the layer's stretch even when it was buffered
+			if (hits.length > lyrHitsFrom) {
+				this.base = { sx: destw / lyrw, sy: desth / lyrh, ox: destx, oy: desty };
+				this.resetTransform();
+				const color = this.rgba(UNPORTED_COLOR, 1);
+				for (let i = lyrHitsFrom; i < hits.length; i++) {
+					const s = hits[i].shape;
+					this.strokeBox(s.l - Math.floor(this.curdrawoffx) + 0.5, s.t - Math.floor(this.curdrawoffy) + 0.5, s.r - s.l, s.b - s.t, color);
+				}
+			}
+		}
+		// a room whose layers never reached the popups still goes onto the page, without scanlines as
+		// the 2D one shows it
+		if (this.main === this.scene) this.present(false);
+
+		// Areas whose bounds hold the mouse, tested on the layer their bounds sit in,
+		// or the player's when that layer did not draw.
+		const areas = [];
+		if (inspecting && rm.layer_groups) {
+			const guyLayer = g.guy ? g.guy.mylayer : null;
+			for (const key of Object.keys(rm.layer_groups)) {
+				const grp = rm.layer_groups[key];
+				const b = grp.bounds;
+				if (!b) continue;
+				const m = mouseOnLayer.get(b.mylayer) || mouseOnLayer.get(guyLayer);
+				if (m && m.x >= b.bbox_left && m.x <= b.bbox_right && m.y >= b.bbox_top && m.y <= b.bbox_bottom) areas.push(grp);
+			}
+		}
+		this.inspectHits = hits.reverse();
+		this.inspectAreas = areas;
+
+		this.base = { sx: 1, sy: 1, ox: 0, oy: 0 };
+		this.subpixel = false;
+		this.curdrawoffx = 0;
+		this.curdrawoffy = 0;
+		// a screen over play, such as the inventory, under the debug overlay
+		Screens.draw();
+		this.overlay(g);
+
+		// The debug key help over everything, in the overlay's pixels: the keys, what they do, and
+		// for the switches whether they are on.
+		if (!Debug.helpOpen) return;
+		this.base = { sx: viewW / GUI_W, sy: viewH / GUI_H, ox: 0, oy: 0 };
+		this.halign = "left";
+		this.valign = "top";
+		this.setFont(HELP_FONT);
+		const keysw = Math.max(...DEBUG_KEYS.map((d) => this.stringWidth(d.keys)));
+		const labelw = Math.max(...DEBUG_KEYS.map((d) => this.stringWidth(d.label)));
+		const w = HELP_PAD * 2 + keysw + HELP_GAP + labelw + HELP_GAP + this.stringWidth("off");
+		const h = HELP_PAD * 2 + (DEBUG_KEYS.length + 1) * HELP_LINE;
+		const hx = Math.floor((GUI_W - w) / 2);
+		const hy = Math.floor((GUI_H - h) / 2);
+		this.color = HELP_BACK_COLOR;
+		this.alpha = HELP_BACK_ALPHA;
+		this.rectangle(hx, hy, hx + w - 1, hy + h - 1, false);
+		this.guiText(hx + HELP_PAD, hy + HELP_PAD, "debug keys", HELP_TITLE_COLOR, 1, HELP_FONT);
+		DEBUG_KEYS.forEach((d, i) => {
+			const ly = hy + HELP_PAD + (i + 1) * HELP_LINE;
+			this.guiText(hx + HELP_PAD, ly, d.keys, HELP_KEY_COLOR, 1, HELP_FONT);
+			this.guiText(hx + HELP_PAD + keysw + HELP_GAP, ly, d.label, HELP_TEXT_COLOR, 1, HELP_FONT);
+			if (d.get) {
+				this.guiText(hx + HELP_PAD + keysw + HELP_GAP + labelw + HELP_GAP, ly, d.get() ? "on" : "off",
+					d.get() ? HELP_ON_COLOR : HELP_OFF_COLOR, 1, HELP_FONT);
+			}
+		});
+	},
+
+	// Outline and name over an object that only stands in for now, the name in the game's own
+	// smallest font.
+	unportedMarker(o) {
+		const s = maskShape(o, o.x, o.y - o.z);
+		if (!s) return;
+		this.resetTransform();
+		const l = s.l - Math.floor(this.curdrawoffx);
+		const t = s.t - Math.floor(this.curdrawoffy);
+		this.strokeBox(l + 0.5, t + 0.5, s.r - s.l, s.b - s.t, this.rgba(UNPORTED_COLOR, 1));
+		const font = this.fonts[UNPORTED_LABEL_FONT] || this.fonts[FONT_FALLBACK];
+		if (font) this.glyphRun(font, o.constructor.name, l + 1, t + 1, this.rgba(UNPORTED_LABEL_COLOR, 1));
+	},
+
+	// The spotlight: an offscreen target the size of the view, in game pixels, filled with the dark
+	// at the opacity the see through amount leaves, with a circle cut out around whoever the camera
+	// follows, placed as the main layers place them, then laid over the view where those layers
+	// land, shake and zoom stretch included. The target is kept and made again only when the view
+	// size changes.
+	spotlight(g, shx, shy, viewW, viewH) {
+		const cam = g.cam;
+		const rm = g.curroom;
+		const curzoom = cam.get_cur_minzoom();
+		const vieww = Math.floor(rm.wd / curzoom);
+		const viewh = Math.floor(rm.ht / curzoom);
+		this.spotlightSurf = this.surface(this.spotlightSurf, vieww, viewh);
+		this.setTarget(this.spotlightSurf);
+		this.clearTarget();
+		this.matrix(1, 0, 0, 1, 0, 0);
+		this.fill(0, 0, vieww, viewh, this.rgba(SPOTLIGHT_DARK_COLOR, 1 - g.spotnota));
+
+		const offx = Math.floor(cam.scrox + (rm.wd - vieww) / 2);
+		const offy = Math.floor(cam.scroy + (rm.ht - viewh) / 2);
+		const slx = cam.follow.x - offx;
+		const sly = cam.follow.y - offy;
+		if (g.spotlightRad > 0) this.circle(slx, sly, g.spotlightRad, this.rgba(SPOTLIGHT_DARK_COLOR, 1), BLEND_CUT);
+
+		const zoomdif = cam.curzoom - curzoom;
+		let zoffw = 0;
+		let zoffh = 0;
+		if (zoomdif !== 0) {
+			zoffw = viewW * (zoomdif / curzoom);
+			zoffh = viewH * (zoomdif / curzoom);
+		}
+		this.setTarget(this.main);
+		this.matrix(this.screenScale, 0, 0, this.screenScale, 0, 0);
+		this.drawSurface(this.spotlightSurf, -Math.floor(zoffw / 2) + shx, -Math.floor(zoffh / 2) + shy,
+			viewW + zoffw, viewH + zoffh, BLEND_OVER);
+	},
+
+
+	// The original's overlay: with stats on, frame rate and counts, the player's position, speeds and
+	// state, the camera, and the paths the movers report. With stats off, just the frame rate, faint.
+	overlay(g) {
+		const now = (typeof performance !== "undefined") ? performance.now() : Date.now();
+		if (this.lastFrameTime > 0) {
+			const fps = 1000 / Math.max(1, now - this.lastFrameTime);
+			this.fpsHist = this.fpsHist * 0.975 + Math.min(fps, GAME_FPS) * 0.025;
+		}
+		this.lastFrameTime = now;
+
+		// a click is used up here whether or not anything is under it
+		const clicked = Input.mouseClicked;
+		Input.mouseClicked = false;
+
+		this.base = { sx: this.viewW() / GUI_W, sy: this.viewH() / GUI_H, ox: 0, oy: 0 };
+		this.halign = "left";
+		this.valign = "top";
+		this.setFont("ftSmall");
+		this.color = STATS_COLOR;
+
+		if (!g.drawStats) {
+			this.alpha = STATS_ALPHA_OFF;
+			this.textRaw(STATS_X - 1, STATS_Y, String(Math.round(this.fpsHist)), -1, -1, 1, 1, 0);
+			this.alpha = 1;
+			return;
+		}
+
+		// debug paths, in room pixels stretched to the overlay
+		const toGui = GUI_W / this.viewW();
+		this.resetTransform();
+		for (const l of Debug.lines) {
+			this.strokeLine((l.x1 - g.cam.scrox) * toGui + 0.5, (l.y1 - g.cam.scroy) * toGui + 0.5,
+				(l.x2 - g.cam.scrox) * toGui + 0.5, (l.y2 - g.cam.scroy) * toGui + 0.5, this.rgba(l.color, 1));
+		}
+
+		this.alpha = STATS_ALPHA;
+		const guy = g.guy;
+		const f1 = (v) => Number(v).toFixed(1);
+		const f2 = (v) => Number(v).toFixed(2);
+		const on = (v) => (v ? 1 : 0);
+		// switched off objects stay in the list, so the active ones are counted apart from the total
+		let activeCnt = 0;
+		for (const o of g.instances) if (o.active) activeCnt++;
+		const lines = [
+			Math.round(this.fpsHist) + "  T:" + f1(g.frames / GAME_FPS) + "  s:" + this.totSpriteCnt + "/" + this.totSpriteShown + "/" + this.totSpriteDrwn
+				+ " (i:" + g.instances.length + "/" + activeCnt + ")"
+		];
+		if (guy) {
+			lines.push(f1(guy.x) + "," + f1(guy.y) + " Xs:" + f2(guy.xspd) + " Ys:" + f2(guy.yspd)
+				+ (guy.ch_topd ? " Zs:" + f2(guy.zspd) + " Z:" + f2(guy.z) : ""));
+			lines.push("F:" + on(guy.onFloor) + " Hf:" + on(guy.hitFloor) + "  W:" + (on(guy.atWall) + on(guy.atWally))
+				+ " Hw:" + on(guy.hitWall) + " F:" + guy.facing + (guy.ch_topd ? " Fy:" + guy.facingy : "")
+				+ (guy.onFloorObj ? " Fo: " + guy.onFloorObj.constructor.name : "")
+				+ (guy.carrying ? " carry:" + guy.carrying.gname : "")
+				+ (guy.jumped ? " jump" : "") + (guy.crawling ? " crawl" : "")
+				+ (guy.rolling > 0 ? " roll" : "") + (guy.sliding > 0 ? " slide" : "") + (guy.diving ? " dive" : "")
+				+ (guy.climbing ? " climb" : "") + (guy.dead ? " DEAD" : "") + (guy.hanging ? " hang" : "")
+				+ (guy.pushing ? " push" : ""));
+		}
+		const cam = g.cam;
+		lines.push(cam.curzoom + "  " + cam.x + "," + cam.y + "  " + (cam.curw / cam.curzoom) + "," + (cam.curh / cam.curzoom)
+			+ "  " + cam.curw + "," + cam.curh);
+		// the flags row: which renderer is drawing, canvas or webgl
+		lines.push("G:W");
+		for (let i = 0; i < lines.length; i++) {
+			this.textRaw(STATS_X, STATS_Y + i * STATS_LINE, lines[i], -1, -1, 1, 1, 0);
+		}
+		this.alpha = 1;
+
+		// The mouse inspector: a line for each object under the mouse, then each area it is in,
+		// by the cursor and kept on screen. A click logs them in full.
+		const hits = this.inspectHits;
+		const areas = this.inspectAreas;
+		if (hits.length === 0 && areas.length === 0) return;
+		if (clicked) console.log("under the mouse", hits.map((h) => h.obj), areas);
+
+		// a list of lists is a script, anything else is shortened json
+		const show = (v) => {
+			if (Array.isArray(v) && v.length > 0 && v.every(Array.isArray)) return "script[" + v.length + "]";
+			let t = v;
+			if (typeof v === "object" && v !== null) {
+				try { t = JSON.stringify(v); } catch (e) { t = Array.isArray(v) ? "[...]" : "{...}"; }
+			}
+			t = String(t);
+			return t.length > INSPECT_VALUE_MAX ? t.substring(0, INSPECT_VALUE_MAX) + "..." : t;
+		};
+		const rows = [];
+		for (const h of hits) {
+			const o = h.obj;
+			let row = o.constructor.name + (o.name !== undefined && o.name !== null ? " " + o.name : "")
+				+ "  L:" + h.layer.name + "  S:" + o.spi;
+			for (const f of INSPECT_FIELDS) {
+				if (o[f] !== undefined && o[f] !== null && o[f] !== "") row += "  " + f + ":" + show(o[f]);
+			}
+			rows.push(row);
+		}
+		for (const grp of areas) {
+			rows.push("area " + grp.name + (grp.enter_script !== undefined ? "  enter_script:" + show(grp.enter_script) : ""));
+		}
+		const text = rows.join("\n");
+
+		this.setFont(INSPECT_FONT);
+		const w = this.stringWidth(text) + INSPECT_PAD * 2;
+		const h = this.stringHeight(text) + INSPECT_PAD * 2;
+		const mx = Input.mouseX * GUI_W / this.viewW();
+		const my = Input.mouseY * GUI_H / this.viewH();
+		// flipped to the cursor's other side when it would run off, then pinned inside
+		let lx = mx + INSPECT_OFFSET_X;
+		let ly = my + INSPECT_OFFSET_Y;
+		if (lx + w > GUI_W) lx = mx - INSPECT_OFFSET_X - w;
+		if (ly + h > GUI_H) ly = my - INSPECT_OFFSET_Y - h;
+		lx = Math.floor(Math.max(0, Math.min(lx, GUI_W - w)));
+		ly = Math.floor(Math.max(0, Math.min(ly, GUI_H - h)));
+		this.resetTransform();
+		this.fill(lx, ly, w, h, this.rgba(INSPECT_BACK_COLOR, INSPECT_BACK_ALPHA));
+		this.guiText(lx + INSPECT_PAD, ly + INSPECT_PAD, text, INSPECT_TEXT_COLOR, 1, INSPECT_FONT);
+	}
+};
+
+// ---------------------------------------------------------------- shader settings
+
+// The shader settings: one flat set of values with plain names a room file could use later, so a
+// room can lay its own values over these without any change here. What was changed in the popup is
+// kept in the browser under this name and laid over the defaults at start.
+const SHADER_SETTINGS_KEY = "lunch_money_shaders";
+const SHADER_DEFAULTS = {
+	scan_ratio: CRT_SCAN_RATIO,
+	scan_depth: CRT_SCAN_DEPTH,
+	phosphor_on: CRT_PHOSPHOR_ON,
+	phosphor_gpp: CRT_PHOSPHOR_GPP,
+	phosphor_low: CRT_PHOSPHOR_LOW,
+	phosphor_boost: CRT_PHOSPHOR_BOOST,
+	outline_width: OUTLINE_WIDTH,
+	outline_solid: OUTLINE_SOLID,
+	inview_speed: INVIEW_PULSE_SPEED,
+	inview_alpha: INVIEW_ALPHA,
+	inview_pulse: INVIEW_PULSE,
+	inview_pickup_color: INVIEW_PICKUP_COLOR,
+	inview_acton_color: INVIEW_ACTON_COLOR
+};
+
+// The rows of the popup, in order: a heading starts a group, and every other row edits one setting.
+// A slider row has its ends and step, a tick row is on or off, and a colour row picks a colour.
+// The constant beside each is the one the copy button writes it out as.
+const SHADER_ROWS = [
+	{ heading: "scanlines" },
+	{ key: "scan_ratio", label: "thickness", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_RATIO" },
+	{ key: "scan_depth", label: "depth", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_DEPTH" },
+	{ heading: "phosphor" },
+	{ key: "phosphor_on", label: "phosphor", kind: "tick", constant: "CRT_PHOSPHOR_ON" },
+	{ key: "phosphor_gpp", label: "groups per pixel", kind: "slider", min: 0.5, max: 4, step: 0.5, constant: "CRT_PHOSPHOR_GPP", phosphor: true },
+	{ key: "phosphor_low", label: "low", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_PHOSPHOR_LOW", phosphor: true },
+	{ key: "phosphor_boost", label: "boost", kind: "slider", min: 0, max: 200, step: 5, constant: "CRT_PHOSPHOR_BOOST", phosphor: true },
+	{ heading: "outline" },
+	{ key: "outline_width", label: "width", kind: "slider", min: 0, max: 4, step: 0.25, constant: "OUTLINE_WIDTH" },
+	{ key: "outline_solid", label: "solid", kind: "slider", min: 0, max: 1, step: 0.05, constant: "OUTLINE_SOLID" },
+	{ heading: "interact pulse" },
+	{ key: "inview_speed", label: "speed", kind: "slider", min: 0, max: 8, step: 0.1, constant: "INVIEW_PULSE_SPEED" },
+	{ key: "inview_alpha", label: "alpha", kind: "slider", min: 0, max: 1, step: 0.05, constant: "INVIEW_ALPHA" },
+	{ key: "inview_pulse", label: "pulse", kind: "slider", min: 0, max: 1, step: 0.05, constant: "INVIEW_PULSE" },
+	{ key: "inview_pickup_color", label: "pickup", kind: "color", constant: "INVIEW_PICKUP_COLOR" },
+	{ key: "inview_acton_color", label: "act on", kind: "color", constant: "INVIEW_ACTON_COLOR" }
+];
+
+// the popup's font, the editor panels' pixel font at its own size
+const SHADER_POPUP_FONT_FILE = "assets/fonts/m5x7.ttf";
+const SHADER_POPUP_FONT_NAME = "m5x7";
+const SHADER_POPUP_FONT_PX = 16;
+// the popup's colours: a dark tube back, a glowing green edge and text, amber headings and values,
+// and a darker edge under it for a chunky retro shadow
+const SHADER_POPUP_BACK_COLOR = "#10141c";
+const SHADER_POPUP_EDGE_COLOR = "#5cff9a";
+const SHADER_POPUP_SHADOW_COLOR = "#1d6b3c";
+const SHADER_POPUP_TEXT_COLOR = "#d8ffe6";
+const SHADER_POPUP_HEADING_COLOR = "#ffcc33";
+const SHADER_POPUP_VALUE_COLOR = "#ff9933";
+const SHADER_POPUP_BUTTON_BACK_COLOR = "#1d2a3a";
+const SHADER_POPUP_TITLE = "* SHADER LAB *";
+// how long the copy button says it copied, in milliseconds
+const SHADER_POPUP_COPIED_MS = 1200;
+
+// The defaults with the given values laid over them, taking only known settings of the right kind,
+// so a value from a room or from what was kept can never put a setting of another kind in.
+function shaderSettingsOver(base, over) {
+	const out = Object.assign({}, base);
+	if (over === null || typeof over !== "object") return out;
+	for (const key of Object.keys(SHADER_DEFAULTS)) {
+		if (typeof over[key] === typeof SHADER_DEFAULTS[key]) out[key] = over[key];
+	}
+	return out;
+}
+
+// The popup that edits the shader settings, an HTML panel over the game. It is built the first
+// time it opens. While it is up the game hears no keys, so moving its sliders never moves the
+// player, and play keeps running so the changes show live.
+const ShaderPopup = {
+	open: false,
+	el: null,
+	controls: {},
+	// the player's and the menus' controls as they were before the popup went up
+	conwasoff: false,
+	uiconwasoff: false,
+
+	toggle() {
+		if (this.open) this.close();
+		else this.show();
+	},
+
+	show() {
+		if (this.el === null) this.build();
+		this.open = true;
+		this.el.style.display = "block";
+		this.refresh();
+		Input.deaf = true;
+		Input.down = {};
+		this.conwasoff = game.controller.conOff;
+		game.controller.conOff = true;
+		this.uiconwasoff = game.uiController.conOff;
+		game.uiController.conOff = true;
+		Debug.showCursor();
+	},
+
+	close() {
+		this.open = false;
+		this.el.style.display = "none";
+		if (document.activeElement && this.el.contains(document.activeElement)) document.activeElement.blur();
+		Input.deaf = false;
+		game.controller.conOff = this.conwasoff;
+		game.uiController.conOff = this.uiconwasoff;
+		Debug.showCursor();
+	},
+
+	// A change from a control: the setting takes it, the outline's solidness goes to the card at
+	// once since it is kept there, and the whole set is kept in the browser.
+	change(row, value) {
+		Draw.shader[row.key] = value;
+		if (row.key === "outline_solid" && Draw.card === CARD_LIVE) {
+			Draw.gl.useProgram(Draw.batchProgram);
+			Draw.gl.uniform1f(Draw.batchSolid, value);
+		}
+		try { localStorage.setItem(SHADER_SETTINGS_KEY, JSON.stringify(Draw.shader)); } catch (e) { /* nothing kept */ }
+		this.refresh();
+	},
+
+	reset() {
+		Draw.shader = Object.assign({}, SHADER_DEFAULTS);
+		if (Draw.card === CARD_LIVE) {
+			Draw.gl.useProgram(Draw.batchProgram);
+			Draw.gl.uniform1f(Draw.batchSolid, Draw.shader.outline_solid);
+		}
+		try { localStorage.removeItem(SHADER_SETTINGS_KEY); } catch (e) { /* nothing kept */ }
+		this.refresh();
+	},
+
+	// Puts the settings on the clipboard as the constant lines at the top of this file, ready to
+	// paste over them.
+	copy(button) {
+		const lines = [];
+		for (const row of SHADER_ROWS) {
+			if (row.heading !== undefined) continue;
+			const v = Draw.shader[row.key];
+			lines.push("const " + row.constant + " = " + (typeof v === "string" ? "\"" + v + "\"" : String(v)) + ";");
+		}
+		navigator.clipboard.writeText(lines.join("\n") + "\n").then(() => {
+			button.textContent = "Copied!";
+			setTimeout(() => { button.textContent = "Copy"; }, SHADER_POPUP_COPIED_MS);
+		}, () => { /* the clipboard was refused */ });
+	},
+
+	// Shows every setting as it is now, and the phosphor sliders only while phosphor is on.
+	refresh() {
+		for (const row of SHADER_ROWS) {
+			if (row.heading !== undefined) continue;
+			const c = this.controls[row.key];
+			const v = Draw.shader[row.key];
+			if (row.kind === "tick") c.input.checked = v;
+			else c.input.value = v;
+			if (row.kind === "slider") c.value.textContent = String(v);
+			if (row.phosphor) c.line.style.display = Draw.shader.phosphor_on ? "grid" : "none";
+		}
+	},
+
+	build() {
+		const style = document.createElement("style");
+		style.textContent = "@font-face { font-family: \"" + SHADER_POPUP_FONT_NAME + "\"; src: url(\"" + SHADER_POPUP_FONT_FILE + "\"); }\n"
+			+ "#shader_popup { position: fixed; display: none; top: 12px; right: 12px; z-index: 10; box-sizing: border-box;"
+			+ " min-width: 300px; max-height: calc(100vh - 24px); overflow: auto; padding: 8px 10px 10px;"
+			+ " background: " + SHADER_POPUP_BACK_COLOR + "; color: " + SHADER_POPUP_TEXT_COLOR + ";"
+			+ " border: 3px solid " + SHADER_POPUP_EDGE_COLOR + "; box-shadow: 0 0 0 3px " + SHADER_POPUP_SHADOW_COLOR + ", 6px 6px 0 3px " + SHADER_POPUP_SHADOW_COLOR + ";"
+			+ " font-family: \"" + SHADER_POPUP_FONT_NAME + "\", monospace; font-size: " + SHADER_POPUP_FONT_PX + "px; line-height: 18px;"
+			+ " -webkit-font-smoothing: none; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeSpeed; cursor: default; -webkit-user-select: none; user-select: none; }\n"
+			+ "#shader_popup .title { text-align: center; color: " + SHADER_POPUP_HEADING_COLOR + "; letter-spacing: 2px; margin-bottom: 4px; }\n"
+			+ "#shader_popup .heading { color: " + SHADER_POPUP_HEADING_COLOR + "; margin-top: 6px; border-bottom: 2px dashed " + SHADER_POPUP_SHADOW_COLOR + "; }\n"
+			+ "#shader_popup .line { display: grid; grid-template-columns: 120px 130px 40px; align-items: center; column-gap: 6px; }\n"
+			+ "#shader_popup .value { color: " + SHADER_POPUP_VALUE_COLOR + "; text-align: right; }\n"
+			+ "#shader_popup input[type=range] { width: 130px; margin: 0; accent-color: " + SHADER_POPUP_EDGE_COLOR + "; }\n"
+			+ "#shader_popup input[type=checkbox] { accent-color: " + SHADER_POPUP_EDGE_COLOR + "; justify-self: start; }\n"
+			+ "#shader_popup input[type=color] { width: 40px; height: 18px; padding: 0; border: 2px solid " + SHADER_POPUP_EDGE_COLOR + ";"
+			+ " background: " + SHADER_POPUP_BACK_COLOR + "; }\n"
+			+ "#shader_popup .buttons { display: flex; justify-content: space-between; margin-top: 10px; }\n"
+			+ "#shader_popup button { font: inherit; color: " + SHADER_POPUP_TEXT_COLOR + "; background: " + SHADER_POPUP_BUTTON_BACK_COLOR + ";"
+			+ " border: 2px solid " + SHADER_POPUP_EDGE_COLOR + "; padding: 0 8px; cursor: pointer; }\n"
+			+ "#shader_popup button:hover { color: " + SHADER_POPUP_BACK_COLOR + "; background: " + SHADER_POPUP_EDGE_COLOR + "; }\n";
+		document.head.appendChild(style);
+
+		const el = document.createElement("div");
+		el.id = "shader_popup";
+		// a press that starts a native drag of selected text would take the mouse from a slider, so
+		// no drag ever starts inside the panel
+		el.addEventListener("dragstart", (e) => e.preventDefault());
+		const title = document.createElement("div");
+		title.className = "title";
+		title.textContent = SHADER_POPUP_TITLE;
+		el.appendChild(title);
+
+		for (const row of SHADER_ROWS) {
+			if (row.heading !== undefined) {
+				const h = document.createElement("div");
+				h.className = "heading";
+				h.textContent = "> " + row.heading;
+				el.appendChild(h);
+				continue;
+			}
+			const line = document.createElement("div");
+			line.className = "line";
+			const label = document.createElement("span");
+			label.textContent = row.label;
+			const input = document.createElement("input");
+			const value = document.createElement("span");
+			value.className = "value";
+			if (row.kind === "slider") {
+				input.type = "range";
+				input.min = row.min;
+				input.max = row.max;
+				input.step = row.step;
+				input.addEventListener("input", () => this.change(row, parseFloat(input.value)));
+			} else if (row.kind === "tick") {
+				input.type = "checkbox";
+				input.addEventListener("change", () => this.change(row, input.checked));
+			} else {
+				input.type = "color";
+				input.addEventListener("input", () => this.change(row, input.value));
+			}
+			line.appendChild(label);
+			line.appendChild(input);
+			line.appendChild(value);
+			el.appendChild(line);
+			this.controls[row.key] = { line: line, input: input, value: value };
+		}
+
+		const buttons = document.createElement("div");
+		buttons.className = "buttons";
+		const reset = document.createElement("button");
+		reset.textContent = "Reset";
+		reset.addEventListener("click", () => this.reset());
+		const copy = document.createElement("button");
+		copy.textContent = "Copy";
+		copy.addEventListener("click", () => this.copy(copy));
+		const close = document.createElement("button");
+		close.textContent = "Close";
+		close.addEventListener("click", () => this.close());
+		buttons.appendChild(reset);
+		buttons.appendChild(copy);
+		buttons.appendChild(close);
+		el.appendChild(buttons);
+		document.body.appendChild(el);
+		this.el = el;
+	}
+};
+
+// the debug key that opens the shader popup calls this; the 2D renderer has no such call
+Draw.toggleShaderPopup = function () {
+	ShaderPopup.toggle();
+};
+
+// the settings at start: the defaults, with what the popup kept laid over them
+(function () {
+	let kept = null;
+	try { kept = JSON.parse(localStorage.getItem(SHADER_SETTINGS_KEY)); } catch (e) { /* nothing kept */ }
+	Draw.shader = shaderSettingsOver(SHADER_DEFAULTS, kept);
+})();
+

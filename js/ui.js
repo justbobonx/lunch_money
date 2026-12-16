@@ -268,7 +268,7 @@ class RoomPicker {
 	draw() {
 		if (!this.open) return;
 		const L = this.layout();
-		Draw.base = { sx: DISPLAY_W / GUI_W, sy: DISPLAY_H / GUI_H, ox: 0, oy: 0 };
+		Draw.base = { sx: Draw.viewW() / GUI_W, sy: Draw.viewH() / GUI_H, ox: 0, oy: 0 };
 		Draw.curdrawoffx = 0;
 		Draw.curdrawoffy = 0;
 		Draw.halign = "left";
@@ -495,7 +495,7 @@ class ResetPanel {
 	draw() {
 		if (!this.open) return;
 		const L = this.layout();
-		Draw.base = { sx: DISPLAY_W / GUI_W, sy: DISPLAY_H / GUI_H, ox: 0, oy: 0 };
+		Draw.base = { sx: Draw.viewW() / GUI_W, sy: Draw.viewH() / GUI_H, ox: 0, oy: 0 };
 		Draw.curdrawoffx = 0;
 		Draw.curdrawoffy = 0;
 		Draw.halign = "left";
@@ -592,7 +592,7 @@ const Screens = {
 
 	draw() {
 		if (this.current === null) return;
-		Draw.base = { sx: DISPLAY_W / GUI_W, sy: DISPLAY_H / GUI_H, ox: 0, oy: 0 };
+		Draw.base = { sx: Draw.viewW() / GUI_W, sy: Draw.viewH() / GUI_H, ox: 0, oy: 0 };
 		Draw.curdrawoffx = 0;
 		Draw.curdrawoffy = 0;
 		Draw.halign = "left";

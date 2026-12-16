@@ -216,7 +216,7 @@ const WorldState = {
 
 	// each built room's layers by layer, leaving out the layers every room shares
 	roomsByLayer() {
-		const shared = [game.popupLayer, game.popupHdLayer, game.guiLayer, game.etcLayer];
+		const shared = [game.popupLayer, game.guiLayer, game.etcLayer];
 		const map = new Map();
 		for (const rm of game.rooms) {
 			if (rm.layers === null) continue;

@@ -23,6 +23,7 @@ const LOADING_TEXT_COLOR = "#ffffff";
 const LOADING_BAR_COLOR = "#6688cc";
 const LOADING_BAR_BACK_COLOR = "#303040";
 const LOADING_FONT = "16px monospace";
+const LOADING_TEXT = "Loading";
 const LOADING_TEXT_GAP = 12;
 const LOADING_BAR_W = 320;
 const LOADING_BAR_H = 8;
@@ -36,7 +37,10 @@ const LOADING_BAR_H = 8;
 // switch scanlines, and switch pixel perfect scaling against the smooth fit to the window.
 // The weather key switches the weather on and off, with shift it steps to the next kind and turns
 // it on. The original used W, but the browser keeps control W (and with shift) to close the tab
-// and window and never lets the page have it.
+// and window and never lets the page have it, and control Q with shift quits the browser, so it is
+// on a letter nothing else uses in the game or the editor.
+// The renderer key switches between the 2D and the WebGL renderer and reloads the page, as a
+// canvas cannot change its kind of drawing once it has one.
 // The spotlight key turns the spotlight on and steps it smaller on each press, then off.
 const DEBUG_KEY_OVERLAY = "Tab";
 const DEBUG_KEY_HELP = "Backspace";
@@ -45,7 +49,8 @@ const DEBUG_KEY_REVIVE_PLAYER = "KeyE";
 const DEBUG_KEY_RESET_PANEL = "Backspace";
 const DEBUG_KEY_SCANLINES = "KeyF";
 const DEBUG_KEY_PIXEL_PERFECT = "KeyS";
-const DEBUG_KEY_WEATHER = "KeyG";
+const DEBUG_KEY_WEATHER = "KeyK";
+const DEBUG_KEY_RENDERER = "KeyG";
 const DEBUG_KEY_SPOTLIGHT = "KeyL";
 // The spotlight key turns the spotlight on at the view's diagonal easing down to the first of
 // these radii, each press after eases to the next, over this many updates, and past the last turns
@@ -61,6 +66,11 @@ const SCANLINES_KEY = "lunch_money_scanlines";
 const SCANLINES_AT_START = true;
 const PIXEL_PERFECT_KEY = "lunch_money_pixel_perfect";
 const PIXEL_PERFECT_AT_START = false;
+// Where the renderer switch is kept; the page reads it under the same name to pick which renderer
+// to load, before any of the game's code is there, and off is the 2D one.
+const WEBGL_KEY = "lunch_money_webgl";
+// what the renderer key says when this browser has no WebGL 2 to switch to
+const WEBGL_MISSING_TEXT = "WebGL 2 not available";
 
 // The mouse pointer over the page: hidden in play, shown while the debug overlay is on or the room
 // picker is up.
@@ -83,28 +93,7 @@ const Loading = {
 	},
 
 	draw() {
-		const ctx = Draw.ctx;
-		// kept apart from the game's own draw state
-		ctx.save();
-		ctx.setTransform(Draw.screenScale, 0, 0, Draw.screenScale, 0, 0);
-		ctx.globalAlpha = 1;
-		ctx.fillStyle = LOADING_BG_COLOR;
-		ctx.fillRect(0, 0, DISPLAY_W, DISPLAY_H);
-
-		const barx = Math.floor((DISPLAY_W - LOADING_BAR_W) / 2);
-		const bary = Math.floor((DISPLAY_H - LOADING_BAR_H) / 2);
-		ctx.fillStyle = LOADING_TEXT_COLOR;
-		ctx.font = LOADING_FONT;
-		ctx.textAlign = "center";
-		ctx.textBaseline = "bottom";
-		ctx.fillText("Loading", DISPLAY_W / 2, bary - LOADING_TEXT_GAP);
-
-		ctx.fillStyle = LOADING_BAR_BACK_COLOR;
-		ctx.fillRect(barx, bary, LOADING_BAR_W, LOADING_BAR_H);
-		ctx.fillStyle = LOADING_BAR_COLOR;
-		const share = this.total > 0 ? Math.min(this.loaded / this.total, 1) : 0;
-		ctx.fillRect(barx, bary, Math.round(LOADING_BAR_W * share), LOADING_BAR_H);
-		ctx.restore();
+		Draw.loading(this.total > 0 ? Math.min(this.loaded / this.total, 1) : 0);
 	}
 };
 
@@ -276,10 +265,18 @@ const DEBUG_KEYS = [
 		}
 	},
 	{
-		codes: [DEBUG_KEY_SCANLINES], ctrl: true, keys: "ctrl F", label: "scanlines",
+		codes: [DEBUG_KEY_SCANLINES], ctrl: true, shift: false, keys: "ctrl F", label: "scanlines",
 		kept: SCANLINES_KEY, start: SCANLINES_AT_START,
 		get: () => Draw.scanlines,
 		set: (on) => { Draw.scanlines = on; }
+	},
+	{
+		codes: [DEBUG_KEY_SCANLINES], ctrl: true, shift: true, keys: "ctrl shift F", label: "shader settings",
+		// opens the shader settings popup, or closes it; only the WebGL renderer has one, so with
+		// the 2D one this does nothing
+		act: () => {
+			if (Draw.toggleShaderPopup !== undefined) Draw.toggleShaderPopup();
+		}
 	},
 	{
 		codes: [DEBUG_KEY_PIXEL_PERFECT], ctrl: true, keys: "ctrl S", label: "pixel perfect",
@@ -292,15 +289,34 @@ const DEBUG_KEYS = [
 		}
 	},
 	{
-		codes: [DEBUG_KEY_WEATHER], ctrl: true, shift: false, keys: "ctrl G", label: "weather",
+		codes: [DEBUG_KEY_WEATHER], ctrl: true, shift: false, keys: "ctrl K", label: "weather",
 		get: () => game.weather.on,
 		act: () => { game.weather.on = !game.weather.on; }
 	},
 	{
-		codes: [DEBUG_KEY_WEATHER], ctrl: true, shift: true, keys: "ctrl shift G", label: "next weather kind",
+		codes: [DEBUG_KEY_WEATHER], ctrl: true, shift: true, keys: "ctrl shift K", label: "next weather kind",
 		act: () => {
 			game.weather.set_weather((game.weather.type + 1) % WEATHER_KIND_COUNT);
 			game.weather.on = true;
+		}
+	},
+	{
+		codes: [DEBUG_KEY_RENDERER], ctrl: true, keys: "ctrl G", label: "webgl renderer",
+		get: () => {
+			try { return localStorage.getItem(WEBGL_KEY) === "1"; } catch (e) { return false; }
+		},
+		// The page loads the renderer at start, so the switch only shows after a reload. Going to
+		// WebGL first asks a spare canvas for a WebGL 2 context, and without one says so over the room
+		// and stays as it is.
+		act: () => {
+			let on = false;
+			try { on = localStorage.getItem(WEBGL_KEY) === "1"; } catch (e) { /* nothing kept */ }
+			if (!on && document.createElement("canvas").getContext("webgl2") === null) {
+				if (game.curroom !== null) game.sayScreen(WEBGL_MISSING_TEXT);
+				return;
+			}
+			try { localStorage.setItem(WEBGL_KEY, on ? "0" : "1"); } catch (e) { /* nothing kept */ }
+			location.reload();
 		}
 	},
 	{
@@ -395,7 +411,7 @@ const Debug = {
 	// on or the room picker or the reset panel is up. Called at start, when a kept switch flips, and
 	// when either opens or closes.
 	showCursor() {
-		const shown = game.drawStats || roomPicker.open || resetPanel.open;
+		const shown = game.drawStats || roomPicker.open || resetPanel.open || (typeof ShaderPopup !== "undefined" && ShaderPopup.open);
 		document.body.style.cursor = shown ? PLAYER_CURSOR_SHOWN : PLAYER_CURSOR_HIDDEN;
 	}
 };

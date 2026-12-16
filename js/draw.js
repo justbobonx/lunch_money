@@ -8,25 +8,15 @@
 // which in the original is a layer mask. Every other layer draws straight to the screen
 // with the same stretch, which gives the same picture.
 
-// size of the game view in game pixels
-const VIEW_W = 320;
-const VIEW_H = 180;
+// The game view is the current room's own size, so a wider room shows more of itself at smaller
+// pixels. Before the first room is up, the default room width stands in for it.
 
-// The canvas is the size of the original's overlay, twice the game view each way,
-// so the overlay layer and the high resolution popup layer keep their own pixels.
-const DISPLAY_W = 640;
-const DISPLAY_H = 360;
-
-// The canvas's real pixels match the size it is shown at on the page, so the browser never stretches
-// it. Pixel perfect shows it at the largest whole multiple of the display and draws straight onto it.
-// Otherwise it fills the window at the display's shape, the frame is drawn into its own canvas at the
-// next whole multiple up and shrunk smoothly onto the page, so every game pixel looks the same size.
-// Everything is still laid out in display pixels above and scaled up by the multiple.
-
-// In smooth fit the canvas holds the whole multiple just under the window size and the browser
-// stretches it up, which is fastest; set this to take the one just over and shrink it down, sharper
-// but with more pixels to draw.
-const SMOOTH_ROUND_UP = false;
+// Pixel perfect shows the canvas at the largest whole multiple of the room view that fits the
+// window, with real pixels matching the screen's, and draws straight onto it. Otherwise it fills
+// the window at the view's shape, and the canvas holds the largest whole multiple of the room view
+// that fits the shown size, screen pixels included, stretched smoothly up onto the page, which is
+// fastest and keeps every game pixel the same size. The room and its layers are laid out in room
+// view pixels and scaled up by the multiple, and the overlay and screens on the overlay grid.
 // a scale this close to a whole number counts as that number, so rounding noise in the window
 // size does not move the smooth fit a whole multiple
 const SCALE_SNAP = 0.001;
@@ -41,7 +31,8 @@ const SCANLINE_SHARE = 0.5;
 const GUI_W = 640;
 const GUI_H = 360;
 
-// how far each step of shake strength moves the room, in display pixels
+// how far each step of shake strength moves the room, as a share of the screen width out of the
+// overlay grid's width, so a shake looks the same size whatever the room view is
 const SHAKE_PIXELS = 1;
 
 // what the screen clears to with no room, or a room without a backdrop colour; the original
@@ -216,6 +207,8 @@ const Draw = {
 	// which is one while drawing into a layer's own canvas
 	screenScale: 1,
 	targetScale: 1,
+	// the room view width the canvas was last fitted for, so a room of another width refits it
+	fittedViewW: 0,
 	// set while drawing a parallax layer, whose scroll and positions are not snapped to whole
 	// layer pixels, so it slides by screen pixels instead of hopping by game pixels
 	subpixel: false,
@@ -244,8 +237,8 @@ const Draw = {
 	spotlightSurf: null,
 	totSpriteCnt: 0,
 	totSpriteDrwn: 0,
-	// how many of this frame's sprites were left undrawn for being wholly out of view
-	totSpriteCulled: 0,
+	// how many of this frame's sprites were not hidden, drawn or left out for being wholly out of view
+	totSpriteShown: 0,
 	// smoothed frames per second for the overlay
 	fpsHist: 0,
 	lastFrameTime: 0,
@@ -253,29 +246,67 @@ const Draw = {
 	inspectHits: [],
 	inspectAreas: [],
 
+	// The current room's view in room pixels, the default room width before the first room is up.
+	viewW() {
+		return game.curroom ? game.curroom.wd : DEFAULT_ROOM_W;
+	},
+
+	viewH() {
+		return game.curroom ? game.curroom.ht : DEFAULT_ROOM_W * 9 / 16;
+	},
+
 	// Sizes the page canvas to the window and points drawing at it. The canvas always holds a whole
-	// multiple of the display, so game pixels stay square inside it. Pixel perfect shows it at the
+	// multiple of the room view, so game pixels stay square inside it. Pixel perfect shows it at the
 	// largest whole multiple that fits, with real pixels matching the screen's. Otherwise the browser
-	// stretches it smoothly to fill the window at the display's shape, which costs nothing here; the
-	// multiple drawn is the one just under that size, or just over it when set to round up.
+	// stretches it smoothly to fill the window at the view's shape, which costs nothing here, and the
+	// multiple drawn is the largest that fits the shown size.
 	// Resizing a canvas forgets its settings, so smoothing is set again, and the scanline row is
 	// made again for the new scale.
 	fitCanvas(canvas, winW, winH, pixelRatio) {
-		const room = Math.min(winW / DISPLAY_W, winH / DISPLAY_H);
+		const viewW = this.viewW();
+		const viewH = this.viewH();
+		const room = Math.min(winW / viewW, winH / viewH);
 		const fit = this.pixelPerfect ? Math.max(1, Math.floor(room)) : room;
-		let scale = Math.round(fit * pixelRatio);
-		if (!this.pixelPerfect) scale = SMOOTH_ROUND_UP ? Math.ceil(fit * pixelRatio - SCALE_SNAP) : Math.floor(fit * pixelRatio + SCALE_SNAP);
+		let scale = this.pixelPerfect ? Math.round(fit * pixelRatio) : Math.floor(fit * pixelRatio + SCALE_SNAP);
 		scale = Math.max(1, scale);
-		canvas.style.width = (DISPLAY_W * fit) + "px";
-		canvas.style.height = (DISPLAY_H * fit) + "px";
+		canvas.style.width = (viewW * fit) + "px";
+		canvas.style.height = (viewH * fit) + "px";
 		canvas.style.imageRendering = this.pixelPerfect ? "pixelated" : "auto";
-		canvas.width = DISPLAY_W * scale;
-		canvas.height = DISPLAY_H * scale;
+		canvas.width = viewW * scale;
+		canvas.height = viewH * scale;
 		this.ctx = canvas.getContext("2d");
 		this.ctx.imageSmoothingEnabled = false;
 		this.screenScale = scale;
 		this.targetScale = scale;
+		this.fittedViewW = viewW;
 		this.scanPattern = null;
+	},
+
+	// The loading screen, laid out on the overlay grid, which the canvas may not match a whole
+	// number of times, with the bar filled to the share of files that have arrived. Kept apart from
+	// the game's own draw state.
+	loading(share) {
+		const ctx = this.ctx;
+		ctx.save();
+		const guiScale = this.screenScale * this.viewW() / GUI_W;
+		ctx.setTransform(guiScale, 0, 0, guiScale, 0, 0);
+		ctx.globalAlpha = 1;
+		ctx.fillStyle = LOADING_BG_COLOR;
+		ctx.fillRect(0, 0, GUI_W, GUI_H);
+
+		const barx = Math.floor((GUI_W - LOADING_BAR_W) / 2);
+		const bary = Math.floor((GUI_H - LOADING_BAR_H) / 2);
+		ctx.fillStyle = LOADING_TEXT_COLOR;
+		ctx.font = LOADING_FONT;
+		ctx.textAlign = "center";
+		ctx.textBaseline = "bottom";
+		ctx.fillText(LOADING_TEXT, GUI_W / 2, bary - LOADING_TEXT_GAP);
+
+		ctx.fillStyle = LOADING_BAR_BACK_COLOR;
+		ctx.fillRect(barx, bary, LOADING_BAR_W, LOADING_BAR_H);
+		ctx.fillStyle = LOADING_BAR_COLOR;
+		ctx.fillRect(barx, bary, Math.round(LOADING_BAR_W * share), LOADING_BAR_H);
+		ctx.restore();
 	},
 
 	// Reads the font tables and pictures. A font that will not load is left out and falls back.
@@ -897,15 +928,19 @@ const Draw = {
 	// Screen shake moves the room layers only, the overlay stays still, as in the original.
 	// Shake uses the page's own random numbers so drawing never moves the game's seeded ones.
 	frame(g) {
+		// a room of another width changes the view, so the canvas is fitted again for it
+		if (this.viewW() !== this.fittedViewW) Shell.fit();
 		const ctx = this.ctx;
 		const cam = g.cam;
 		const rm = g.curroom;
+		const viewW = this.viewW();
+		const viewH = this.viewH();
 
 		let shx = 0;
 		let shy = 0;
 		if (cam.shake > 0) {
-			shx = Math.round((Math.random() * 2 - 1) * cam.xmag) * SHAKE_PIXELS;
-			shy = Math.round((Math.random() * 2 - 1) * cam.ymag) * SHAKE_PIXELS;
+			shx = Math.round((Math.random() * 2 - 1) * cam.xmag) * SHAKE_PIXELS * viewW / GUI_W;
+			shy = Math.round((Math.random() * 2 - 1) * cam.ymag) * SHAKE_PIXELS * viewW / GUI_W;
 		}
 
 		ctx.setTransform(this.screenScale, 0, 0, this.screenScale, 0, 0);
@@ -913,7 +948,7 @@ const Draw = {
 		ctx.globalCompositeOperation = "source-over";
 		// the room's backdrop colour behind everything, black with no room
 		ctx.fillStyle = rm && rm.bd_color ? rm.bd_color : SCREEN_CLEAR_COLOR;
-		ctx.fillRect(0, 0, DISPLAY_W, DISPLAY_H);
+		ctx.fillRect(0, 0, viewW, viewH);
 		if (!rm || rm.layers === null) return;
 
 		// zoom: while zooming the layers are drawn at the smaller of the two zooms and stretched
@@ -924,13 +959,13 @@ const Draw = {
 		let zoffw = 0;
 		let zoffh = 0;
 		if (zoomdif !== 0) {
-			zoffw = DISPLAY_W * (zoomdif / curzoom);
-			zoffh = DISPLAY_H * (zoomdif / curzoom);
+			zoffw = viewW * (zoomdif / curzoom);
+			zoffh = viewH * (zoomdif / curzoom);
 		}
 
 		this.totSpriteCnt = 0;
 		this.totSpriteDrwn = 0;
-		this.totSpriteCulled = 0;
+		this.totSpriteShown = 0;
 
 		// The mouse is found on every layer by the same stretch and scroll the layer draws with,
 		// so parallax layers line up. Its spot on each layer is kept for the area test after.
@@ -941,14 +976,14 @@ const Draw = {
 		for (const lyr of rm.layers) {
 			// The spotlight goes over the room's own layers, before the first of the shared popup layers
 			// and under the scanlines, as the original drew it onto its screen before its screen filters.
-			if (lyr === g.popupLayer && g.spotOn) this.spotlight(g, shx, shy);
+			if (lyr === g.popupLayer && g.spotOn) this.spotlight(g, shx, shy, viewW, viewH);
 
 			// Scanlines go over the room's own layers, before the first of the shared popup layers, so
 			// popups and the overlay stay crisp. The row repeats from the canvas corner with no
 			// stretch, so its bands sit on the game pixel rows.
 			if (lyr === g.popupLayer && this.scanlines) {
 				if (this.scanPattern === null) {
-					const rowh = DISPLAY_H / VIEW_H * this.screenScale;
+					const rowh = this.screenScale;
 					const band = Math.max(1, Math.round(rowh * SCANLINE_SHARE));
 					const row = this.makeCanvas(1, rowh);
 					const rg = row.getContext("2d");
@@ -998,8 +1033,8 @@ const Draw = {
 			const lzoffh = lyr.gui ? 0 : zoffh;
 			const destx = -Math.floor(lzoffw / 2) + shx;
 			const desty = -Math.floor(lzoffh / 2) + shy;
-			const destw = DISPLAY_W + lzoffw;
-			const desth = DISPLAY_H + lzoffh;
+			const destw = viewW + lzoffw;
+			const desth = viewH + lzoffh;
 
 			// a mask needs the layer on its own canvas
 			let screenCtx = null;
@@ -1024,6 +1059,7 @@ const Draw = {
 			// area backdrops go under the first layer that draws
 			if (this.totSpriteCnt === 0) {
 				this.totSpriteCnt++;
+				this.totSpriteShown++;
 				this.totSpriteDrwn++;
 				for (const grp of g.cur_areas_inview) {
 					if (grp.bd_sprite === null) continue;
@@ -1057,7 +1093,7 @@ const Draw = {
 			// as they go, a masked one is drawn on a canvas of its own, and a gui one is never scrolled.
 			const view = {
 				l: -destx * lyrw / destw, t: -desty * lyrh / desth,
-				r: (DISPLAY_W - destx) * lyrw / destw, b: (DISPLAY_H - desty) * lyrh / desth
+				r: (viewW - destx) * lyrw / destw, b: (viewH - desty) * lyrh / desth
 			};
 			const cullable = !(buffered || paraxing || loopX || loopY || lyr.gui);
 			const lpStx = cam.x - loopX / 2;
@@ -1094,10 +1130,10 @@ const Draw = {
 				}
 
 				if (!obj.visible || obj.disabled) continue;
+				this.totSpriteShown++;
 				const picture = !(obj instanceof oBaseObject);
 				if (cullable && (picture || obj.draw === oBaseObject.prototype.draw) && this.offView(obj, view)) {
 					// not drawn, but a picture still moves on so it stays in step with the ones showing
-					this.totSpriteCulled++;
 					if (picture && !g.simPaused) this.animate(obj, this.frameSteps);
 				} else {
 					this.totSpriteDrwn++;
@@ -1183,7 +1219,7 @@ const Draw = {
 		// The debug key help over everything, in the overlay's pixels: the keys, what they do, and
 		// for the switches whether they are on.
 		if (!Debug.helpOpen) return;
-		this.base = { sx: DISPLAY_W / GUI_W, sy: DISPLAY_H / GUI_H, ox: 0, oy: 0 };
+		this.base = { sx: viewW / GUI_W, sy: viewH / GUI_H, ox: 0, oy: 0 };
 		this.halign = "left";
 		this.valign = "top";
 		this.setFont(HELP_FONT);
@@ -1230,7 +1266,7 @@ const Draw = {
 	// follows, placed as the main layers place them, then laid over the view where those layers
 	// land, shake and zoom stretch included. The canvas is kept and made again only when the view
 	// size changes.
-	spotlight(g, shx, shy) {
+	spotlight(g, shx, shy, viewW, viewH) {
 		const cam = g.cam;
 		const rm = g.curroom;
 		const curzoom = cam.get_cur_minzoom();
@@ -1265,15 +1301,15 @@ const Draw = {
 		let zoffw = 0;
 		let zoffh = 0;
 		if (zoomdif !== 0) {
-			zoffw = DISPLAY_W * (zoomdif / curzoom);
-			zoffh = DISPLAY_H * (zoomdif / curzoom);
+			zoffw = viewW * (zoomdif / curzoom);
+			zoffh = viewH * (zoomdif / curzoom);
 		}
 		const ctx = this.ctx;
 		ctx.setTransform(this.screenScale, 0, 0, this.screenScale, 0, 0);
 		ctx.globalAlpha = 1;
 		ctx.globalCompositeOperation = "source-over";
 		ctx.drawImage(this.spotlightSurf, -Math.floor(zoffw / 2) + shx, -Math.floor(zoffh / 2) + shy,
-			DISPLAY_W + zoffw, DISPLAY_H + zoffh);
+			viewW + zoffw, viewH + zoffh);
 	},
 
 	// The original's overlay: with stats on, frame rate and counts, the player's position, speeds and
@@ -1291,7 +1327,7 @@ const Draw = {
 		Input.mouseClicked = false;
 
 		const ctx = this.ctx;
-		this.base = { sx: DISPLAY_W / GUI_W, sy: DISPLAY_H / GUI_H, ox: 0, oy: 0 };
+		this.base = { sx: this.viewW() / GUI_W, sy: this.viewH() / GUI_H, ox: 0, oy: 0 };
 		this.halign = "left";
 		this.valign = "top";
 		this.setFont("ftSmall");
@@ -1304,8 +1340,8 @@ const Draw = {
 			return;
 		}
 
-		// debug paths, in view pixels stretched to the overlay
-		const toGui = GUI_W / VIEW_W;
+		// debug paths, in room pixels stretched to the overlay
+		const toGui = GUI_W / this.viewW();
 		this.resetTransform();
 		ctx.globalAlpha = 1;
 		ctx.lineWidth = 1;
@@ -1322,9 +1358,12 @@ const Draw = {
 		const f1 = (v) => Number(v).toFixed(1);
 		const f2 = (v) => Number(v).toFixed(2);
 		const on = (v) => (v ? 1 : 0);
+		// switched off objects stay in the list, so the active ones are counted apart from the total
+		let activeCnt = 0;
+		for (const o of g.instances) if (o.active) activeCnt++;
 		const lines = [
-			Math.round(this.fpsHist) + "  T:" + f1(g.frames / GAME_FPS) + "  s:" + this.totSpriteCnt + "/" + this.totSpriteDrwn
-				+ " cull:" + this.totSpriteCulled + " (i:" + g.instances.length + ")"
+			Math.round(this.fpsHist) + "  T:" + f1(g.frames / GAME_FPS) + "  s:" + this.totSpriteCnt + "/" + this.totSpriteShown + "/" + this.totSpriteDrwn
+				+ " (i:" + g.instances.length + "/" + activeCnt + ")"
 		];
 		if (guy) {
 			lines.push(f1(guy.x) + "," + f1(guy.y) + " Xs:" + f2(guy.xspd) + " Ys:" + f2(guy.yspd)
@@ -1341,6 +1380,8 @@ const Draw = {
 		const cam = g.cam;
 		lines.push(cam.curzoom + "  " + cam.x + "," + cam.y + "  " + (cam.curw / cam.curzoom) + "," + (cam.curh / cam.curzoom)
 			+ "  " + cam.curw + "," + cam.curh);
+		// the flags row: which renderer is drawing, canvas or webgl
+		lines.push("G:C");
 		for (let i = 0; i < lines.length; i++) {
 			this.textRaw(STATS_X, STATS_Y + i * STATS_LINE, lines[i], -1, -1, 1, 1, 0);
 		}
@@ -1381,8 +1422,8 @@ const Draw = {
 		this.setFont(INSPECT_FONT);
 		const w = this.stringWidth(text) + INSPECT_PAD * 2;
 		const h = this.stringHeight(text) + INSPECT_PAD * 2;
-		const mx = Input.mouseX * GUI_W / DISPLAY_W;
-		const my = Input.mouseY * GUI_H / DISPLAY_H;
+		const mx = Input.mouseX * GUI_W / this.viewW();
+		const my = Input.mouseY * GUI_H / this.viewH();
 		// flipped to the cursor's other side when it would run off, then pinned inside
 		let lx = mx + INSPECT_OFFSET_X;
 		let ly = my + INSPECT_OFFSET_Y;

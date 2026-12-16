@@ -31,10 +31,12 @@ const Input = {
 	pressed: {},
 	released: {},
 	anyPressed: false,
+	// while set, keys are not heard at all, so a panel over the game can use the keyboard
+	deaf: false,
 	pad: null,
 	padPrev: {},
 	padNow: {},
-	// The mouse over the game's canvas, in display pixels, and a click caught since the last read.
+	// The mouse over the game's canvas, in room view pixels, and a click caught since the last read.
 	// The click is cleared by whoever reads it, since the overlay that reads it draws after the step.
 	mouseX: 0,
 	mouseY: 0,
@@ -43,6 +45,7 @@ const Input = {
 
 	attach(target, canvas) {
 		target.addEventListener("keydown", (e) => {
+			if (this.deaf) return;
 			if (!this.down[e.code]) {
 				this.pressed[e.code] = true;
 				this.anyPressed = true;
@@ -51,6 +54,7 @@ const Input = {
 			if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
 		});
 		target.addEventListener("keyup", (e) => {
+			if (this.deaf) return;
 			this.down[e.code] = false;
 			this.released[e.code] = true;
 		});
@@ -58,12 +62,12 @@ const Input = {
 			this.down = {};
 		});
 		if (!canvas) return;
-		// the canvas is always shown at the display's shape, so its shown size maps straight
-		// to display pixels whatever its real pixel count or how it is scaled
+		// the canvas is always shown at the view's shape, so its shown size maps straight
+		// to room view pixels whatever its real pixel count or how it is scaled
 		const track = (e) => {
 			const r = canvas.getBoundingClientRect();
-			this.mouseX = (e.clientX - r.left) / r.width * DISPLAY_W;
-			this.mouseY = (e.clientY - r.top) / r.height * DISPLAY_H;
+			this.mouseX = (e.clientX - r.left) / r.width * Draw.viewW();
+			this.mouseY = (e.clientY - r.top) / r.height * Draw.viewH();
 			this.mouseIn = true;
 		};
 		canvas.addEventListener("mousemove", track);

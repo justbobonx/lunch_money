@@ -11,10 +11,6 @@
 // by itself: one that cares whether it is out of view asks here.
 // Also the two room objects that steer it: blocking boxes and trigger areas that frame themselves.
 
-// the view at no zoom
-const CAM_ZOOM1_W = 320;
-const CAM_ZOOM1_H = 180;
-
 // Slack around the follow spot before the camera moves, so turning and small jumps do not scroll.
 // The original set a taller window first and then replaced it with this one.
 const CAM_FOLLOW_WINDOW_X = 8;
@@ -49,8 +45,9 @@ class oCamera extends oBaseObject {
 		this.initMoveable();
 		this.spi = "sBlankGrCtr";
 
-		this.zoom1w = CAM_ZOOM1_W;
-		this.zoom1h = CAM_ZOOM1_H;
+		// the follow slack is set for the default room width and grows with a wider room's view
+		this.zoom1w = DEFAULT_ROOM_W;
+		this.zoom1h = DEFAULT_ROOM_W * 9 / 16;
 		this.curzoom = 1;
 
 		this.follow = null;
@@ -76,11 +73,11 @@ class oCamera extends oBaseObject {
 		this.tarz = 1;
 		this.orw = 0;
 		this.orh = 0;
-		// the original's starting size, the player start replaces it with the room's
-		this.curw = 640;
-		this.curh = 360;
-		this.lastw = 640;
-		this.lasth = 360;
+		// the default room's view, the player start replaces it with the room's
+		this.curw = DEFAULT_ROOM_W;
+		this.curh = DEFAULT_ROOM_W * 9 / 16;
+		this.lastw = DEFAULT_ROOM_W;
+		this.lasth = DEFAULT_ROOM_W * 9 / 16;
 		this.zoomtime = -1;
 		this.zoomcurt = 0;
 		this.zoomoverride = 0;
@@ -447,7 +444,7 @@ class oCamOnMe extends oTrigScript {
 			// rounds the size to the view's shape
 			w = w - ((w + 16) % 16);
 			h = h - ((h + 9) % 9);
-			const maxr = Math.min(CAM_ZOOM1_W / w, CAM_ZOOM1_H / h);
+			const maxr = Math.min(game.cam.curw / w, game.cam.curh / h);
 			game.cam.switchZoom(maxr, CAM_ON_ME_PAN_TIME);
 		}
 	}
