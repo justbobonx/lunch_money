@@ -1,0 +1,9 @@
+{
+	"crt_default": {
+		"screen_on": true
+	},
+	"crt_heavy": {
+		"scan_depth": 80,
+		"scan_bleed": 120
+	}
+}

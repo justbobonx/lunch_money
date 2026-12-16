@@ -293,9 +293,15 @@ const DEBUG_KEYS = [
 	},
 	{
 		codes: [DEBUG_KEY_SCANLINES], ctrl: true, shift: false, keys: "ctrl F", label: "scanlines",
+		// in the WebGL renderer this flips the shader lab's override of the room, kept under its own
+		// name by the lab; in the 2D one it switches the simple scanlines
 		kept: SCANLINES_KEY, start: SCANLINES_AT_START,
-		get: () => Draw.scanlines,
-		set: (on) => { Draw.scanlines = on; }
+		webglOverride: true,
+		get: () => Draw.getShaderOverride !== undefined ? Draw.getShaderOverride() : Draw.scanlines,
+		set: (on) => {
+			if (Draw.setShaderOverride !== undefined) Draw.setShaderOverride(on);
+			else Draw.scanlines = on;
+		}
 	},
 	{
 		codes: [DEBUG_KEY_SCANLINES], ctrl: true, shift: true, keys: "ctrl shift F", label: "shader settings",
@@ -459,6 +465,8 @@ const Debug = {
 	attach(target) {
 		for (const d of DEBUG_KEYS) {
 			if (!d.kept) continue;
+			// the override is kept by the shader lab, which has already brought it back, so it is left as it is
+			if (d.webglOverride && Draw.getShaderOverride !== undefined) continue;
 			let kept = null;
 			try { kept = localStorage.getItem(d.kept); } catch (e) { /* nothing kept */ }
 			d.set(kept === null ? d.start : kept === "1");
@@ -535,7 +543,10 @@ const Debug = {
 			return;
 		}
 		d.set(!d.get());
-		try { localStorage.setItem(d.kept, d.get() ? "1" : "0"); } catch (e) { /* nothing kept */ }
+		// the override is kept by the shader lab when it is set
+		if (!(d.webglOverride && Draw.getShaderOverride !== undefined)) {
+			try { localStorage.setItem(d.kept, d.get() ? "1" : "0"); } catch (e) { /* nothing kept */ }
+		}
 		this.showCursor();
 	},
 

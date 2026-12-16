@@ -9,6 +9,8 @@
 // The world file lists the rooms. Without one the test room is the whole world.
 const WORLD_FILE = "assets/world.dat";
 const ROOM_DIR = "assets/";
+// the named shader presets a room's setup can pick by name
+const SHADER_PRESETS_FILE = ROOM_DIR + "shader_presets.dat";
 const DEFAULT_WORLD = { rooms: [{ name: "TestDev" }], startroomi: 0 };
 
 // A generated list gives every original object's parent.
@@ -309,6 +311,9 @@ class World {
 			if (g && Array.isArray(g.goals)) this.goals = g.goals;
 		}
 		this.object_defs = {};
+
+		// the shader preset file, only the WebGL renderer uses it
+		if (Draw.loadShaderPresets !== undefined) Draw.loadShaderPresets(await tryRead(SHADER_PRESETS_FILE));
 
 		await Promise.all(this.rooms.map(async (rm) => {
 			rm.text = await tryRead(ROOM_DIR + "room_" + rm.name + ".dat");
@@ -1274,6 +1279,8 @@ class World {
 			this.etcLayer.ht = ETC_LAYER_SIZE;
 		}
 
+		// cleared first, so a room built again from a file that dropped it does not keep the old set
+		rm.shaders = undefined;
 		if (typeof smap.room_init === "string") {
 			const ri = this.parseHandWritten(smap.room_init, rm.name);
 			if (ri) Object.assign(rm, ri);
@@ -1311,6 +1318,9 @@ class World {
 			this.roomSetEnabled(this.curroom, 1);
 			this.reviveGuy();
 		}
+
+		// the room's shader set takes over on every entry
+		if (Draw.useRoomShaders !== undefined) Draw.useRoomShaders(this.curroom.shaders);
 
 		this.weather.set_weather(WEATHER_NONE);
 		this.spotOn = false;

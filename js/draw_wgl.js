@@ -459,7 +459,7 @@ const Draw = {
 	debugPanX: 0,
 	debugPanY: 0,
 	scanlines: false,
-	// the shader settings in use, the defaults with what was kept laid over them
+	// the shader settings in use: the lab's set while the override is on, otherwise the room's
 	shader: null,
 	// the stretch from layer pixels to target pixels, set per layer
 	base: { sx: 1, sy: 1, ox: 0, oy: 0 },
@@ -1619,7 +1619,7 @@ const Draw = {
 
 			// Then the room and the popups go onto the page with their scanlines, so the GUI layer
 			// and the overlay stay crisp.
-			if (lyr === g.guiLayer) this.present(this.scanlines);
+			if (lyr === g.guiLayer) this.present(this.shader.screen_on);
 			if (lyr.disabled) continue;
 
 			let lyrw = lyr.wd;
@@ -2104,11 +2104,21 @@ const Draw = {
 
 // ---------------------------------------------------------------- shader settings
 
-// The shader settings: one flat set of values with plain names a room file could use later, so a
-// room can lay its own values over these without any change here. What was changed in the popup is
-// kept in the browser under this name and laid over the defaults at start.
+// The shader settings: one flat set of values with plain names. A room's setup can give its own
+// set, by name from the preset file or as values, laid over the defaults. What was changed in the
+// popup is the lab's own set, kept in the browser under this name and laid over the defaults at
+// start.
 const SHADER_SETTINGS_KEY = "lunch_money_shaders";
+// where the lab's override of the room is kept in the browser, and whether it is on the first time
+const SHADER_OVERRIDE_KEY = "lunch_money_shader_override";
+const SHADER_OVERRIDE_AT_START = false;
+// where presets saved from the lab are kept in the browser
+const SHADER_PRESETS_KEY = "lunch_money_shader_presets";
+// whether the screen effects are on, for the lab's set and for a room that gives a set; a room that
+// gives none has them off
+const SCREEN_ON = true;
 const SHADER_DEFAULTS = {
+	screen_on: SCREEN_ON,
 	scan_ratio: CRT_SCAN_RATIO,
 	scan_depth: CRT_SCAN_DEPTH,
 	scan_bleed: CRT_SCAN_BLEED,
@@ -2126,11 +2136,15 @@ const SHADER_DEFAULTS = {
 	inview_pickup_color: INVIEW_PICKUP_COLOR,
 	inview_acton_color: INVIEW_ACTON_COLOR
 };
+// the in game set before any room has given one: the defaults with the screen effects off
+const SHADER_ROOM_NONE = Object.assign({}, SHADER_DEFAULTS, { screen_on: false });
 
 // The rows of the popup, in order: a heading starts a group, and every other row edits one setting.
 // A slider row has its ends and step, a tick row is on or off, and a colour row picks a colour.
 // The constant beside each is the one the copy button writes it out as.
 const SHADER_ROWS = [
+	{ heading: "screen effects" },
+	{ key: "screen_on", label: "on", kind: "tick" },
 	{ heading: "scanlines" },
 	{ key: "scan_ratio", label: "thickness", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_RATIO" },
 	{ key: "scan_depth", label: "depth", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_DEPTH" },
@@ -2142,6 +2156,7 @@ const SHADER_ROWS = [
 	{ key: "phosphor_gpp", label: "groups per pixel", kind: "slider", min: 0.5, max: 4, step: 0.5, constant: "CRT_PHOSPHOR_GPP", phosphor: true },
 	{ key: "phosphor_low", label: "low", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_PHOSPHOR_LOW", phosphor: true },
 	{ key: "phosphor_boost", label: "boost", kind: "slider", min: 0, max: 200, step: 5, constant: "CRT_PHOSPHOR_BOOST", phosphor: true },
+	{ heading: "object effects" },
 	{ heading: "outline" },
 	{ key: "outline_width", label: "width", kind: "slider", min: 0, max: 4, step: 0.25, constant: "OUTLINE_WIDTH" },
 	{ key: "outline_solid", label: "solid", kind: "slider", min: 0, max: 1, step: 0.05, constant: "OUTLINE_SOLID" },
@@ -2167,8 +2182,16 @@ const SHADER_POPUP_HEADING_COLOR = "#ffcc33";
 const SHADER_POPUP_VALUE_COLOR = "#ff9933";
 const SHADER_POPUP_BUTTON_BACK_COLOR = "#1d2a3a";
 const SHADER_POPUP_TITLE = "* SHADER LAB *";
-// how long the copy button says it copied, in milliseconds
+// how long a copy button says it copied, in milliseconds
 const SHADER_POPUP_COPIED_MS = 1200;
+// what is put after the name of a preset kept in the browser, to tell it from one in the file
+const SHADER_PRESET_BROWSER_MARK = " (browser)";
+// the first choice in the preset list, which loads nothing
+const SHADER_PRESET_NONE_TEXT = "-";
+// the dropdown values of file and browser presets start with these, so the same name in both is
+// told apart
+const SHADER_PRESET_FILE_PREFIX = "f:";
+const SHADER_PRESET_BROWSER_PREFIX = "b:";
 
 // The defaults with the given values laid over them, taking only known settings of the right kind,
 // so a value from a room or from what was kept can never put a setting of another kind in.
@@ -2181,13 +2204,48 @@ function shaderSettingsOver(base, over) {
 	return out;
 }
 
-// The popup that edits the shader settings, an HTML panel over the game. It is built the first
+// The set a room's setup or a preset choice gives: the defaults, then the named preset if there
+// is one, then the values listed. A name alone means that preset.
+function shaderSetFrom(spec) {
+	let out = Object.assign({}, SHADER_DEFAULTS);
+	if (typeof spec === "string") return shaderSettingsOver(out, Draw.shaderPresets[spec]);
+	if (spec === null || typeof spec !== "object") return out;
+	if (typeof spec.preset === "string") out = shaderSettingsOver(out, Draw.shaderPresets[spec.preset]);
+	return shaderSettingsOver(out, spec);
+}
+
+// The values of a set that differ from the defaults, as the text of an object, for pasting.
+function shaderDiffText(set) {
+	const parts = [];
+	for (const key of Object.keys(SHADER_DEFAULTS)) {
+		if (set[key] === SHADER_DEFAULTS[key]) continue;
+		parts.push(JSON.stringify(key) + ": " + JSON.stringify(set[key]));
+	}
+	return "{ " + parts.join(", ") + " }";
+}
+
+// Puts the set in use to work: the outline's solidness is kept on the card, so it goes there
+// again whenever the set changes.
+function shaderApply() {
+	Draw.shader = Draw.shaderOverride ? Draw.shaderLab : Draw.shaderRoom;
+	if (Draw.card === CARD_LIVE) {
+		Draw.gl.useProgram(Draw.batchProgram);
+		Draw.gl.uniform1f(Draw.batchSolid, Draw.shader.outline_solid);
+	}
+	if (ShaderPopup.open) ShaderPopup.refresh();
+}
+
+// The popup that edits the lab's shader set, an HTML panel over the game. It is built the first
 // time it opens. While it is up the game hears no keys, so moving its sliders never moves the
-// player, and play keeps running so the changes show live.
+// player, and play keeps running so the changes show live. The lab's set only shows while the
+// override is on; otherwise the room's set shows, and the lab's waits for the override.
 const ShaderPopup = {
 	open: false,
 	el: null,
 	controls: {},
+	overrideInput: null,
+	presetSelect: null,
+	deleteButton: null,
 	// the player's and the menus' controls as they were before the popup went up
 	conwasoff: false,
 	uiconwasoff: false,
@@ -2221,53 +2279,136 @@ const ShaderPopup = {
 		Debug.showCursor();
 	},
 
-	// A change from a control: the setting takes it, the outline's solidness goes to the card at
-	// once since it is kept there, and the whole set is kept in the browser.
+	// Keeps the lab's set in the browser.
+	keepLab() {
+		try { localStorage.setItem(SHADER_SETTINGS_KEY, JSON.stringify(Draw.shaderLab)); } catch (e) { /* nothing kept */ }
+	},
+
+	// A change from a control: the lab's set takes it and is kept, and shows if the override is on.
 	change(row, value) {
-		Draw.shader[row.key] = value;
-		if (row.key === "outline_solid" && Draw.card === CARD_LIVE) {
-			Draw.gl.useProgram(Draw.batchProgram);
-			Draw.gl.uniform1f(Draw.batchSolid, value);
-		}
-		try { localStorage.setItem(SHADER_SETTINGS_KEY, JSON.stringify(Draw.shader)); } catch (e) { /* nothing kept */ }
+		Draw.shaderLab[row.key] = value;
+		this.keepLab();
+		shaderApply();
 		this.refresh();
 	},
 
+	setOverride(on) {
+		Draw.shaderOverride = on;
+		try { localStorage.setItem(SHADER_OVERRIDE_KEY, on ? "1" : "0"); } catch (e) { /* nothing kept */ }
+		shaderApply();
+		if (this.open) this.refresh();
+	},
+
+	// Puts the lab's set back to the in game set, or the defaults if no room has given one yet.
 	reset() {
-		Draw.shader = Object.assign({}, SHADER_DEFAULTS);
-		if (Draw.card === CARD_LIVE) {
-			Draw.gl.useProgram(Draw.batchProgram);
-			Draw.gl.uniform1f(Draw.batchSolid, Draw.shader.outline_solid);
-		}
-		try { localStorage.removeItem(SHADER_SETTINGS_KEY); } catch (e) { /* nothing kept */ }
+		Draw.shaderLab = Object.assign({}, Draw.shaderRoomHas ? Draw.shaderRoom : SHADER_DEFAULTS);
+		this.keepLab();
+		this.presetSelect.value = "";
+		shaderApply();
 		this.refresh();
 	},
 
-	// Puts the settings on the clipboard as the constant lines at the top of this file, ready to
+	// Loads the chosen preset into the lab's set, the defaults with the preset's values over them.
+	pickPreset() {
+		const v = this.presetSelect.value;
+		if (v === "") return;
+		const fromBrowser = v.startsWith(SHADER_PRESET_BROWSER_PREFIX);
+		const name = v.slice(2);
+		const preset = fromBrowser ? Draw.shaderPresetsBrowser[name] : Draw.shaderPresets[name];
+		Draw.shaderLab = shaderSettingsOver(SHADER_DEFAULTS, preset);
+		this.keepLab();
+		shaderApply();
+		this.refresh();
+	},
+
+	// Asks for a name, keeps the lab's set under it in the browser, and puts its file entry on the
+	// clipboard, ready to paste into the preset file.
+	saveAs(button) {
+		const asked = window.prompt("Preset name");
+		if (asked === null || asked.trim() === "") return;
+		const name = asked.trim();
+		const diff = {};
+		for (const key of Object.keys(SHADER_DEFAULTS)) {
+			if (Draw.shaderLab[key] !== SHADER_DEFAULTS[key]) diff[key] = Draw.shaderLab[key];
+		}
+		Draw.shaderPresetsBrowser[name] = diff;
+		try { localStorage.setItem(SHADER_PRESETS_KEY, JSON.stringify(Draw.shaderPresetsBrowser)); } catch (e) { /* nothing kept */ }
+		this.fillPresets();
+		this.presetSelect.value = SHADER_PRESET_BROWSER_PREFIX + name;
+		this.refresh();
+		this.toClipboard(JSON.stringify(name) + ": " + shaderDiffText(Draw.shaderLab), button, "Save as");
+	},
+
+	// Removes the chosen preset if it is one kept in the browser.
+	deletePreset() {
+		const v = this.presetSelect.value;
+		if (!v.startsWith(SHADER_PRESET_BROWSER_PREFIX)) return;
+		delete Draw.shaderPresetsBrowser[v.slice(2)];
+		try { localStorage.setItem(SHADER_PRESETS_KEY, JSON.stringify(Draw.shaderPresetsBrowser)); } catch (e) { /* nothing kept */ }
+		this.fillPresets();
+		this.refresh();
+	},
+
+	toClipboard(text, button, label) {
+		navigator.clipboard.writeText(text + "\n").then(() => {
+			button.textContent = "Copied!";
+			setTimeout(() => { button.textContent = label; }, SHADER_POPUP_COPIED_MS);
+		}, () => { /* the clipboard was refused */ });
+	},
+
+	// Puts the lab's set on the clipboard as the constant lines at the top of this file, ready to
 	// paste over them.
 	copy(button) {
 		const lines = [];
 		for (const row of SHADER_ROWS) {
-			if (row.heading !== undefined) continue;
-			const v = Draw.shader[row.key];
+			if (row.heading !== undefined || row.constant === undefined) continue;
+			const v = Draw.shaderLab[row.key];
 			lines.push("const " + row.constant + " = " + (typeof v === "string" ? "\"" + v + "\"" : String(v)) + ";");
 		}
-		navigator.clipboard.writeText(lines.join("\n") + "\n").then(() => {
-			button.textContent = "Copied!";
-			setTimeout(() => { button.textContent = "Copy"; }, SHADER_POPUP_COPIED_MS);
-		}, () => { /* the clipboard was refused */ });
+		this.toClipboard(lines.join("\n"), button, "Copy");
 	},
 
-	// Shows every setting as it is now, and the phosphor sliders only while phosphor is on.
+	// Puts the lab's set on the clipboard as a room setup line, with only the values that differ
+	// from the defaults.
+	copyRoom(button) {
+		this.toClipboard("\"shaders\": " + shaderDiffText(Draw.shaderLab), button, "Copy room");
+	},
+
+	// Fills the preset list with the file's presets, then the browser's, marked.
+	fillPresets() {
+		const sel = this.presetSelect;
+		sel.textContent = "";
+		const none = document.createElement("option");
+		none.value = "";
+		none.textContent = SHADER_PRESET_NONE_TEXT;
+		sel.appendChild(none);
+		for (const name of Object.keys(Draw.shaderPresets)) {
+			const o = document.createElement("option");
+			o.value = SHADER_PRESET_FILE_PREFIX + name;
+			o.textContent = name;
+			sel.appendChild(o);
+		}
+		for (const name of Object.keys(Draw.shaderPresetsBrowser)) {
+			const o = document.createElement("option");
+			o.value = SHADER_PRESET_BROWSER_PREFIX + name;
+			o.textContent = name + SHADER_PRESET_BROWSER_MARK;
+			sel.appendChild(o);
+		}
+	},
+
+	// Shows the lab's set as it is now, the override as it is, and the phosphor sliders only while
+	// phosphor is on. Delete only works on a chosen browser preset.
 	refresh() {
+		this.overrideInput.checked = Draw.shaderOverride;
+		this.deleteButton.disabled = !this.presetSelect.value.startsWith(SHADER_PRESET_BROWSER_PREFIX);
 		for (const row of SHADER_ROWS) {
 			if (row.heading !== undefined) continue;
 			const c = this.controls[row.key];
-			const v = Draw.shader[row.key];
+			const v = Draw.shaderLab[row.key];
 			if (row.kind === "tick") c.input.checked = v;
 			else c.input.value = v;
 			if (row.kind === "slider") c.value.textContent = String(v);
-			if (row.phosphor) c.line.style.display = Draw.shader.phosphor_on ? "grid" : "none";
+			if (row.phosphor) c.line.style.display = Draw.shaderLab.phosphor_on ? "grid" : "none";
 		}
 	},
 
@@ -2288,10 +2429,15 @@ const ShaderPopup = {
 			+ "#shader_popup input[type=checkbox] { accent-color: " + SHADER_POPUP_EDGE_COLOR + "; justify-self: start; }\n"
 			+ "#shader_popup input[type=color] { width: 40px; height: 18px; padding: 0; border: 2px solid " + SHADER_POPUP_EDGE_COLOR + ";"
 			+ " background: " + SHADER_POPUP_BACK_COLOR + "; }\n"
-			+ "#shader_popup .buttons { display: flex; justify-content: space-between; margin-top: 10px; }\n"
+			+ "#shader_popup .line button { padding: 0 2px; }\n"
+			+ "#shader_popup select { font: inherit; color: " + SHADER_POPUP_TEXT_COLOR + "; background: " + SHADER_POPUP_BUTTON_BACK_COLOR + ";"
+			+ " border: 2px solid " + SHADER_POPUP_EDGE_COLOR + "; width: 176px; }\n"
+			+ "#shader_popup .buttons { display: flex; justify-content: space-between; margin-top: 10px; column-gap: 4px; }\n"
 			+ "#shader_popup button { font: inherit; color: " + SHADER_POPUP_TEXT_COLOR + "; background: " + SHADER_POPUP_BUTTON_BACK_COLOR + ";"
 			+ " border: 2px solid " + SHADER_POPUP_EDGE_COLOR + "; padding: 0 8px; cursor: pointer; }\n"
-			+ "#shader_popup button:hover { color: " + SHADER_POPUP_BACK_COLOR + "; background: " + SHADER_POPUP_EDGE_COLOR + "; }\n";
+			+ "#shader_popup button:hover { color: " + SHADER_POPUP_BACK_COLOR + "; background: " + SHADER_POPUP_EDGE_COLOR + "; }\n"
+			+ "#shader_popup button:disabled { color: " + SHADER_POPUP_SHADOW_COLOR + "; border-color: " + SHADER_POPUP_SHADOW_COLOR + ";"
+			+ " background: " + SHADER_POPUP_BUTTON_BACK_COLOR + "; cursor: default; }\n";
 		document.head.appendChild(style);
 
 		const el = document.createElement("div");
@@ -2303,6 +2449,37 @@ const ShaderPopup = {
 		title.className = "title";
 		title.textContent = SHADER_POPUP_TITLE;
 		el.appendChild(title);
+
+		// the override, at the very top
+		const overLine = document.createElement("div");
+		overLine.className = "line";
+		const overLabel = document.createElement("span");
+		overLabel.textContent = "override room";
+		const overInput = document.createElement("input");
+		overInput.type = "checkbox";
+		overInput.addEventListener("change", () => this.setOverride(overInput.checked));
+		overLine.appendChild(overLabel);
+		overLine.appendChild(overInput);
+		el.appendChild(overLine);
+		this.overrideInput = overInput;
+
+		// the preset list and its delete button
+		const presetLine = document.createElement("div");
+		presetLine.className = "line";
+		const presetLabel = document.createElement("span");
+		presetLabel.textContent = "preset";
+		const sel = document.createElement("select");
+		sel.addEventListener("change", () => this.pickPreset());
+		const del = document.createElement("button");
+		del.textContent = "Delete";
+		del.addEventListener("click", () => this.deletePreset());
+		presetLine.appendChild(presetLabel);
+		presetLine.appendChild(sel);
+		presetLine.appendChild(del);
+		el.appendChild(presetLine);
+		this.presetSelect = sel;
+		this.deleteButton = del;
+		this.fillPresets();
 
 		for (const row of SHADER_ROWS) {
 			if (row.heading !== undefined) {
@@ -2347,11 +2524,19 @@ const ShaderPopup = {
 		const copy = document.createElement("button");
 		copy.textContent = "Copy";
 		copy.addEventListener("click", () => this.copy(copy));
+		const copyRoom = document.createElement("button");
+		copyRoom.textContent = "Copy room";
+		copyRoom.addEventListener("click", () => this.copyRoom(copyRoom));
+		const saveAs = document.createElement("button");
+		saveAs.textContent = "Save as";
+		saveAs.addEventListener("click", () => this.saveAs(saveAs));
 		const close = document.createElement("button");
 		close.textContent = "Close";
 		close.addEventListener("click", () => this.close());
 		buttons.appendChild(reset);
 		buttons.appendChild(copy);
+		buttons.appendChild(copyRoom);
+		buttons.appendChild(saveAs);
 		buttons.appendChild(close);
 		el.appendChild(buttons);
 		document.body.appendChild(el);
@@ -2364,10 +2549,52 @@ Draw.toggleShaderPopup = function () {
 	ShaderPopup.toggle();
 };
 
-// the settings at start: the defaults, with what the popup kept laid over them
+// the debug key that switches scanlines calls this to flip the override, and to bring it back as
+// it was kept; the 2D renderer has no such call and keeps its own scanline switch
+Draw.setShaderOverride = function (on) {
+	ShaderPopup.setOverride(on);
+};
+Draw.getShaderOverride = function () {
+	return Draw.shaderOverride;
+};
+Draw.shaderOverrideStart = SHADER_OVERRIDE_AT_START;
+
+// the preset file's text, read by the world at start, or nothing when the file is missing
+Draw.loadShaderPresets = function (text) {
+	if (text === null) return;
+	const presets = game.parseHandWritten(text, SHADER_PRESETS_FILE);
+	if (presets !== null && typeof presets === "object") Draw.shaderPresets = presets;
+};
+
+// Called when a room is entered: a room that gives a set makes it the in game set, the defaults
+// with its preset and values. A room that gives none keeps the set of the room it was entered
+// from, so only a room that asks for the screen effects off turns them off; before any room
+// gave a set they are off.
+Draw.useRoomShaders = function (spec) {
+	// with the debug keys off there is no lab to override from, so the rooms always decide
+	if (!DEBUG_INPUT_ON) Draw.shaderOverride = false;
+	const has = typeof spec === "string" || (spec !== null && typeof spec === "object");
+	if (has) {
+		Draw.shaderRoomHas = true;
+		Draw.shaderRoom = shaderSetFrom(spec);
+	}
+	shaderApply();
+};
+
+// the sets at start: the lab's set is the defaults with what the popup kept laid over them, the
+// override as it was kept, and the room set waits for the first room
 (function () {
 	let kept = null;
 	try { kept = JSON.parse(localStorage.getItem(SHADER_SETTINGS_KEY)); } catch (e) { /* nothing kept */ }
-	Draw.shader = shaderSettingsOver(SHADER_DEFAULTS, kept);
+	Draw.shaderLab = shaderSettingsOver(SHADER_DEFAULTS, kept);
+	let over = null;
+	try { over = localStorage.getItem(SHADER_OVERRIDE_KEY); } catch (e) { /* nothing kept */ }
+	Draw.shaderOverride = over === null ? SHADER_OVERRIDE_AT_START : over === "1";
+	let browser = null;
+	try { browser = JSON.parse(localStorage.getItem(SHADER_PRESETS_KEY)); } catch (e) { /* nothing kept */ }
+	Draw.shaderPresetsBrowser = browser !== null && typeof browser === "object" ? browser : {};
+	Draw.shaderPresets = {};
+	Draw.shaderRoom = Object.assign({}, SHADER_ROOM_NONE);
+	Draw.shaderRoomHas = false;
+	Draw.shader = Draw.shaderOverride ? Draw.shaderLab : Draw.shaderRoom;
 })();
-

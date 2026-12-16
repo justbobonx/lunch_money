@@ -5962,10 +5962,12 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"6",
+	"curlyri":"2",
 	"last_ob_flt":"trig",
 	"last_sp_flt":"dog",
 	"autogen_boundry_layers":null,
-	"room_init":»{}«,
+	"room_init":»{
+		"shaders": { "scan_ratio": 56, "scan_depth": 100, "scan_bleed": 142, "scan_bleed_light": 161, "scan_bleed_dark": 53 }
+	}«,
 	"camx":1299
 }

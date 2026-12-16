@@ -7,7 +7,7 @@
 			"bd_sprite_i":553,
 			"size":2,
 			"visible":0,
-			"pre_grp_vis":1,
+			"pre_grp_vis":0,
 			"type":1,
 			"name":"town2rd",
 			"colheaderi":38
@@ -19,7 +19,7 @@
 			"bd_sprite_i":177,
 			"size":5,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"swamp",
 			"colheaderi":77
@@ -67,7 +67,7 @@
 			"bd_sprite_i":570,
 			"size":10,
 			"visible":0,
-			"pre_grp_vis":1,
+			"pre_grp_vis":0,
 			"type":1,
 			"name":"roads",
 			"colheaderi":23
@@ -91,7 +91,7 @@
 			"bd_sprite_i":828,
 			"size":1,
 			"visible":0,
-			"pre_grp_vis":1,
+			"pre_grp_vis":0,
 			"type":4,
 			"name":"town_e",
 			"colheaderi":40
@@ -115,7 +115,7 @@
 			"bd_sprite_i":828,
 			"size":5,
 			"visible":0,
-			"pre_grp_vis":1,
+			"pre_grp_vis":0,
 			"type":1,
 			"name":"town",
 			"colheaderi":33
@@ -26582,6 +26582,7 @@
 	"last_sp_flt":"block",
 	"autogen_boundry_layers":1,
 	"room_init":»{
+		"shaders": { "scan_ratio": 83, "scan_depth": 28, "scan_bleed": 161, "scan_bleed_light": 161, "scan_bleed_dark": 81 },
 		"enter_script": [
 			[ "if", [ "gameStateIs", "grumbly_has_honey", "equ", 0 ], 
 				[ "groupViz", "gHoneyTable", 0] ]
