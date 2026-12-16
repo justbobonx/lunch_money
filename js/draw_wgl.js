@@ -376,6 +376,8 @@ const LP_SAVED_FIELDS = ["spi", "ifr", "spd", "play_type", "x", "y", "exoffx", "
 const Draw = {
 	// the debug switches, the debug keys set them from what was kept at start
 	pixelPerfect: false,
+	// how many times the normal fit the debug zoom shows the canvas, set by its debug keys
+	debugZoom: 1,
 	scanlines: false,
 	// the shader settings in use, the defaults with what was kept laid over them
 	shader: null,
@@ -486,8 +488,15 @@ const Draw = {
 		const fit = this.pixelPerfect ? Math.max(1, Math.floor(room)) : room;
 		let scale = this.pixelPerfect ? Math.round(fit * pixelRatio) : Math.floor(fit * pixelRatio + SCALE_SNAP);
 		scale = Math.max(1, scale);
-		canvas.style.width = (viewW * fit) + "px";
-		canvas.style.height = (viewH * fit) + "px";
+		// The debug zoom shows the canvas that many times as large, so each game pixel stays the same
+		// block of canvas pixels and the scanlines in them grow with it. The canvas is held in the
+		// middle of the window, so past the window the edges are cropped evenly on both sides.
+		canvas.style.width = (viewW * fit * this.debugZoom) + "px";
+		canvas.style.height = (viewH * fit * this.debugZoom) + "px";
+		canvas.style.position = "absolute";
+		canvas.style.left = "50%";
+		canvas.style.top = "50%";
+		canvas.style.transform = "translate(-50%, -50%)";
 		canvas.style.imageRendering = this.pixelPerfect ? "pixelated" : "auto";
 		if (this.card === CARD_UNSTARTED) this.startCard(canvas);
 		this.flush();
@@ -1872,7 +1881,7 @@ const Draw = {
 		}
 		const cam = g.cam;
 		lines.push(cam.curzoom + "  " + cam.x + "," + cam.y + "  " + (cam.curw / cam.curzoom) + "," + (cam.curh / cam.curzoom)
-			+ "  " + cam.curw + "," + cam.curh);
+			+ "  " + cam.curw + "," + cam.curh + "  D:" + this.debugZoom);
 		// the flags row: which renderer is drawing, canvas or webgl
 		lines.push("G:W");
 		for (let i = 0; i < lines.length; i++) {

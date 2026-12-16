@@ -41,6 +41,8 @@ const LOADING_BAR_H = 8;
 // on a letter nothing else uses in the game or the editor.
 // The renderer key switches between the 2D and the WebGL renderer and reloads the page, as a
 // canvas cannot change its kind of drawing once it has one.
+// The debug zoom keys show the canvas a whole number of times larger than its normal fit, or back
+// down, without touching the camera's zoom, so the scanlines can be checked at bigger pixels.
 // The spotlight key turns the spotlight on and steps it smaller on each press, then off.
 const DEBUG_KEY_OVERLAY = "Tab";
 const DEBUG_KEY_HELP = "Backspace";
@@ -52,6 +54,9 @@ const DEBUG_KEY_PIXEL_PERFECT = "KeyS";
 const DEBUG_KEY_WEATHER = "KeyK";
 const DEBUG_KEY_RENDERER = "KeyG";
 const DEBUG_KEY_SPOTLIGHT = "KeyL";
+const DEBUG_KEY_ZOOM = "KeyZ";
+// The debug zoom levels, how many times the normal fit the canvas is shown, starting at the first.
+const DEBUG_ZOOM_LEVELS = [1, 2, 3, 4];
 // The spotlight key turns the spotlight on at the view's diagonal easing down to the first of
 // these radii, each press after eases to the next, over this many updates, and past the last turns
 // it off.
@@ -191,7 +196,7 @@ const Save = {
 };
 
 // The debug key table, the one list both the key catching and the help read. Each has the keys
-// that set it off, whether control is held, whether shift is when that matters, how the help
+// that set it off, whether control is held, whether shift or alt is when that matters, how the help
 // names the keys and what it does, and what it does, run between updates. Switches also have
 // their setting, where it is kept between visits and how it starts, and flipping one keeps the
 // new setting. The weather switch shows its setting but is not kept. Holding a key down repeats
@@ -338,6 +343,24 @@ const DEBUG_KEYS = [
 		}
 	},
 	{
+		codes: [DEBUG_KEY_ZOOM], ctrl: true, shift: false, alt: false, keys: "ctrl Z", label: "debug zoom in",
+		// steps to the next debug zoom level, stopping at the last, and shows the canvas fitted again
+		act: () => {
+			const next = Math.min(DEBUG_ZOOM_LEVELS.indexOf(Draw.debugZoom) + 1, DEBUG_ZOOM_LEVELS.length - 1);
+			Draw.debugZoom = DEBUG_ZOOM_LEVELS[next];
+			Shell.fit();
+		}
+	},
+	{
+		codes: [DEBUG_KEY_ZOOM], ctrl: true, shift: false, alt: true, keys: "ctrl alt Z", label: "debug zoom out",
+		// steps to the debug zoom level before, stopping at the first, and shows the canvas fitted again
+		act: () => {
+			const next = Math.max(DEBUG_ZOOM_LEVELS.indexOf(Draw.debugZoom) - 1, 0);
+			Draw.debugZoom = DEBUG_ZOOM_LEVELS[next];
+			Shell.fit();
+		}
+	},
+	{
 		codes: [DEBUG_KEY_HELP], ctrl: false, keys: "Backspace", label: "this help",
 		act: () => { Debug.helpOpen = !Debug.helpOpen; }
 	}
@@ -377,7 +400,8 @@ const Debug = {
 		}
 		target.addEventListener("keydown", (e) => {
 			const d = DEBUG_KEYS.find((k) => k.codes.includes(e.code) && k.ctrl === (e.ctrlKey || e.metaKey)
-				&& (k.shift === undefined || k.shift === e.shiftKey));
+				&& (k.shift === undefined || k.shift === e.shiftKey)
+				&& (k.alt === undefined || k.alt === e.altKey));
 			if (d === undefined) return;
 			e.preventDefault();
 			e.stopImmediatePropagation();
