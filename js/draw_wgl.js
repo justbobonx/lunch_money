@@ -9,42 +9,43 @@
 // the graphics card in one draw whenever the texture or the blend changes, or the list fills.
 // Tints and outlines are worked out by the card for every pixel, so nothing is copied or kept.
 // A layer only gets its own offscreen target when it has a mask. The room draws into an offscreen
-// picture the size of the canvas, which one last pass copies onto the page with its scanlines,
-// before the GUI layer and the overlay draw straight onto the page.
+// picture at a whole multiple of the room view, which one last pass stretches onto the page, at
+// the page's real screen pixels, with its scanlines. The GUI layer, the screens and the overlay
+// draw into another offscreen picture at the same multiple, stretched onto the page over the room
+// without scanlines, so the browser never stretches anything itself.
 
 
 // The game view is the current room's own size, so a wider room shows more of itself at smaller
 // pixels. Before the first room is up, the default room width stands in for it.
 
 // Pixel perfect shows the canvas at the largest whole multiple of the room view that fits the
-// window, with real pixels matching the screen's, and draws straight onto it. Otherwise it fills
-// the window at the view's shape, and the canvas holds the largest whole multiple of the room view
-// that fits the shown size, screen pixels included, stretched smoothly up onto the page, which is
-// fastest and keeps every game pixel the same size. The room and its layers are laid out in room
-// view pixels and scaled up by the multiple, and the overlay and screens on the overlay grid.
+// window, with real pixels matching the screen's. Otherwise it fills the window at the view's
+// shape, and the canvas holds the real screen pixels of the shown size, so every screen pixel is
+// its own. The room and what goes over it are drawn offscreen at the smallest whole multiple of
+// the room view that covers the shown size, screen pixels included, which keeps every game pixel
+// the same size, and stretched smoothly down onto the page by the last pass. The room and its
+// layers are laid out in room view pixels and scaled up by the multiple, and the overlay and
+// screens on the overlay grid.
 // a scale this close to a whole number counts as that number, so rounding noise in the window
 // size does not move the smooth fit a whole multiple
 const SCALE_SNAP = 0.001;
 
 // Scanlines make the room look like an old screen, over the room and the dialog popups but under
-// the GUI layer and the overlay. Each game pixel row is drawn as a lit band centred in the row,
-// with soft edges, so the dark gap sits between rows and each row holds one line. The edges are
-// softened across about a canvas pixel, so a band edge that falls partway through a canvas pixel
-// shades it partway and the thickness changes smoothly below a whole pixel. Thickness alone sets
-// the band's height, so a full thickness fills every row and looks like no filter. Along a row,
-// near the edge between two game pixels, the colour blends with the neighbour, and how depends on
-// the height in the band: in its middle a brighter neighbour's light bleeds into the dark, and
-// toward its top and bottom a darker neighbour bleeds into the bright, so the ends of a bright run
-// get rounded caps. The bleed only works sideways. The light of neighbouring bands
-// adds, so two bands meeting at a row edge leave no seam. Outside the bands the picture is darkened.
-// how wide the lit band is, out of a hundred: zero is a hairline and a hundred fills the row
+// the GUI layer and the overlay. Each game pixel row is drawn as a wave of light centred in the
+// row: a flat top at full brightness as tall as the thickness, then on each side a smooth fall
+// toward black as long as the depth, cut off hard at the row's edge, so a row never lights its
+// neighbours. A full thickness fills every row and looks like no filter. Each page pixel takes
+// the wave's average over the part of the rows it covers, so the shape changes smoothly even below
+// a whole pixel. Along a row, near the edge between two game pixels, the colour blends with the
+// neighbour, and how depends on the wave's height there: where it is high a brighter neighbour's
+// light bleeds into the dark, and where it falls a darker neighbour bleeds into the bright, so the
+// ends of a bright run get rounded caps. The bleed only works sideways.
+// how tall the wave's flat top is, out of a hundred: zero is no flat part and a hundred fills the row
 const CRT_SCAN_RATIO = 50;
-// how dark the picture gets outside the bands, out of a hundred, a hundred being black and zero no
-// darkening at all
+// how long the wave's fall from full to black is, out of a hundred, a hundred being a whole row;
+// zero drops straight to black, fifty with no flat top just reaches black at the row's edges, and
+// at a hundred with no flat top the row's edges are still half lit
 const CRT_SCAN_DEPTH = 50;
-// how wide, as a share of a row, the soft fade across a band's edge is beyond the canvas pixel's
-// own size, so the edges stay soft even when a row is only a pixel tall; it is centred on the edge
-const CRT_SCAN_EDGE_SOFT = 0.1;
 // how far along a row the colour blend with the left and right neighbours reaches, out of a
 // hundred, zero being no bleed and two hundred reaching all the way across a pixel
 const CRT_SCAN_BLEED = 50;
@@ -52,11 +53,11 @@ const CRT_SCAN_BLEED = 50;
 // their shared edge when the bleed is a hundred
 const CRT_SCAN_BLEED_REACH = 0.5;
 // how strongly a brighter neighbour's light bleeds into a darker pixel, out of a hundred, fullest
-// in the middle of the band and fading to nothing at its top and bottom; at a hundred the
+// where the wave is at full and fading to nothing as it falls to black; at a hundred the
 // neighbour gets half the shared edge, and at two hundred all of it
 const CRT_SCAN_BLEED_LIGHT = 100;
-// how strongly a darker neighbour bleeds into a brighter pixel, out of a hundred, fullest at the
-// band's top and bottom and nothing in its middle, which rounds the bright run's corners
+// how strongly a darker neighbour bleeds into a brighter pixel, out of a hundred, fullest where
+// the wave falls to black and nothing where it is at full, which rounds the bright run's corners
 const CRT_SCAN_BLEED_DARK = 50;
 // whether the colour columns are on; they only line up cleanly when a game pixel is a whole
 // number of screen pixels wide, so they start off
@@ -262,10 +263,12 @@ const BATCH_FRAGMENT_SHADER = [
 	"}"
 ].join("\n");
 
-// The last pass: one triangle over the whole page copies the frame pixel for pixel, with the old
-// screen look when scanlines are on. Rows are counted from the top, so they sit on the game pixel
-// rows, and each pixel is measured at its middle. Columns are counted from the left edge of the
-// game pixel they fall in, so each group of colour columns starts on a game pixel edge.
+// The last pass: one triangle over the whole page stretches an offscreen picture onto the page,
+// with the old screen look when scanlines are on. The page may hold a fraction of a screen pixel
+// per game pixel, or fewer, while the picture holds a whole number. Rows are counted from the top,
+// so they sit on the game pixel rows, and each pixel is measured at its middle. Columns are counted
+// from the left edge of the game pixel they fall in, so each group of colour columns starts on a
+// game pixel edge. Without the old screen look the picture is read smoothly between its pixels.
 const PRESENT_VERTEX_SHADER = [
 	"#version 300 es",
 	"void main() {",
@@ -277,6 +280,9 @@ const PRESENT_FRAGMENT_SHADER = [
 	"precision highp float;",
 	"uniform sampler2D uScene;",
 	"uniform float uRow;",
+	"uniform float uCol;",
+	"uniform float uSceneScale;",
+	"uniform float uWidth;",
 	"uniform float uHeight;",
 	"uniform float uCrt;",
 	"uniform float uRatio;",
@@ -291,9 +297,9 @@ const PRESENT_FRAGMENT_SHADER = [
 	"out vec4 outColor;",
 	"const vec3 lumaW = vec3(0.299, 0.587, 0.114);",
 	// How much a neighbour's colour counts, given how much it counts at this spot along the row and
-	// how far up or down the band this spot is, from its middle to its edge. A brighter neighbour
-	// counts most in the middle, a darker one most at the top and bottom. A neighbour's share is held
-// to full so strong settings can't push the colour past it.
+	// the wave's height here. A brighter neighbour counts most where the wave is high, a darker one
+	// most where it falls. A neighbour's share is held to full so strong settings can't push the
+	// colour past it.
 	"float bleedWeight(float along, vec3 own, vec3 other, float centre) {",
 	"	float lo = dot(own, lumaW);",
 	"	float ln = dot(other, lumaW);",
@@ -301,22 +307,40 @@ const PRESENT_FRAGMENT_SHADER = [
 	"	if (ln < lo) return min(along * uBleedDark * (1.0 - centre), 1.0);",
 	"	return along;",
 	"}",
-	// how much of a band reaches a spot a given distance from its middle, fading across the soft
-	// width centred on the band's edge, so a half thickness band leaves a true half row gap
-	"float bandCover(float dist, float halfWidth, float soft) {",
-	"	return clamp((halfWidth - dist) / soft + 0.5, 0.0, 1.0);",
+	// the wave's height a given distance from its row's middle, in rows: full on the flat top, then
+	// half a cosine down to black over the fall's length
+	"float waveAt(float d) {",
+	"	float h = uRatio * 0.5;",
+	"	if (d <= h) return 1.0;",
+	"	if (uDepth <= 0.0) return 0.0;",
+	"	float v = d - h;",
+	"	if (v >= uDepth) return 0.0;",
+	"	return 0.5 + 0.5 * cos(3.14159265 * v / uDepth);",
+	"}",
+	// the area under the wave from its row's middle out to a given distance
+	"float waveArea(float d) {",
+	"	float h = uRatio * 0.5;",
+	"	if (d <= h) return d;",
+	"	if (uDepth <= 0.0) return h;",
+	"	float v = min(d - h, uDepth);",
+	"	return h + 0.5 * v + 0.5 * uDepth / 3.14159265 * sin(3.14159265 * v / uDepth);",
+	"}",
+	// the area under the wave between two places measured from its row's middle, up being negative
+	"float waveSpan(float a, float b) {",
+	"	return sign(b) * waveArea(abs(b)) - sign(a) * waveArea(abs(a));",
 	"}",
 	"void main() {",
-	"	vec4 c = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);",
-	// rows counted from the top; the spot's place in its row, and the size of one canvas pixel in rows
-	"	float fromTop = uHeight - 1.0 - floor(gl_FragCoord.y);",
+	"	vec4 c = texture(uScene, gl_FragCoord.xy / vec2(uWidth, uHeight));",
+	// the smooth stretch, used when the old screen look is off
+	// rows counted from the top; the spot's place in its row, and the size of one page pixel in rows
+	"	float fromTop = uHeight - gl_FragCoord.y;",
 	"	int rowIdx = int(floor(fromTop / uRow));",
-	"	float inRow = (mod(fromTop, uRow) + 0.5) / uRow;",
-	"	float soft = 1.0 / uRow + " + CRT_SCAN_EDGE_SOFT.toFixed(2) + ";",
-	"	float col = floor(floor(gl_FragCoord.x) / uRow);",
-	"	float inPix = (floor(gl_FragCoord.x) - col * uRow + 0.5) / uRow;",
+	"	float inRow = mod(fromTop, uRow) / uRow;",
+	"	float px = 1.0 / uRow;",
+	"	float col = floor(gl_FragCoord.x / uCol);",
+	"	float inPix = (gl_FragCoord.x - col * uCol) / uCol;",
 	"	ivec2 size = textureSize(uScene, 0);",
-	"	int lastRow = int(floor(float(size.y) / uRow)) - 1;",
+	"	int lastRow = int(floor(float(size.y) / uSceneScale)) - 1;",
 	// how much the left and right neighbours count here, half at the shared edge and nothing past the reach
 	"	float reach = uBleed * " + CRT_SCAN_BLEED_REACH.toFixed(2) + ";",
 	"	float wLeft = 0.0;",
@@ -325,43 +349,43 @@ const PRESENT_FRAGMENT_SHADER = [
 	"		wLeft = 0.5 * (1.0 - smoothstep(0.0, reach, inPix));",
 	"		wRight = 0.5 * (1.0 - smoothstep(0.0, reach, 1.0 - inPix));",
 	"	}",
-	// Each of this row and the rows above and below gives its band at the thickness, with its own
-	// colour blended along the row with its left and right neighbours. The game pixels are read at the
-	// middle of their rows, and past the screen's edge the edge pixel stands in.
+	// Each row the page pixel touches gives its wave over the part of the page pixel that lies in
+	// that row, with its own colour blended along the row with its left and right neighbours. With a
+	// game pixel at least a page pixel tall that is this row and the rows above and below, but a
+	// small window can make a page pixel cover more rows, so the reach follows the pixel's height.
+	// The game pixels are read at the middle of their rows, and past the screen's edge
+	// the edge pixel stands in.
 	"	vec3 beam = vec3(0.0);",
-	"	float cover = 0.0;",
-	"	for (int k = -1; k <= 1; k++) {",
+	"	int reachRows = int(ceil(0.5 * px + 0.5));",
+	"	for (int k = -reachRows; k <= reachRows; k++) {",
+	"		float a = clamp(inRow - 0.5 * px - 0.5 - float(k), -0.5, 0.5);",
+	"		float b = clamp(inRow + 0.5 * px - 0.5 - float(k), -0.5, 0.5);",
+	"		if (b <= a) continue;",
 	"		int r = clamp(rowIdx + k, 0, lastRow);",
-	"		int cy = clamp(int(floor(uHeight - 1.0 - (float(r) + 0.5) * uRow + 0.5)), 0, size.y - 1);",
-	"		int cx = clamp(int(floor((col + 0.5) * uRow)), 0, size.x - 1);",
-	"		int lx = clamp(int(floor((col - 0.5) * uRow)), 0, size.x - 1);",
-	"		int rx = clamp(int(floor((col + 1.5) * uRow)), 0, size.x - 1);",
+	"		int cy = clamp(int(floor(float(size.y) - (float(r) + 0.5) * uSceneScale)), 0, size.y - 1);",
+	"		int cx = clamp(int(floor((col + 0.5) * uSceneScale)), 0, size.x - 1);",
+	"		int lx = clamp(int(floor((col - 0.5) * uSceneScale)), 0, size.x - 1);",
+	"		int rx = clamp(int(floor((col + 1.5) * uSceneScale)), 0, size.x - 1);",
 	"		vec3 mid = texelFetch(uScene, ivec2(cx, cy), 0).rgb;",
 	"		vec3 leftOf = texelFetch(uScene, ivec2(lx, cy), 0).rgb;",
 	"		vec3 rightOf = texelFetch(uScene, ivec2(rx, cy), 0).rgb;",
-	// the spot's height in this band, one at its middle easing to nothing at its edge
-	"		float dist = abs(inRow - 0.5 - float(k));",
-	"		float centre = 0.5 + 0.5 * cos(clamp(dist / max(uRatio * 0.5, 0.0001), 0.0, 1.0) * 3.14159265);",
+	// the wave's height at the middle of the part of this page pixel in the row
+	"		float centre = waveAt(abs(0.5 * (a + b)));",
 	"		vec3 tint = mix(mix(mid, leftOf, bleedWeight(wLeft, mid, leftOf, centre)), rightOf, bleedWeight(wRight, mid, rightOf, centre));",
-	"		float coverK = bandCover(dist, uRatio * 0.5, soft);",
-	"		beam += tint * coverK;",
-	"		cover += coverK;",
+	"		beam += tint * waveSpan(a, b) / px;",
 	"	}",
-	// a band's soft edge can reach a little past its row, so the summed cover is held to full
-	"	cover = min(cover, 1.0);",
-	// outside the bands the picture is darkened by the depth, black at full depth
-	"	vec3 scanned = beam + c.rgb * (1.0 - uDepth) * (1.0 - cover);",
-	"	vec3 lit = mix(c.rgb, scanned, uCrt);",
+	"	vec3 lit = mix(c.rgb, beam, uCrt);",
 	// the scanline light is already in the lit colour, so the row factor is one
 	"	vec3 row = vec3(1.0);",
 	"	vec3 glow = vec3(1.0);",
 	"	if (uPhosphor > 0.5) {",
-	"		float inGame = mod(floor(gl_FragCoord.x), uRow) / uRow;",
+	"		float inGame = mod(gl_FragCoord.x, uCol) / uCol;",
 	"		float column = floor(mod(inGame * uGpp, 1.0) * 3.0);",
 	"		glow = uPhosphorLow + vec3(equal(vec3(column), vec3(0.0, 1.0, 2.0))) * (1.0 - uPhosphorLow);",
 	"		glow *= 1.0 + uBoost * (3.0 / (1.0 + 2.0 * uPhosphorLow) - 1.0);",
 	"	}",
-	"	outColor = vec4(lit * mix(vec3(1.0), glow * row, uCrt), 1.0);",
+	// the see through amount comes along, so what is drawn over the room can be laid on top
+	"	outColor = vec4(lit * mix(vec3(1.0), glow * row, uCrt), c.a);",
 	"}"
 ].join("\n");
 
@@ -463,8 +487,8 @@ const Draw = {
 	shader: null,
 	// the stretch from layer pixels to target pixels, set per layer
 	base: { sx: 1, sy: 1, ox: 0, oy: 0 },
-	// screen pixels per display pixel on the page canvas, and the one in use for the current target,
-	// which is one while drawing into a layer's own target
+	// offscreen pixels per room view pixel, a whole number, for the room and for what goes over it,
+	// and the one in use for the current target, which is one while drawing into a layer's own target
 	screenScale: 1,
 	targetScale: 1,
 	// the room view width the canvas was last fitted for, so a room of another width refits it
@@ -503,10 +527,12 @@ const Draw = {
 	// the graphics card's drawing context, made at the first fit, and where the card stands
 	gl: null,
 	card: CARD_UNSTARTED,
-	// the page canvas's own pixels, the offscreen picture of the same size the room draws into,
-	// the one of those two the frame is drawing to between layers, and where drawing goes now
+	// the page canvas's own pixels, the offscreen picture the room draws into, the offscreen picture
+	// the GUI layer, screens and overlay draw into, the one of those the frame is drawing to between
+	// layers, and where drawing goes now
 	screen: null,
 	scene: null,
+	over: null,
 	main: null,
 	target: null,
 	// the two programs, with where their settings go
@@ -556,20 +582,23 @@ const Draw = {
 		return game.curroom ? game.curroom.ht : DEFAULT_ROOM_W * 9 / 16;
 	},
 
-	// Sizes the page canvas to the window. The canvas always holds a whole multiple of the room view,
-	// so game pixels stay square inside it. Pixel perfect shows it at the largest whole multiple that
-	// fits, with real pixels matching the screen's. Otherwise the browser stretches it smoothly to
-	// fill the window at the view's shape, which costs nothing here, and the multiple drawn is the
-	// largest that fits the shown size. The offscreen frame follows the canvas size.
+	// Sizes the page canvas to the window. Pixel perfect shows it at the largest whole multiple that
+	// fits, with real pixels matching the screen's, and the canvas holds that multiple. Otherwise it
+	// fills the window at the view's shape, and the canvas holds the real screen pixels of that shown
+	// size, so the browser has nothing to stretch. The offscreen frames hold the smallest whole
+	// multiple of the room view that covers the shown size, so game pixels stay square inside them and
+	// the last pass shrinks them a little onto the page rather than enlarging them.
 	fitCanvas(canvas, winW, winH, pixelRatio) {
 		const viewW = this.viewW();
 		const viewH = this.viewH();
 		const room = Math.min(winW / viewW, winH / viewH);
 		const fit = this.pixelPerfect ? Math.max(1, Math.floor(room)) : room;
-		let scale = this.pixelPerfect ? Math.round(fit * pixelRatio) : Math.floor(fit * pixelRatio + SCALE_SNAP);
+		let scale = this.pixelPerfect ? Math.round(fit * pixelRatio) : Math.ceil(fit * pixelRatio - SCALE_SNAP);
 		scale = Math.max(1, scale);
 		canvas.style.width = (viewW * fit) + "px";
 		canvas.style.height = (viewH * fit) + "px";
+		const pageW = this.pixelPerfect ? viewW * scale : Math.max(1, Math.round(viewW * fit * pixelRatio));
+		const pageH = this.pixelPerfect ? viewH * scale : Math.max(1, Math.round(viewH * fit * pixelRatio));
 		canvas.style.position = "absolute";
 		canvas.style.left = "50%";
 		canvas.style.top = "50%";
@@ -577,18 +606,27 @@ const Draw = {
 		canvas.style.imageRendering = this.pixelPerfect ? "pixelated" : "auto";
 		if (this.card === CARD_UNSTARTED) this.startCard(canvas);
 		this.flush();
-		canvas.width = viewW * scale;
-		canvas.height = viewH * scale;
+		canvas.width = pageW;
+		canvas.height = pageH;
 		this.screenScale = scale;
 		this.targetScale = scale;
 		this.fittedViewW = viewW;
 		if (this.card === CARD_LIVE) this.fitTargets(canvas);
 	},
 
-	// The page's own target and the offscreen frame at the canvas size, with drawing pointed at the page.
+	// The page's own target and the two offscreen frames at the whole multiple, with drawing pointed
+	// at the page. The offscreen frames are read smoothly, so the last pass can stretch them between
+	// their pixels; the scanlines read single pixels of them, which ignores the smoothing.
 	fitTargets(canvas) {
+		const gl = this.gl;
 		this.screen = { fb: null, tex: null, width: canvas.width, height: canvas.height, flip: false };
-		this.scene = this.surface(this.scene, canvas.width, canvas.height);
+		this.scene = this.surface(this.scene, this.viewW() * this.screenScale, this.viewH() * this.screenScale);
+		this.over = this.surface(this.over, this.viewW() * this.screenScale, this.viewH() * this.screenScale);
+		for (const t of [this.scene, this.over]) {
+			gl.bindTexture(gl.TEXTURE_2D, t.tex);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		}
 		this.main = this.screen;
 		this.target = null;
 		this.setTarget(this.screen);
@@ -643,7 +681,7 @@ const Draw = {
 		gl.uniform1f(this.batchSolid, this.shader.outline_solid);
 		this.presentProgram = this.program(PRESENT_VERTEX_SHADER, PRESENT_FRAGMENT_SHADER, []);
 		this.presentAt = {};
-		for (const name of ["uRow", "uHeight", "uCrt", "uRatio", "uDepth", "uBleed", "uBleedLight", "uBleedDark", "uPhosphor", "uGpp", "uPhosphorLow", "uBoost"]) {
+		for (const name of ["uRow", "uCol", "uSceneScale", "uWidth", "uHeight", "uCrt", "uRatio", "uDepth", "uBleed", "uBleedLight", "uBleedDark", "uPhosphor", "uGpp", "uPhosphorLow", "uBoost"]) {
 			this.presentAt[name] = gl.getUniformLocation(this.presentProgram, name);
 		}
 
@@ -932,15 +970,32 @@ const Draw = {
 		this.quad(t, 0, 0, t.width, t.height, dx, dy, dw, dh, OPAQUE_WHITE, MODE_PICTURE, blend);
 	},
 
-	// The offscreen frame onto the page, pixel for pixel, with scanlines when asked. Everything after
-	// draws straight onto the page.
+	// The room's offscreen frame onto the page, stretched to it, with scanlines when asked. What is
+	// drawn over the room goes into the other offscreen frame after this.
 	present(scan) {
+		this.stretch(this.scene, scan, false);
+		this.main = this.screen;
+	},
+
+	// The offscreen frame of what goes over the room onto the page, stretched smoothly with no
+	// scanlines and laid over what is there, so its see through parts leave the room showing.
+	presentOver() {
+		this.stretch(this.over, false, true);
+	},
+
+	// One offscreen frame stretched onto the page by the last pass. The page side sizes of a game
+	// pixel, which may be fractions, place the scanlines and colour columns, and the frame's own whole
+	// multiple finds the middle of each game pixel in it.
+	stretch(from, scan, over) {
 		const gl = this.gl;
 		this.setTarget(this.screen);
 		this.flush();
 		const at = this.presentAt;
 		gl.useProgram(this.presentProgram);
-		gl.uniform1f(at.uRow, this.screenScale);
+		gl.uniform1f(at.uRow, this.screen.height / this.viewH());
+		gl.uniform1f(at.uCol, this.screen.width / this.viewW());
+		gl.uniform1f(at.uSceneScale, this.screenScale);
+		gl.uniform1f(at.uWidth, this.screen.width);
 		gl.uniform1f(at.uHeight, this.screen.height);
 		gl.uniform1f(at.uCrt, scan ? 1 : 0);
 		const sh = this.shader;
@@ -954,11 +1009,21 @@ const Draw = {
 		gl.uniform1f(at.uPhosphorLow, sh.phosphor_low / 100);
 		gl.uniform1f(at.uBoost, sh.phosphor_boost / 100);
 		gl.bindVertexArray(this.noCorners);
-		gl.bindTexture(gl.TEXTURE_2D, this.scene.tex);
-		gl.disable(gl.BLEND);
+		gl.bindTexture(gl.TEXTURE_2D, from.tex);
+		if (over) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+		else gl.disable(gl.BLEND);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
-		gl.enable(gl.BLEND);
-		this.main = this.screen;
+		if (!over) gl.enable(gl.BLEND);
+	},
+
+	// Starts the offscreen frame for what goes over the room, cleared to see through, drawn at the
+	// same whole multiple as the room.
+	startOver() {
+		this.main = this.over;
+		this.setTarget(this.over);
+		this.clearTarget();
+		this.targetScale = this.screenScale;
+		this.matrix(this.screenScale, 0, 0, this.screenScale, 0, 0);
 	},
 
 	// A colour written as a hash and three or six hex digits, as red, green and blue from 0 to 255.
@@ -994,8 +1059,7 @@ const Draw = {
 	loading(share) {
 		if (this.card !== CARD_LIVE) return;
 		const guiScale = this.screenScale * this.viewW() / GUI_W;
-		this.setTarget(this.screen);
-		this.main = this.screen;
+		this.startOver();
 		this.matrix(guiScale, 0, 0, guiScale, 0, 0);
 		this.fill(0, 0, GUI_W, GUI_H, this.rgba(LOADING_BG_COLOR, 1));
 		const barx = Math.floor((GUI_W - LOADING_BAR_W) / 2);
@@ -1009,6 +1073,11 @@ const Draw = {
 		this.matrix(1, 0, 0, 1, 0, 0);
 		this.quad(t, 0, 0, t.width, t.height, Math.round(GUI_W / 2 * guiScale - t.width / 2),
 			Math.round((bary - LOADING_TEXT_GAP) * guiScale - word.up), t.width, t.height, OPAQUE_WHITE, MODE_PICTURE, BLEND_OVER);
+		// nothing is behind the loading screen, so the page is cleared before it goes on
+		this.setTarget(this.screen);
+		this.clearTarget();
+		this.presentOver();
+		this.main = this.screen;
 	},
 
 	// The loading word comes before the game's own fonts, so the browser draws it once in its
@@ -1587,6 +1656,8 @@ const Draw = {
 		this.fill(0, 0, viewW, viewH, this.rgba(rm && rm.bd_color ? rm.bd_color : SCREEN_CLEAR_COLOR, 1));
 		if (!rm || rm.layers === null) {
 			this.present(false);
+			// the room picker and reset panel may still draw over it after the frame
+			this.startOver();
 			return;
 		}
 
@@ -1617,9 +1688,12 @@ const Draw = {
 			// and under the scanlines, as the original drew it onto its screen before its screen filters.
 			if (lyr === g.popupLayer && g.spotOn) this.spotlight(g, shx, shy, viewW, viewH);
 
-			// Then the room and the popups go onto the page with their scanlines, so the GUI layer
-			// and the overlay stay crisp.
-			if (lyr === g.guiLayer) this.present(this.shader.screen_on);
+			// Then the room and the popups go onto the page with their scanlines, and the GUI layer
+			// and what follows start their own offscreen frame, so they stay crisp and without scanlines.
+			if (lyr === g.guiLayer) {
+				this.present(this.shader.screen_on);
+				this.startOver();
+			}
 			if (lyr.disabled) continue;
 
 			let lyrw = lyr.wd;
@@ -1800,7 +1874,10 @@ const Draw = {
 		}
 		// a room whose layers never reached the GUI layer still goes onto the page, without scanlines as
 		// the 2D one shows it
-		if (this.main === this.scene) this.present(false);
+		if (this.main === this.scene) {
+			this.present(false);
+			this.startOver();
+		}
 
 		// Areas whose bounds hold the mouse, tested on the layer their bounds sit in,
 		// or the player's when that layer did not draw.
@@ -1824,7 +1901,12 @@ const Draw = {
 		this.curdrawoffy = 0;
 		// a screen over play, such as the inventory, under the debug overlay
 		Screens.draw();
+		// the GUI layer and screens go onto the page before the canvas zoom, so the zoom takes them too
+		this.presentOver();
 		this.debugZoomFrame();
+		// the debug overlay, key help and what draws after the frame go into their own frame afresh,
+		// and are put on the page once the frame is done
+		this.startOver();
 		this.overlay(g);
 
 		// The debug key help over everything, in the overlay's pixels: the keys, what they do, and
@@ -1853,6 +1935,14 @@ const Draw = {
 					d.get() ? HELP_ON_COLOR : HELP_OFF_COLOR, 1, HELP_FONT);
 			}
 		});
+	},
+
+	// Puts what drew over the room after the canvas zoom, the debug overlay, key help, room picker and
+	// reset panel, onto the page. Called once the frame and those panels have drawn.
+	finishFrame() {
+		if (this.card !== CARD_LIVE) return;
+		this.presentOver();
+		this.main = this.screen;
 	},
 
 	// Outline and name over an object that only stands in for now, the name in the game's own
@@ -2147,7 +2237,7 @@ const SHADER_ROWS = [
 	{ key: "screen_on", label: "on", kind: "tick" },
 	{ heading: "scanlines" },
 	{ key: "scan_ratio", label: "thickness", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_RATIO" },
-	{ key: "scan_depth", label: "depth", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_DEPTH" },
+	{ key: "scan_depth", label: "depth", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_DEPTH" },
 	{ key: "scan_bleed", label: "bleed", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_BLEED" },
 	{ key: "scan_bleed_light", label: "bleed light", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_BLEED_LIGHT" },
 	{ key: "scan_bleed_dark", label: "bleed dark", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_BLEED_DARK" },

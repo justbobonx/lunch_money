@@ -5967,7 +5967,7 @@
 	"last_sp_flt":"dog",
 	"autogen_boundry_layers":null,
 	"room_init":»{
-		"shaders": { "scan_ratio": 56, "scan_depth": 100, "scan_bleed": 142, "scan_bleed_light": 161, "scan_bleed_dark": 53 }
+		"shaders": { "scan_ratio": 5, "scan_depth": 65, "scan_bleed": 114, "scan_bleed_light": 128, "scan_bleed_dark": 105 }
 	}«,
 	"camx":1299
 }

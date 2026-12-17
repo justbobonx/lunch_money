@@ -297,6 +297,11 @@ const Draw = {
 		this.scanPattern = null;
 	},
 
+	// Everything here is drawn straight onto the page, so there is nothing left to put on it once
+	// the frame's last panel is drawn.
+	finishFrame() {
+	},
+
 	// The loading screen, laid out on the overlay grid, which the canvas may not match a whole
 	// number of times, with the bar filled to the share of files that have arrived. Kept apart from
 	// the game's own draw state.

@@ -665,6 +665,8 @@ const Shell = {
 				game.draw();
 				roomPicker.draw();
 				resetPanel.draw();
+				// what drew over the room after the canvas zoom goes onto the page, in the WebGL renderer
+				Draw.finishFrame();
 			}
 			requestAnimationFrame(tick);
 		};

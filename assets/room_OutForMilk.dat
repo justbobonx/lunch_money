@@ -26582,7 +26582,7 @@
 	"last_sp_flt":"block",
 	"autogen_boundry_layers":1,
 	"room_init":»{
-		"shaders": { "scan_ratio": 83, "scan_depth": 28, "scan_bleed": 161, "scan_bleed_light": 161, "scan_bleed_dark": 81 },
+		"shaders": { "scan_ratio": 34, "scan_depth": 104, "scan_bleed": 114, "scan_bleed_light": 137, "scan_bleed_dark": 200 },
 		"enter_script": [
 			[ "if", [ "gameStateIs", "grumbly_has_honey", "equ", 0 ], 
 				[ "groupViz", "gHoneyTable", 0] ]
