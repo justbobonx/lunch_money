@@ -206,7 +206,7 @@ class World {
 		this.loading = 0;
 		// on while a room's own objects are being placed, so their setup waits until all of them exist
 		this.placingRoom = false;
-		// play paused stops every update and all animation, the frame still draws
+		// play paused stops every update, scripts, all animation and the camera; the frame still draws
 		this.simPaused = false;
 		// objects that come along when the player changes rooms, waiting to be placed in the new one
 		this.carryOver = [];
@@ -1464,8 +1464,8 @@ class World {
 
 	// One fixed step: the controller reads input first, then a waiting room change, then while play
 	// is not paused any screen over play, the room's own update, every object's update, every
-	// after update, the animation of every shown object and the weather, then the camera and last the
-	// sound. Every object updates before any settles in its after update, so
+	// after update, the animation of every shown object, the weather and the camera, and last the
+	// sound, which holds still by itself while paused. Every object updates before any settles in its after update, so
 	// an after update sees where everyone ended up: carried things following their carrier, riders
 	// and followers.
 	// The camera goes last so it frames where everything settled, and the sound after it, so what is
@@ -1516,8 +1516,8 @@ class World {
 				Draw.animate(o, 1);
 			}
 			this.weather.update();
+			this.cam.update();
 		}
-		this.cam.update();
 		Sound.update();
 
 		Input.endFrame();

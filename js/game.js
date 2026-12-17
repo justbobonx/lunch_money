@@ -6,6 +6,8 @@
 const MAX_CATCHUP_STEPS = 2;
 // every file read asks the server whether it changed, so edits show without clearing the cache
 const FILE_FETCH_CACHE = "no-cache";
+// player key that pauses and resumes play
+const PAUSE_KEY = "Space";
 
 // The saved game, kept in the browser: the room and the player's spot, layer and facing, and the
 // world save with it. The key it is kept under, and how many updates pass between saves. It is
@@ -641,19 +643,22 @@ const Shell = {
 
 		const stepMs = 1000 / GAME_FPS;
 		const tick = (now) => {
-			// sound holds still with play and with the room picker
-			Sound.setPaused(game.simPaused || roomPicker.open || resetPanel.open);
+			// sound holds still with play
+			Sound.setPaused(game.simPaused);
 			if (this.lastTime === 0) this.lastTime = now;
 			this.acc += now - this.lastTime;
 			this.lastTime = now;
 			let steps = 0;
 			while (this.acc >= stepMs && steps < MAX_CATCHUP_STEPS) {
-				// the reset panel and the room picker pause the game while they are up
+				// open panels pause play and use up the frame's keys; otherwise the pause key flips pause
 				Debug.update();
-				if (resetPanel.update() && roomPicker.update()) {
-					game.step();
-					Save.update();
+				resetPanel.update();
+				roomPicker.update();
+				if (!resetPanel.open && !roomPicker.open && Input.consumeKey(PAUSE_KEY)) {
+					game.simPaused = !game.simPaused;
 				}
+				game.step();
+				Save.update();
 				PlayerLink.update();
 				this.acc -= stepMs;
 				steps++;
@@ -663,6 +668,7 @@ const Shell = {
 			if (steps > 0) {
 				Draw.frameSteps = steps;
 				game.draw();
+				drawPauseOverlay();
 				roomPicker.draw();
 				resetPanel.draw();
 				// what drew over the room after the canvas zoom goes onto the page, in the WebGL renderer

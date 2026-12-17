@@ -115,6 +115,14 @@ const Input = {
 		this.anyPressed = false;
 	},
 
+	// removes a single key's press for this frame so play does not see it
+	consumeKey(code) {
+		if (!this.pressed[code]) return false;
+		delete this.pressed[code];
+		this.anyPressed = Object.keys(this.pressed).length > 0;
+		return true;
+	},
+
 	key(code) { return !!this.down[code]; },
 	keyPressed(code) { return !!this.pressed[code]; },
 	keyReleased(code) { return !!this.released[code]; },

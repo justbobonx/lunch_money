@@ -237,7 +237,7 @@ class oCamera extends oBaseObject {
 	// movement at once, a camera held short of it by a box catches up smoothly, and a view left
 	// inside a box is pushed out. Every other frame is directed, pans, jumps, zooms and a fixed spot,
 	// and puts the camera exactly where it says on whole pixels, ignoring the boxes. Then the new
-	// view corner. It runs while play is paused too.
+	// view corner. It holds still while play is paused.
 	update() {
 		if (this.shake > 0) this.shake--;
 

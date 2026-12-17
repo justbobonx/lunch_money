@@ -25,9 +25,12 @@ const PICKER_NAME_X = 36;
 // how far the page keys move
 const PICKER_PAGE_STEP = 10;
 
+// pause overlay: alternating one-game-pixel rows darkened across the view
+const PAUSE_SHADE_COLOR = "#333333";
+const PAUSE_SHADE_LIGHT = 0.3;
+const PAUSE_SHADE_DARK = 0.5;
+
 // colors and fades
-const PICKER_SHADE_COLOR = "#000000";
-const PICKER_SHADE_ALPHA = 0.7;
 const PICKER_PANEL_COLOR = "#101828";
 const PICKER_BORDER_COLOR = "#6688cc";
 const PICKER_SELECT_COLOR = "#335599";
@@ -88,11 +91,28 @@ const CONSOLE_LINE_SHARE = 1.5;
 const CONSOLE_HEADER = "=================== Star Ventures Unlimited ===================\n";
 const CONSOLE_DEFAULT_TEXT = "\n\nSystem check...\nAll systems currently nominal\n";
 
-// A pop up list of rooms. The shell asks it every frame whether play may run, and has it
-// draw after the game. Going to a room waits for that room's pictures first.
+// A pop up list of rooms. While it is up play is paused, so the frame draws but nothing updates.
+// The shell has it draw after the game. Going to a room waits for that room's pictures first.
+// Darkens alternating one-game-pixel rows across the view while play is paused.
+function drawPauseOverlay() {
+	if (!game.simPaused) return;
+	const w = Draw.viewW();
+	const h = Draw.viewH();
+	Draw.base = { sx: 1, sy: 1, ox: 0, oy: 0 };
+	Draw.curdrawoffx = 0;
+	Draw.curdrawoffy = 0;
+	Draw.color = PAUSE_SHADE_COLOR;
+	Draw.alpha = PAUSE_SHADE_LIGHT;
+	for (let y = 0; y < h; y += 2) Draw.rectangle(0, y, w - 1, y, false);
+	Draw.alpha = PAUSE_SHADE_DARK;
+	for (let y = 1; y < h; y += 2) Draw.rectangle(0, y, w - 1, y, false);
+	Draw.alpha = 1;
+}
+
 class RoomPicker {
 	constructor() {
 		this.open = false;
+		this.wasPaused = false;
 		// true while a chosen room is being got ready, play stays paused
 		this.busy = false;
 		this.selected = 0;
@@ -133,24 +153,27 @@ class RoomPicker {
 		});
 	}
 
-	// Called once a frame before the game's step. Gives back whether the game may step.
+	// Called once a frame before the game's step. Gives back whether the game may step, which it
+	// always may, since the picker pauses play instead of holding the step back.
 	// While the picker is up the frame's key presses are used up here so play never sees them.
 	update() {
 		if (!this.open) {
 			if (!Input.keyPressed(ROOM_PICKER_KEY)) return true;
 			this.show();
 			Input.endFrame();
-			return false;
+			return true;
 		}
 		const events = this.pending;
 		this.pending = [];
 		if (!this.busy) this.handle(events);
 		Input.endFrame();
-		return false;
+		return true;
 	}
 
 	show() {
 		this.open = true;
+		this.wasPaused = game.simPaused;
+		game.simPaused = true;
 		this.message = "";
 		this.messageIsError = false;
 		this.pending = [];
@@ -161,6 +184,7 @@ class RoomPicker {
 
 	close() {
 		this.open = false;
+		game.simPaused = this.wasPaused;
 		Debug.showCursor();
 	}
 
@@ -259,12 +283,13 @@ class RoomPicker {
 		this.messageIsError = !ok;
 		if (ok) {
 			this.message = "";
+			this.wasPaused = false;
 			this.close();
 		}
 		return ok;
 	}
 
-	// The list over a shaded game, in the overlay's own pixels with the small font.
+	// The list over the paused game, in the overlay's own pixels with the small font.
 	draw() {
 		if (!this.open) return;
 		const L = this.layout();
@@ -274,9 +299,6 @@ class RoomPicker {
 		Draw.halign = "left";
 		Draw.valign = "top";
 
-		Draw.color = PICKER_SHADE_COLOR;
-		Draw.alpha = PICKER_SHADE_ALPHA;
-		Draw.rectangle(0, 0, GUI_W - 1, GUI_H - 1, false);
 		Draw.alpha = 1;
 		Draw.color = PICKER_PANEL_COLOR;
 		Draw.rectangle(L.x, L.y, L.x + L.w - 1, L.y + L.h - 1, false);
@@ -364,6 +386,7 @@ const RESET_PLACES = RESET_PARTS.length + 2;
 class ResetPanel {
 	constructor() {
 		this.open = false;
+		this.wasPaused = false;
 		this.ticked = RESET_PARTS.map(() => false);
 		this.selected = 0;
 		// a line of news under the buttons, such as the room not starting again
@@ -386,20 +409,23 @@ class ResetPanel {
 		});
 	}
 
-	// Called once a frame before the game's step. Gives back whether the game may step. While the
-	// panel is up the frame's key presses are used up here so play never sees them.
+	// Called once a frame before the game's step. Gives back whether the game may step, which it
+	// always may, since the panel pauses play instead of holding the step back. While the panel is
+	// up the frame's key presses are used up here so play never sees them.
 	update() {
 		if (!this.open) return true;
 		const events = this.pending;
 		this.pending = [];
 		this.handle(events);
 		Input.endFrame();
-		return false;
+		return true;
 	}
 
 	// Opens with every box unticked.
 	show() {
 		this.open = true;
+		this.wasPaused = game.simPaused;
+		game.simPaused = true;
 		this.ticked = RESET_PARTS.map(() => false);
 		this.selected = 0;
 		this.message = "";
@@ -409,6 +435,7 @@ class ResetPanel {
 
 	close() {
 		this.open = false;
+		game.simPaused = this.wasPaused;
 		Debug.showCursor();
 	}
 
@@ -460,6 +487,7 @@ class ResetPanel {
 		}
 		if (wipe) Save.clear();
 		else Save.write();
+		this.wasPaused = false;
 		this.close();
 	}
 
@@ -491,7 +519,7 @@ class ResetPanel {
 		return -1;
 	}
 
-	// The panel over a shaded game, in the overlay's own pixels with the small font.
+	// The panel over the paused game, in the overlay's own pixels with the small font.
 	draw() {
 		if (!this.open) return;
 		const L = this.layout();
@@ -501,9 +529,6 @@ class ResetPanel {
 		Draw.halign = "left";
 		Draw.valign = "top";
 
-		Draw.color = PICKER_SHADE_COLOR;
-		Draw.alpha = PICKER_SHADE_ALPHA;
-		Draw.rectangle(0, 0, GUI_W - 1, GUI_H - 1, false);
 		Draw.alpha = 1;
 		Draw.color = PICKER_PANEL_COLOR;
 		Draw.rectangle(L.x, L.y, L.x + L.w - 1, L.y + L.h - 1, false);
