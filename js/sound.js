@@ -30,9 +30,10 @@ const SOUND_PAN_AMOUNT = 0.6;
 // How long, in seconds, a change of volume or push takes to settle, so changes do not click.
 const SOUND_SETTLE_TIME = 0.01;
 
-// The master volume: where it is kept in the browser, how it starts, and how many steps a digit
-// with the master key held divides it into. The key alone mutes and unmutes.
+// The master volume: where it and the mute are kept in the browser, how it starts, and how many
+// steps a digit with the master key held divides it into. The key alone mutes and unmutes.
 const SOUND_MASTER_KEY = "lunch_money_master_volume";
+const SOUND_MUTED_KEY = "lunch_money_muted";
 const SOUND_MASTER_DEFAULT = 0.1;
 const SOUND_MASTER_STEPS = 9;
 const SOUND_KEY_MASTER = "KeyM";
@@ -111,7 +112,8 @@ const Sound = {
 	// what a play that never happened gives back
 	none: new SoundPlay("", null, null, 0, 0, 1, 0, 0),
 
-	// Reads every folder's table and decodes every sound in it, then gets the master volume back.
+	// Gets the master volume and the mute back, then reads every folder's table and decodes every
+	// sound in it.
 	// The info is the world file's, which names the folders after the always loaded ones. Files that
 	// will not read or decode are left out, with a note. The progress counts files as they arrive.
 	async load(readJson, readBuffer, info, progress) {
@@ -121,6 +123,7 @@ const Sound = {
 		try {
 			const kept = parseFloat(localStorage.getItem(SOUND_MASTER_KEY));
 			if (isFinite(kept)) this.masterVolume = clamp(kept, 0, 1);
+			this.muted = localStorage.getItem(SOUND_MUTED_KEY) === "1";
 		} catch (e) { /* nothing kept */ }
 		this.applyMaster();
 
@@ -178,8 +181,8 @@ const Sound = {
 	},
 
 	// Starts listening for the master key: pressed and let go alone it mutes or unmutes, and with a
-	// digit pressed while it is held, the master volume becomes that many ninths. Nothing is kept
-	// of a mute, the volume is kept in the browser until the world save takes it over.
+	// digit pressed while it is held, the master volume becomes that many ninths and the sound is
+	// unmuted. Both are kept in the browser the moment they change.
 	listenForMasterKeys(target) {
 		target.addEventListener("keydown", (e) => {
 			if (e.repeat) return;
@@ -193,7 +196,7 @@ const Sound = {
 			this.masterUsed = true;
 			this.muted = false;
 			this.masterVolume = parseInt(digit[1], 10) / SOUND_MASTER_STEPS;
-			try { localStorage.setItem(SOUND_MASTER_KEY, String(this.masterVolume)); } catch (err) { /* nothing kept */ }
+			this.keepMaster();
 			this.applyMaster();
 		});
 		target.addEventListener("keyup", (e) => {
@@ -201,11 +204,19 @@ const Sound = {
 			this.masterHeld = false;
 			if (this.masterUsed) return;
 			this.muted = !this.muted;
+			this.keepMaster();
 			this.applyMaster();
 		});
 		target.addEventListener("blur", () => {
 			this.masterHeld = false;
 		});
+	},
+
+	keepMaster() {
+		try {
+			localStorage.setItem(SOUND_MASTER_KEY, String(this.masterVolume));
+			localStorage.setItem(SOUND_MUTED_KEY, this.muted ? "1" : "0");
+		} catch (e) { /* nothing kept */ }
 	},
 
 	applyMaster() {
