@@ -2772,6 +2772,24 @@ Draw.setShaderOverride = function (on) {
 Draw.getShaderOverride = function () {
 	return Draw.shaderOverride;
 };
+
+// Steps the debug key through its three states: the room's own effects with the override off,
+// then the override with the lab's screen effects off, then the override with the lab's screen
+// effects on, and then back to the room's own effects. The lab's screen effects setting is kept
+// with the rest of the lab's set.
+Draw.cycleShaderOverride = function () {
+	if (!Draw.shaderOverride) {
+		Draw.shaderLab.screen_on = false;
+		ShaderPopup.keepLab();
+		ShaderPopup.setOverride(true);
+	} else if (!Draw.shaderLab.screen_on) {
+		Draw.shaderLab.screen_on = true;
+		ShaderPopup.keepLab();
+		shaderApply();
+	} else {
+		ShaderPopup.setOverride(false);
+	}
+};
 Draw.shaderOverrideStart = SHADER_OVERRIDE_AT_START;
 
 // the preset file's text, read by the world at start, or nothing when the file is missing

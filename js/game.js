@@ -295,10 +295,15 @@ const DEBUG_KEYS = [
 	},
 	{
 		codes: [DEBUG_KEY_SCANLINES], ctrl: true, shift: false, keys: "ctrl F", label: "scanlines",
-		// in the WebGL renderer this flips the shader lab's override of the room, kept under its own
-		// name by the lab; in the 2D one it switches the simple scanlines
+		// in the WebGL renderer this steps through three states: the room's own effects, then the
+		// shader lab's override with the screen effects off, then the override with the lab's
+		// effects on, and then the room's own effects again. The lab keeps these under its own
+		// names. In the 2D renderer it switches the simple scanlines.
 		kept: SCANLINES_KEY, start: SCANLINES_AT_START,
 		webglOverride: true,
+		cycle: () => {
+			if (Draw.cycleShaderOverride !== undefined) Draw.cycleShaderOverride();
+		},
 		get: () => Draw.getShaderOverride !== undefined ? Draw.getShaderOverride() : Draw.scanlines,
 		set: (on) => {
 			if (Draw.setShaderOverride !== undefined) Draw.setShaderOverride(on);
@@ -542,6 +547,11 @@ const Debug = {
 		const d = p.entry;
 		if (!d.kept) {
 			d.act(p.code);
+			return;
+		}
+		if (d.cycle !== undefined && Draw.cycleShaderOverride !== undefined) {
+			d.cycle();
+			this.showCursor();
 			return;
 		}
 		d.set(!d.get());
