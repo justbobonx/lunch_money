@@ -8,6 +8,9 @@ const MAX_CATCHUP_STEPS = 2;
 const FILE_FETCH_CACHE = "no-cache";
 // player key that pauses and resumes play
 const PAUSE_KEY = "Space";
+// player keys that enter fullscreen and leave it again, only while in play as the pause key is
+const FULLSCREEN_KEY = "Enter";
+const FULLSCREEN_KEY_NUMPAD = "NumpadEnter";
 
 // The saved game, kept in the browser: the room and the player's spot, layer and facing, and the
 // world save with it. The key it is kept under, and how many updates pass between saves. It is
@@ -590,6 +593,20 @@ const Shell = {
 		this.fit();
 		window.addEventListener("resize", () => this.fit());
 		Input.attach(window, canvas);
+		// Fullscreen is asked for from the key press itself, since the browser only allows it there.
+		// While the room picker, the reset panel or the shader lab is open, the keys are left to it.
+		// Holding the keys down does not flip it again.
+		window.addEventListener("keydown", (e) => {
+			if (!e.altKey || (e.code !== FULLSCREEN_KEY && e.code !== FULLSCREEN_KEY_NUMPAD) || e.repeat) return;
+			if (game.curroom === null || resetPanel.open || roomPicker.open) return;
+			if (typeof ShaderPopup !== "undefined" && ShaderPopup.open) return;
+			e.preventDefault();
+			if (document.fullscreenElement) {
+				document.exitFullscreen().catch(() => { /* the browser refused to leave fullscreen */ });
+			} else if (document.fullscreenEnabled) {
+				document.documentElement.requestFullscreen().catch(() => { /* the browser refused fullscreen */ });
+			}
+		});
 		Sound.listenForGesture(window);
 		Sound.listenForMasterKeys(window);
 		Save.attach(window);
