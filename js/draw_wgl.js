@@ -51,6 +51,49 @@ const SCALE_SNAP = 0.001;
 // of it, by how far it lies between those middles, so the fade changes smoothly across game pixels.
 // the colour the scanlines and dots mix toward where the wave falls away from full
 const CRT_SCAN_GAP_COLOR = "#000000";
+
+// The tint filter runs before the scanlines. It turns each pixel into a luminance from the red,
+// green and blue weights, changes that luminance by how it differs from its neighbours when the
+// edge strength is above zero, and colours it with the overall tint. Each of the three bands,
+// shadows, midtones and highlights, can use its own tint instead, by its amount. Each of the four
+// tints has a gain that multiplies its luminance. Then the brightness is added, and the dry/wet
+// amount blends the result with the original colour.
+// whether the tint filter is on
+const TINT_ON = false;
+// the share of red, green and blue in the luminance
+const TINT_LUM_R = 0.299;
+const TINT_LUM_G = 0.587;
+const TINT_LUM_B = 0.114;
+// the overall tint colour, and its gain on the luminance, where one leaves it as it is
+const TINT_COLOR = "#ffffff";
+const TINT_GAIN = 1;
+// the tint colour of each band, its gain, and how much it uses its own colour instead of the overall tint
+const TINT_SHADOW_COLOR = "#000000";
+const TINT_SHADOW_GAIN = 1;
+const TINT_SHADOW_AMOUNT = 0;
+const TINT_MID_COLOR = "#808080";
+const TINT_MID_GAIN = 1;
+const TINT_MID_AMOUNT = 0;
+const TINT_HIGH_COLOR = "#ffffff";
+const TINT_HIGH_GAIN = 1;
+const TINT_HIGH_AMOUNT = 0;
+// where the midtones sit between the shadows and the highlights, out of a hundred
+const TINT_MID_POS = 50;
+// how many brightness steps the bands are split into; the highest value, 32, blends them smoothly
+const TINT_STEPS = 32;
+// how strongly the difference from the neighbours changes the luminance, zero being no edge contrast
+const TINT_EDGE = 0;
+// how far away, in game pixels, the neighbours for the edge contrast are
+const TINT_EDGE_WIDTH = 1;
+// brightness added to the tinted colour, from minus one to one
+const TINT_BRIGHTNESS = 0;
+// how much of the tinted colour shows against the original colour, out of a hundred
+const TINT_MIX = 100;
+// whether the tints multiply the colour as drawn instead of colouring its luminance, so the
+// original colours stay and white tints leave the picture unchanged
+const TINT_KEEP_COLORS = false;
+// whether the scanlines are on
+const SCANLINE_ON = true;
 // how tall the wave's flat top is, out of a hundred: zero is no flat part and a hundred fills the row
 const CRT_SCAN_RATIO = 50;
 // how long the wave's fall from full to black is, out of a hundred, a hundred being a whole row;
@@ -320,6 +363,26 @@ const PRESENT_FRAGMENT_SHADER = [
 	"uniform float uStreakLength;",
 	"uniform float uStreakBrightness;",
 	"uniform vec3 uGapColor;",
+	"uniform float uTint;",
+	"uniform vec3 uTintLum;",
+	"uniform vec3 uTintColor;",
+	"uniform float uTintGain;",
+	"uniform vec3 uTintShadow;",
+	"uniform float uTintShadowGain;",
+	"uniform float uTintShadowAmount;",
+	"uniform vec3 uTintMid;",
+	"uniform float uTintMidGain;",
+	"uniform float uTintMidAmount;",
+	"uniform vec3 uTintHigh;",
+	"uniform float uTintHighGain;",
+	"uniform float uTintHighAmount;",
+	"uniform float uTintMidPos;",
+	"uniform float uTintSteps;",
+	"uniform float uTintEdge;",
+	"uniform float uTintEdgeWidth;",
+	"uniform float uTintBrightness;",
+	"uniform float uTintMix;",
+	"uniform float uTintKeep;",
 	"uniform float uPhosphor;",
 	"uniform float uGpp;",
 	"uniform float uPhosphorLow;",
@@ -348,13 +411,61 @@ const PRESENT_FRAGMENT_SHADER = [
 	"float waveSpan(float a, float b, float ratio, float depth) {",
 	"	return sign(b) * waveArea(abs(b), ratio, depth) - sign(a) * waveArea(abs(a), ratio, depth);",
 	"}",
-	// one game pixel read from the middle of its cell, clamped to the screen's edge
-	"vec3 gamePixel(int colIdx, int rowIdx, ivec2 size, int lastCol, int lastRow) {",
+	// one game pixel's colour as drawn, read from the middle of its cell, clamped to the screen's edge
+	"vec3 rawPixel(int colIdx, int rowIdx, ivec2 size, int lastCol, int lastRow) {",
 	"	int c = clamp(colIdx, 0, lastCol);",
 	"	int r = clamp(rowIdx, 0, lastRow);",
 	"	int cx = clamp(int(floor((float(c) + 0.5) * uSceneScale)), 0, size.x - 1);",
 	"	int cy = clamp(int(floor(float(size.y) - (float(r) + 0.5) * uSceneScale)), 0, size.y - 1);",
 	"	return texelFetch(uScene, ivec2(cx, cy), 0).rgb;",
+	"}",
+	// the luminance of a colour from the chosen weights
+	"float tintLuma(vec3 col) {",
+	"	return dot(col, uTintLum);",
+	"}",
+	// The tint filter on one game pixel. The edge contrast adds the difference between the pixel's
+	// luminance and the average of its eight neighbours, the corners counting half. The luminance
+	// is split into steps when steps are set, then coloured by the overall tint and the bands.
+	// When the original colours are kept, the tints multiply the colour as drawn instead, scaled
+	// by the edge contrast and the steps, so a white tint leaves it as it is.
+	// Brightness is added, and the dry/wet amount blends with the colour as drawn.
+	"vec3 tintPixel(vec3 src, int colIdx, int rowIdx, ivec2 size, int lastCol, int lastRow) {",
+	"	if (uTint < 0.5) return src;",
+	"	float lum = tintLuma(src);",
+	"	if (uTintEdge > 0.0) {",
+	"		int w = int(uTintEdgeWidth + 0.5);",
+	"		float around = 0.0;",
+	"		around += tintLuma(rawPixel(colIdx - w, rowIdx, size, lastCol, lastRow));",
+	"		around += tintLuma(rawPixel(colIdx + w, rowIdx, size, lastCol, lastRow));",
+	"		around += tintLuma(rawPixel(colIdx, rowIdx - w, size, lastCol, lastRow));",
+	"		around += tintLuma(rawPixel(colIdx, rowIdx + w, size, lastCol, lastRow));",
+	"		around += tintLuma(rawPixel(colIdx - w, rowIdx - w, size, lastCol, lastRow)) * 0.5;",
+	"		around += tintLuma(rawPixel(colIdx - w, rowIdx + w, size, lastCol, lastRow)) * 0.5;",
+	"		around += tintLuma(rawPixel(colIdx + w, rowIdx - w, size, lastCol, lastRow)) * 0.5;",
+	"		around += tintLuma(rawPixel(colIdx + w, rowIdx + w, size, lastCol, lastRow)) * 0.5;",
+	"		around /= 6.0;",
+	"		lum += uTintEdge * (lum - around);",
+	"	}",
+	"	lum = clamp(lum, 0.0, 1.0);",
+	"	if (uTintSteps < 32.0) lum = floor(lum * (uTintSteps - 1.0) + 0.5) / (uTintSteps - 1.0);",
+	"	vec3 base = vec3(lum);",
+	"	if (uTintKeep > 0.5) {",
+	"		float srcLum = tintLuma(src);",
+	"		base = srcLum > 0.0 ? src * (lum / srcLum) : src;",
+	"	}",
+	"	vec3 overall = base * uTintColor * uTintGain;",
+	"	vec3 shadow = mix(overall, base * uTintShadow * uTintShadowGain, uTintShadowAmount);",
+	"	vec3 mid = mix(overall, base * uTintMid * uTintMidGain, uTintMidAmount);",
+	"	vec3 high = mix(overall, base * uTintHigh * uTintHighGain, uTintHighAmount);",
+	"	vec3 tinted;",
+	"	if (lum < uTintMidPos) tinted = mix(shadow, mid, lum / uTintMidPos);",
+	"	else tinted = mix(mid, high, (lum - uTintMidPos) / (1.0 - uTintMidPos));",
+	"	tinted = clamp(tinted + uTintBrightness, 0.0, 1.0);",
+	"	return mix(src, tinted, uTintMix);",
+	"}",
+	// one game pixel read from the middle of its cell, clamped to the screen's edge, with the tint filter
+	"vec3 gamePixel(int colIdx, int rowIdx, ivec2 size, int lastCol, int lastRow) {",
+	"	return tintPixel(rawPixel(colIdx, rowIdx, size, lastCol, lastRow), colIdx, rowIdx, size, lastCol, lastRow);",
 	"}",
 	// the wave-shaped colour at a spot given in game pixels, across from the left and down from the top
 	"vec3 shapedAt(float gx, float gy, ivec2 size, int lastCol, int lastRow) {",
@@ -416,6 +527,8 @@ const PRESENT_FRAGMENT_SHADER = [
 	"	ivec2 size = textureSize(uScene, 0);",
 	"	int lastCol = int(floor(float(size.x) / uSceneScale)) - 1;",
 	"	int lastRow = int(floor(float(size.y) / uSceneScale)) - 1;",
+	// the smooth stretch takes the tint filter of the game pixel it falls in
+	"	c.rgb = tintPixel(c.rgb, colIdx, rowIdx, size, lastCol, lastRow);",
 	// how far, in game pixels, the bleed looks at the shaped colours around this spot
 	"	float reach = uBleed * " + CRT_SCAN_BLEED_REACH.toFixed(2) + ";",
 	// Each row (and column, in dot mode) the page pixel touches darkens its pixel by the wave
@@ -786,7 +899,7 @@ const Draw = {
 		gl.uniform1f(this.batchSolid, this.shader.outline_solid);
 		this.presentProgram = this.program(PRESENT_VERTEX_SHADER, PRESENT_FRAGMENT_SHADER, []);
 		this.presentAt = {};
-		for (const name of ["uRow", "uCol", "uSceneScale", "uWidth", "uHeight", "uCrt", "uRatio", "uDepth", "uDots", "uRatioX", "uDepthX", "uBleed", "uBleedLight", "uBleedDark", "uStreakLength", "uStreakBrightness", "uGapColor", "uPhosphor", "uGpp", "uPhosphorLow", "uBoost"]) {
+		for (const name of ["uRow", "uCol", "uSceneScale", "uWidth", "uHeight", "uCrt", "uRatio", "uDepth", "uDots", "uRatioX", "uDepthX", "uBleed", "uBleedLight", "uBleedDark", "uStreakLength", "uStreakBrightness", "uGapColor", "uTint", "uTintLum", "uTintColor", "uTintGain", "uTintShadow", "uTintShadowGain", "uTintShadowAmount", "uTintMid", "uTintMidGain", "uTintMidAmount", "uTintHigh", "uTintHighGain", "uTintHighAmount", "uTintMidPos", "uTintSteps", "uTintEdge", "uTintEdgeWidth", "uTintBrightness", "uTintMix", "uTintKeep", "uPhosphor", "uGpp", "uPhosphorLow", "uBoost"]) {
 			this.presentAt[name] = gl.getUniformLocation(this.presentProgram, name);
 		}
 
@@ -1116,6 +1229,31 @@ const Draw = {
 		gl.uniform1f(at.uStreakBrightness, sh.scan_streak_brightness / 100);
 		const gap = this.colorOf(sh.scan_gap_color);
 		gl.uniform3f(at.uGapColor, gap[0] / 255, gap[1] / 255, gap[2] / 255);
+		// the tint filter is on only for the room, while the overall switch and its own switch are on
+		gl.uniform1f(at.uTint, !over && sh.screen_on && sh.tint_on ? 1 : 0);
+		gl.uniform3f(at.uTintLum, sh.tint_lum_r, sh.tint_lum_g, sh.tint_lum_b);
+		const tintCol = (name, loc) => {
+			const rgb = this.colorOf(sh[name]);
+			gl.uniform3f(loc, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+		};
+		tintCol("tint_color", at.uTintColor);
+		tintCol("tint_shadow_color", at.uTintShadow);
+		tintCol("tint_mid_color", at.uTintMid);
+		tintCol("tint_high_color", at.uTintHigh);
+		gl.uniform1f(at.uTintGain, sh.tint_gain);
+		gl.uniform1f(at.uTintShadowGain, sh.tint_shadow_gain);
+		gl.uniform1f(at.uTintShadowAmount, sh.tint_shadow_amount / 100);
+		gl.uniform1f(at.uTintMidGain, sh.tint_mid_gain);
+		gl.uniform1f(at.uTintMidAmount, sh.tint_mid_amount / 100);
+		gl.uniform1f(at.uTintHighGain, sh.tint_high_gain);
+		gl.uniform1f(at.uTintHighAmount, sh.tint_high_amount / 100);
+		gl.uniform1f(at.uTintMidPos, sh.tint_mid_pos / 100);
+		gl.uniform1f(at.uTintSteps, sh.tint_steps);
+		gl.uniform1f(at.uTintEdge, sh.tint_edge / 100);
+		gl.uniform1f(at.uTintEdgeWidth, sh.tint_edge_width);
+		gl.uniform1f(at.uTintBrightness, sh.tint_brightness);
+		gl.uniform1f(at.uTintMix, sh.tint_mix / 100);
+		gl.uniform1f(at.uTintKeep, sh.tint_keep_colors ? 1 : 0);
 		gl.uniform1f(at.uPhosphor, sh.phosphor_on ? 1 : 0);
 		gl.uniform1f(at.uGpp, sh.phosphor_gpp);
 		gl.uniform1f(at.uPhosphorLow, sh.phosphor_low / 100);
@@ -1803,7 +1941,7 @@ const Draw = {
 			// Then the room and the popups go onto the page with their scanlines, and the GUI layer
 			// and what follows start their own offscreen frame, so they stay crisp and without scanlines.
 			if (lyr === g.guiLayer) {
-				this.present(this.shader.screen_on);
+				this.present(this.shader.screen_on && this.shader.scanline_on);
 				this.startOver();
 			}
 			if (lyr.disabled) continue;
@@ -2316,11 +2454,36 @@ const SHADER_OVERRIDE_KEY = "lunch_money_shader_override";
 const SHADER_OVERRIDE_AT_START = false;
 // where presets saved from the lab are kept in the browser
 const SHADER_PRESETS_KEY = "lunch_money_shader_presets";
+// where the browser keeps which sections of the shader popup are collapsed
+const SHADER_COLLAPSED_KEY = "lunch_money_shader_collapsed";
 // whether the screen effects are on, for the lab's set and for a room that gives a set; a room that
 // gives none has them off
 const SCREEN_ON = true;
 const SHADER_DEFAULTS = {
 	screen_on: SCREEN_ON,
+	tint_on: TINT_ON,
+	tint_lum_r: TINT_LUM_R,
+	tint_lum_g: TINT_LUM_G,
+	tint_lum_b: TINT_LUM_B,
+	tint_color: TINT_COLOR,
+	tint_gain: TINT_GAIN,
+	tint_shadow_color: TINT_SHADOW_COLOR,
+	tint_shadow_gain: TINT_SHADOW_GAIN,
+	tint_shadow_amount: TINT_SHADOW_AMOUNT,
+	tint_mid_color: TINT_MID_COLOR,
+	tint_mid_gain: TINT_MID_GAIN,
+	tint_mid_amount: TINT_MID_AMOUNT,
+	tint_high_color: TINT_HIGH_COLOR,
+	tint_high_gain: TINT_HIGH_GAIN,
+	tint_high_amount: TINT_HIGH_AMOUNT,
+	tint_mid_pos: TINT_MID_POS,
+	tint_steps: TINT_STEPS,
+	tint_edge: TINT_EDGE,
+	tint_edge_width: TINT_EDGE_WIDTH,
+	tint_brightness: TINT_BRIGHTNESS,
+	tint_mix: TINT_MIX,
+	tint_keep_colors: TINT_KEEP_COLORS,
+	scanline_on: SCANLINE_ON,
 	scan_gap_color: CRT_SCAN_GAP_COLOR,
 	scan_ratio: CRT_SCAN_RATIO,
 	scan_depth: CRT_SCAN_DEPTH,
@@ -2347,13 +2510,82 @@ const SHADER_DEFAULTS = {
 // the in game set before any room has given one: the defaults with the screen effects off
 const SHADER_ROOM_NONE = Object.assign({}, SHADER_DEFAULTS, { screen_on: false });
 
+// Quick settings for the tint filter. Each one sets the tint filter's values, like a synth patch,
+// and turns the tint filter on.
+const TINT_PATCH_BASE = {
+	tint_on: true,
+	tint_keep_colors: false,
+	tint_lum_r: 0.299, tint_lum_g: 0.587, tint_lum_b: 0.114,
+	tint_color: "#ffffff", tint_gain: 1,
+	tint_shadow_color: "#ffffff", tint_shadow_gain: 1, tint_shadow_amount: 0,
+	tint_mid_color: "#ffffff", tint_mid_gain: 1, tint_mid_amount: 0,
+	tint_high_color: "#ffffff", tint_high_gain: 1, tint_high_amount: 0,
+	tint_mid_pos: 50,
+	tint_steps: 32,
+	tint_edge: 0, tint_edge_width: 1,
+	tint_brightness: 0,
+	tint_mix: 100
+};
+const TINT_PATCH_BW = Object.assign({}, TINT_PATCH_BASE);
+const TINT_PATCH_NIGHT = Object.assign({}, TINT_PATCH_BASE, {
+	tint_keep_colors: true,
+	tint_shadow_color: "#0a1a4d", tint_shadow_amount: 100,
+	tint_mid_color: "#2a4fa8", tint_mid_amount: 100,
+	tint_high_color: "#fff2b0", tint_high_amount: 100
+});
+const TINT_PATCH_NIGHT_VISION = Object.assign({}, TINT_PATCH_BASE, {
+	tint_color: "#33ff33",
+	tint_edge: 90,
+	tint_brightness: 0.1
+});
+// The neutral quick setting puts every tint colour back to white and the other tint settings back
+// to their middle values, and keeps the original colours, so the picture is left unchanged. It
+// leaves the tint filter's own switch as it is.
+const TINT_PATCH_NEUTRAL = Object.assign({}, TINT_PATCH_BASE, {
+	tint_on: undefined,
+	tint_keep_colors: true
+});
+
 // The rows of the popup, in order: a heading starts a group, and every other row edits one setting.
 // A slider row has its ends and step, a tick row is on or off, and a colour row picks a colour.
 // The constant beside each is the one the copy button writes it out as.
 const SHADER_ROWS = [
-	{ heading: "screen effects" },
-	{ key: "screen_on", label: "on", kind: "tick" },
-	{ heading: "scanlines" },
+	{ heading: "screen effects", tick: "screen_on" },
+	{ heading: "tint", tick: "tint_on", constant: "TINT_ON" },
+	{ kind: "buttons", label: "quick settings", buttons: [
+		{ label: "black & white", values: TINT_PATCH_BW },
+		{ label: "night", values: TINT_PATCH_NIGHT },
+		{ label: "night vision", values: TINT_PATCH_NIGHT_VISION },
+		{ label: "neutral", values: TINT_PATCH_NEUTRAL }
+	] },
+	{ key: "tint_keep_colors", label: "keep colours", kind: "tick", constant: "TINT_KEEP_COLORS" },
+	{ key: "tint_lum_r", label: "luminance red", kind: "slider", min: 0, max: 1, step: 0.001, constant: "TINT_LUM_R" },
+	{ key: "tint_lum_g", label: "luminance green", kind: "slider", min: 0, max: 1, step: 0.001, constant: "TINT_LUM_G" },
+	{ key: "tint_lum_b", label: "luminance blue", kind: "slider", min: 0, max: 1, step: 0.001, constant: "TINT_LUM_B" },
+	{ kind: "buttons", label: "luminance", buttons: [
+		{ label: "flat", values: { tint_lum_r: 0.333, tint_lum_g: 0.333, tint_lum_b: 0.333 } },
+		{ label: "BT.601", values: { tint_lum_r: 0.299, tint_lum_g: 0.587, tint_lum_b: 0.114 } },
+		{ label: "BT.709", values: { tint_lum_r: 0.2126, tint_lum_g: 0.7152, tint_lum_b: 0.0722 } },
+		{ label: "BT.2020", values: { tint_lum_r: 0.2627, tint_lum_g: 0.678, tint_lum_b: 0.0593 } }
+	] },
+	{ key: "tint_color", label: "overall tint", kind: "color", constant: "TINT_COLOR" },
+	{ key: "tint_gain", label: "overall gain", kind: "slider", min: 0, max: 2, step: 0.01, constant: "TINT_GAIN" },
+	{ key: "tint_shadow_color", label: "shadow tint", kind: "color", constant: "TINT_SHADOW_COLOR" },
+	{ key: "tint_shadow_gain", label: "shadow gain", kind: "slider", min: 0, max: 2, step: 0.01, constant: "TINT_SHADOW_GAIN" },
+	{ key: "tint_shadow_amount", label: "shadow amount", kind: "slider", min: 0, max: 100, step: 1, constant: "TINT_SHADOW_AMOUNT" },
+	{ key: "tint_mid_color", label: "midtone tint", kind: "color", constant: "TINT_MID_COLOR" },
+	{ key: "tint_mid_gain", label: "midtone gain", kind: "slider", min: 0, max: 2, step: 0.01, constant: "TINT_MID_GAIN" },
+	{ key: "tint_mid_amount", label: "midtone amount", kind: "slider", min: 0, max: 100, step: 1, constant: "TINT_MID_AMOUNT" },
+	{ key: "tint_high_color", label: "highlight tint", kind: "color", constant: "TINT_HIGH_COLOR" },
+	{ key: "tint_high_gain", label: "highlight gain", kind: "slider", min: 0, max: 2, step: 0.01, constant: "TINT_HIGH_GAIN" },
+	{ key: "tint_high_amount", label: "highlight amount", kind: "slider", min: 0, max: 100, step: 1, constant: "TINT_HIGH_AMOUNT" },
+	{ key: "tint_mid_pos", label: "midtone position", kind: "slider", min: 5, max: 95, step: 1, constant: "TINT_MID_POS" },
+	{ key: "tint_steps", label: "band steps", kind: "slider", min: 2, max: 32, step: 1, constant: "TINT_STEPS" },
+	{ key: "tint_edge", label: "edge strength", kind: "slider", min: 0, max: 200, step: 1, constant: "TINT_EDGE" },
+	{ key: "tint_edge_width", label: "edge width", kind: "slider", min: 1, max: 8, step: 1, constant: "TINT_EDGE_WIDTH" },
+	{ key: "tint_brightness", label: "brightness", kind: "slider", min: -1, max: 1, step: 0.01, constant: "TINT_BRIGHTNESS" },
+	{ key: "tint_mix", label: "dry/wet", kind: "slider", min: 0, max: 100, step: 1, constant: "TINT_MIX" },
+	{ heading: "scanlines", tick: "scanline_on", constant: "SCANLINE_ON" },
 	{ key: "scan_gap_color", label: "gap colour", kind: "color", constant: "CRT_SCAN_GAP_COLOR" },
 	{ key: "scan_ratio", label: "thickness", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_RATIO" },
 	{ key: "scan_depth", label: "depth", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_DEPTH" },
@@ -2365,12 +2597,11 @@ const SHADER_ROWS = [
 	{ key: "scan_bleed_dark", label: "bleed dark", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_BLEED_DARK" },
 	{ key: "scan_streak_length", label: "streak length", kind: "slider", min: 0, max: CRT_SCAN_STREAK_LENGTH_MAX, step: 1, constant: "CRT_SCAN_STREAK_LENGTH" },
 	{ key: "scan_streak_brightness", label: "streak brightness", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_STREAK_BRIGHTNESS" },
-	{ heading: "phosphor" },
-	{ key: "phosphor_on", label: "phosphor", kind: "tick", constant: "CRT_PHOSPHOR_ON" },
+	{ heading: "phosphor", tick: "phosphor_on", constant: "CRT_PHOSPHOR_ON" },
 	{ key: "phosphor_gpp", label: "groups per pixel", kind: "slider", min: 0.5, max: 4, step: 0.5, constant: "CRT_PHOSPHOR_GPP", phosphor: true },
 	{ key: "phosphor_low", label: "low", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_PHOSPHOR_LOW", phosphor: true },
 	{ key: "phosphor_boost", label: "boost", kind: "slider", min: 0, max: 200, step: 5, constant: "CRT_PHOSPHOR_BOOST", phosphor: true },
-	{ heading: "object effects" },
+	{ heading: "object effects", group: true },
 	{ heading: "outline" },
 	{ key: "outline_width", label: "width", kind: "slider", min: 0, max: 4, step: 0.25, constant: "OUTLINE_WIDTH" },
 	{ key: "outline_solid", label: "solid", kind: "slider", min: 0, max: 1, step: 0.05, constant: "OUTLINE_SOLID" },
@@ -2457,6 +2688,9 @@ const ShaderPopup = {
 	open: false,
 	el: null,
 	controls: {},
+	// each section heading with the rows under it, and which sections are collapsed
+	sections: [],
+	collapsed: {},
 	overrideInput: null,
 	presetSelect: null,
 	deleteButton: null,
@@ -2496,6 +2730,17 @@ const ShaderPopup = {
 	// Keeps the lab's set in the browser.
 	keepLab() {
 		try { localStorage.setItem(SHADER_SETTINGS_KEY, JSON.stringify(Draw.shaderLab)); } catch (e) { /* nothing kept */ }
+	},
+
+	// A quick setting: the lab's set takes all of its values, which are kept, and they show if the
+	// override is on.
+	patch(values) {
+		for (const key of Object.keys(values)) {
+			if (values[key] !== undefined) Draw.shaderLab[key] = values[key];
+		}
+		this.keepLab();
+		shaderApply();
+		this.refresh();
 	},
 
 	// A change from a control: the lab's set takes it and is kept, and shows if the override is on.
@@ -2575,8 +2820,8 @@ const ShaderPopup = {
 	copy(button) {
 		const lines = [];
 		for (const row of SHADER_ROWS) {
-			if (row.heading !== undefined || row.constant === undefined) continue;
-			const v = Draw.shaderLab[row.key];
+			if (row.constant === undefined) continue;
+			const v = Draw.shaderLab[row.heading !== undefined ? row.tick : row.key];
 			lines.push("const " + row.constant + " = " + (typeof v === "string" ? "\"" + v + "\"" : String(v)) + ";");
 		}
 		this.toClipboard(lines.join("\n"), button, "Copy");
@@ -2616,7 +2861,11 @@ const ShaderPopup = {
 		this.overrideInput.checked = Draw.shaderOverride;
 		this.deleteButton.disabled = !this.presetSelect.value.startsWith(SHADER_PRESET_BROWSER_PREFIX);
 		for (const row of SHADER_ROWS) {
-			if (row.heading !== undefined) continue;
+			if (row.heading !== undefined) {
+				if (row.tick !== undefined) this.controls[row.tick].input.checked = Draw.shaderLab[row.tick];
+				continue;
+			}
+			if (row.kind === "buttons") continue;
 			const c = this.controls[row.key];
 			const v = Draw.shaderLab[row.key];
 			if (row.kind === "tick") c.input.checked = v;
@@ -2624,6 +2873,31 @@ const ShaderPopup = {
 			if (row.kind === "slider") c.value.textContent = String(v);
 			if (row.dots) c.line.style.display = Draw.shaderLab.scan_dots ? "grid" : "none";
 			if (row.phosphor) c.line.style.display = Draw.shaderLab.phosphor_on ? "grid" : "none";
+		}
+		this.showSections();
+	},
+
+	// Opens or collapses a section, and keeps which sections are collapsed in the browser.
+	collapse(name) {
+		this.collapsed[name] = !this.collapsed[name];
+		try { localStorage.setItem(SHADER_COLLAPSED_KEY, JSON.stringify(this.collapsed)); } catch (e) { /* nothing kept */ }
+		this.showSections();
+	},
+
+	// Hides the rows of collapsed sections, and the sections inside a collapsed group. The arrow
+	// points down while a section is open and to the right while it is collapsed.
+	showSections() {
+		for (const sec of this.sections) {
+			const shut = !!this.collapsed[sec.name];
+			const inShutGroup = sec.group !== null && !!this.collapsed[sec.group];
+			sec.heading.style.display = inShutGroup ? "none" : "";
+			sec.arrow.textContent = (shut ? "> " : "v ") + sec.name;
+			for (const item of sec.rows) {
+				let shown = !shut && !inShutGroup;
+				if (item.row.dots && !Draw.shaderLab.scan_dots) shown = false;
+				if (item.row.phosphor && !Draw.shaderLab.phosphor_on) shown = false;
+				item.el.style.display = shown ? "grid" : "none";
+			}
 		}
 	},
 
@@ -2637,7 +2911,8 @@ const ShaderPopup = {
 			+ " font-family: \"" + SHADER_POPUP_FONT_NAME + "\", monospace; font-size: " + SHADER_POPUP_FONT_PX + "px; line-height: 18px;"
 			+ " -webkit-font-smoothing: none; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeSpeed; cursor: default; -webkit-user-select: none; user-select: none; }\n"
 			+ "#shader_popup .title { text-align: center; color: " + SHADER_POPUP_HEADING_COLOR + "; letter-spacing: 2px; margin-bottom: 4px; }\n"
-			+ "#shader_popup .heading { color: " + SHADER_POPUP_HEADING_COLOR + "; margin-top: 6px; border-bottom: 2px dashed " + SHADER_POPUP_SHADOW_COLOR + "; }\n"
+			+ "#shader_popup .heading { color: " + SHADER_POPUP_HEADING_COLOR + "; margin-top: 6px; border-bottom: 2px dashed " + SHADER_POPUP_SHADOW_COLOR + "; cursor: pointer; }\n"
+			+ "#shader_popup .headtick { margin: 0 0 0 6px; vertical-align: middle; }\n"
 			+ "#shader_popup .line { display: grid; grid-template-columns: 120px 130px 40px; align-items: center; column-gap: 6px; }\n"
 			+ "#shader_popup .value { color: " + SHADER_POPUP_VALUE_COLOR + "; text-align: right; }\n"
 			+ "#shader_popup input[type=range] { width: 130px; margin: 0; accent-color: " + SHADER_POPUP_EDGE_COLOR + "; }\n"
@@ -2645,6 +2920,8 @@ const ShaderPopup = {
 			+ "#shader_popup input[type=color] { width: 40px; height: 18px; padding: 0; border: 2px solid " + SHADER_POPUP_EDGE_COLOR + ";"
 			+ " background: " + SHADER_POPUP_BACK_COLOR + "; }\n"
 			+ "#shader_popup .line button { padding: 0 2px; }\n"
+			+ "#shader_popup .buttonline { grid-template-columns: 120px auto; }\n"
+			+ "#shader_popup .buttonline button { margin-right: 3px; }\n"
 			+ "#shader_popup select { font: inherit; color: " + SHADER_POPUP_TEXT_COLOR + "; background: " + SHADER_POPUP_BUTTON_BACK_COLOR + ";"
 			+ " border: 2px solid " + SHADER_POPUP_EDGE_COLOR + "; width: 176px; }\n"
 			+ "#shader_popup .buttons { display: flex; justify-content: space-between; margin-top: 10px; column-gap: 4px; }\n"
@@ -2696,12 +2973,53 @@ const ShaderPopup = {
 		this.deleteButton = del;
 		this.fillPresets();
 
+		let keptCollapsed = null;
+		try { keptCollapsed = JSON.parse(localStorage.getItem(SHADER_COLLAPSED_KEY)); } catch (e) { /* nothing kept */ }
+		this.collapsed = keptCollapsed !== null && typeof keptCollapsed === "object" ? keptCollapsed : {};
+		this.sections = [];
+		let section = null;
+		let group = null;
 		for (const row of SHADER_ROWS) {
 			if (row.heading !== undefined) {
 				const h = document.createElement("div");
 				h.className = "heading";
-				h.textContent = "> " + row.heading;
+				const arrow = document.createElement("span");
+				h.appendChild(arrow);
+				const name = row.heading;
+				// a heading that starts a group holds the sections that follow it
+				if (row.group) group = name;
+				else if (group !== null && name !== "outline" && name !== "interact pulse") group = null;
+				section = { name: name, heading: h, arrow: arrow, rows: [], group: row.group ? null : group };
+				this.sections.push(section);
+				h.addEventListener("click", () => this.collapse(name));
+				if (row.tick !== undefined) {
+					const tick = document.createElement("input");
+					tick.type = "checkbox";
+					tick.className = "headtick";
+					tick.addEventListener("click", (e) => e.stopPropagation());
+					tick.addEventListener("change", () => this.change({ key: row.tick }, tick.checked));
+					h.appendChild(tick);
+					this.controls[row.tick] = { line: h, input: tick, value: null };
+				}
 				el.appendChild(h);
+				continue;
+			}
+			if (row.kind === "buttons") {
+				const line = document.createElement("div");
+				line.className = "line buttonline";
+				const label = document.createElement("span");
+				label.textContent = row.label;
+				const group = document.createElement("span");
+				for (const b of row.buttons) {
+					const btn = document.createElement("button");
+					btn.textContent = b.label;
+					btn.addEventListener("click", () => this.patch(b.values));
+					group.appendChild(btn);
+				}
+				line.appendChild(label);
+				line.appendChild(group);
+				el.appendChild(line);
+				if (section !== null) section.rows.push({ el: line, row: row });
 				continue;
 			}
 			const line = document.createElement("div");
@@ -2729,7 +3047,16 @@ const ShaderPopup = {
 			line.appendChild(value);
 			el.appendChild(line);
 			this.controls[row.key] = { line: line, input: input, value: value };
+			if (section !== null) section.rows.push({ el: line, row: row });
 		}
+
+		// Esc closes the lab while it is open, and the game does not hear that press
+		window.addEventListener("keydown", (e) => {
+			if (!this.open || e.key !== "Escape") return;
+			e.preventDefault();
+			e.stopPropagation();
+			this.close();
+		}, true);
 
 		const buttons = document.createElement("div");
 		buttons.className = "buttons";
