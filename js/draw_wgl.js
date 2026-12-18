@@ -33,32 +33,56 @@ const SCALE_SNAP = 0.001;
 // Scanlines make the room look like an old screen, over the room and the dialog popups but under
 // the GUI layer and the overlay. Each game pixel row is drawn as a wave of light centred in the
 // row: a flat top at full brightness as tall as the thickness, then on each side a smooth fall
-// toward black as long as the depth, cut off hard at the row's edge, so a row never lights its
-// neighbours. A full thickness fills every row and looks like no filter. Each page pixel takes
+// toward the gap colour as long as the depth, cut off hard at the row's edge, so a row never lights
+// its neighbours. The gap colour starts as black, and a room can set another, such as pink or white. A full thickness fills every row and looks like no filter. Each page pixel takes
 // the wave's average over the part of the rows it covers, so the shape changes smoothly even below
-// a whole pixel. Along a row, near the edge between two game pixels, the colour blends with the
-// neighbour, and how depends on the wave's height there: where it is high a brighter neighbour's
-// light bleeds into the dark, and where it falls a darker neighbour bleeds into the bright, so the
-// ends of a bright run get rounded caps. The bleed only works sideways.
+// a whole pixel. The bleed works on the colours after the wave has shaped them. It looks at the
+// shaped colours nearby, out as far as the reach, and blends toward them: a brighter spot nearby
+// lends its light, and a darker spot nearby darkens this one. Scanlines bleed sideways, and dots
+// bleed up and down as well, so light from a bright shape spreads into the dark gaps around it.
+// The streak comes after the bleed. It smears the colour here toward the wave-shaped colours
+// sampled along the row to the left and right, as many game pixels out as the length. Each place
+// blends the colour here toward it by a weight set from its distance: the place one pixel away
+// gets the full streak strength, and each place farther out gets an equal step less, down to one
+// step at the end of the length. The farthest places are applied first and the nearest last.
+// Only sampled places brighter than the colour here count, so brighter places smear into darker
+// ones. It blends toward them rather than adding their light.
+// Each sampled place blends the colours of the two game pixels whose middles are on either side
+// of it, by how far it lies between those middles, so the fade changes smoothly across game pixels.
+// the colour the scanlines and dots mix toward where the wave falls away from full
+const CRT_SCAN_GAP_COLOR = "#000000";
 // how tall the wave's flat top is, out of a hundred: zero is no flat part and a hundred fills the row
 const CRT_SCAN_RATIO = 50;
 // how long the wave's fall from full to black is, out of a hundred, a hundred being a whole row;
 // zero drops straight to black, fifty with no flat top just reaches black at the row's edges, and
 // at a hundred with no flat top the row's edges are still half lit
 const CRT_SCAN_DEPTH = 50;
+// whether the scanline wave also runs sideways to make dots, with vertical bleed turned on with it
+const CRT_SCAN_DOTS = false;
+// how wide the sideways wave's flat top is, out of a hundred, and how long its fall is
+const CRT_SCAN_RATIO_X = 50;
+const CRT_SCAN_DEPTH_X = 50;
 // how far along a row the colour blend with the left and right neighbours reaches, out of a
 // hundred, zero being no bleed and two hundred reaching all the way across a pixel
 const CRT_SCAN_BLEED = 50;
 // how far, as a share of a game pixel, the blend with the left and right neighbours reaches from
 // their shared edge when the bleed is a hundred
 const CRT_SCAN_BLEED_REACH = 0.5;
-// how strongly a brighter neighbour's light bleeds into a darker pixel, out of a hundred, fullest
-// where the wave is at full and fading to nothing as it falls to black; at a hundred the
-// neighbour gets half the shared edge, and at two hundred all of it
+// how strongly brighter shaped colours nearby bleed into this spot, out of a hundred; at a
+// hundred they get half the colour, and at two hundred all of it
 const CRT_SCAN_BLEED_LIGHT = 100;
-// how strongly a darker neighbour bleeds into a brighter pixel, out of a hundred, fullest where
-// the wave falls to black and nothing where it is at full, which rounds the bright run's corners
+// how strongly darker shaped colours nearby bleed into this spot, out of a hundred, which
+// rounds the edges of bright shapes
 const CRT_SCAN_BLEED_DARK = 50;
+// how many places along each direction the bleed looks at, spread out to the reach
+const CRT_SCAN_BLEED_SAMPLES = 4;
+// how many game pixels to each side the streak samples along the row, zero being no streak
+const CRT_SCAN_STREAK_LENGTH = 0;
+// the longest streak the length can be set to, in game pixels
+const CRT_SCAN_STREAK_LENGTH_MAX = 40;
+// how strongly the streak smears toward the sampled neighbours, out of a hundred: zero has no
+// effect and a hundred fully copies them
+const CRT_SCAN_STREAK_BRIGHTNESS = 100;
 // whether the colour columns are on; they only line up cleanly when a game pixel is a whole
 // number of screen pixels wide, so they start off
 const CRT_PHOSPHOR_ON = false;
@@ -287,92 +311,173 @@ const PRESENT_FRAGMENT_SHADER = [
 	"uniform float uCrt;",
 	"uniform float uRatio;",
 	"uniform float uDepth;",
+	"uniform float uDots;",
+	"uniform float uRatioX;",
+	"uniform float uDepthX;",
 	"uniform float uBleed;",
 	"uniform float uBleedLight;",
 	"uniform float uBleedDark;",
+	"uniform float uStreakLength;",
+	"uniform float uStreakBrightness;",
+	"uniform vec3 uGapColor;",
 	"uniform float uPhosphor;",
 	"uniform float uGpp;",
 	"uniform float uPhosphorLow;",
 	"uniform float uBoost;",
 	"out vec4 outColor;",
 	"const vec3 lumaW = vec3(0.299, 0.587, 0.114);",
-	// How much a neighbour's colour counts, given how much it counts at this spot along the row and
-	// the wave's height here. A brighter neighbour counts most where the wave is high, a darker one
-	// most where it falls. A neighbour's share is held to full so strong settings can't push the
-	// colour past it.
-	"float bleedWeight(float along, vec3 own, vec3 other, float centre) {",
+	// the wave's height a given distance from its cell's middle: full on the flat top, then half a
+	// cosine down to nothing over the fall's length
+	"float waveAt(float d, float ratio, float depth) {",
+	"	float h = ratio * 0.5;",
+	"	if (d <= h) return 1.0;",
+	"	if (depth <= 0.0) return 0.0;",
+	"	float v = d - h;",
+	"	if (v >= depth) return 0.0;",
+	"	return 0.5 + 0.5 * cos(3.14159265 * v / depth);",
+	"}",
+	// the area under the wave from its cell's middle out to a given distance
+	"float waveArea(float d, float ratio, float depth) {",
+	"	float h = ratio * 0.5;",
+	"	if (d <= h) return d;",
+	"	if (depth <= 0.0) return h;",
+	"	float v = min(d - h, depth);",
+	"	return h + 0.5 * v + 0.5 * depth / 3.14159265 * sin(3.14159265 * v / depth);",
+	"}",
+	// the area under the wave between two places measured from its cell's middle
+	"float waveSpan(float a, float b, float ratio, float depth) {",
+	"	return sign(b) * waveArea(abs(b), ratio, depth) - sign(a) * waveArea(abs(a), ratio, depth);",
+	"}",
+	// one game pixel read from the middle of its cell, clamped to the screen's edge
+	"vec3 gamePixel(int colIdx, int rowIdx, ivec2 size, int lastCol, int lastRow) {",
+	"	int c = clamp(colIdx, 0, lastCol);",
+	"	int r = clamp(rowIdx, 0, lastRow);",
+	"	int cx = clamp(int(floor((float(c) + 0.5) * uSceneScale)), 0, size.x - 1);",
+	"	int cy = clamp(int(floor(float(size.y) - (float(r) + 0.5) * uSceneScale)), 0, size.y - 1);",
+	"	return texelFetch(uScene, ivec2(cx, cy), 0).rgb;",
+	"}",
+	// the wave-shaped colour at a spot given in game pixels, across from the left and down from the top
+	"vec3 shapedAt(float gx, float gy, ivec2 size, int lastCol, int lastRow) {",
+	"	int cc = int(floor(gx));",
+	"	int cr = int(floor(gy));",
+	"	float fx = gx - float(cc);",
+	"	float fy = gy - float(cr);",
+	"	float wx = 1.0;",
+	"	if (uDots > 0.5) wx = waveAt(abs(fx - 0.5), uRatioX, uDepthX);",
+	"	float wy = waveAt(abs(fy - 0.5), uRatio, uDepth);",
+	"	return mix(uGapColor, gamePixel(cc, cr, size, lastCol, lastRow), wx * wy);",
+	"}",
+	// the wave-shaped colour at a spot, with the colours of the two game pixels whose middles are on
+	// either side of it blended by how far the spot lies between those middles
+	"vec3 smoothShapedAt(float gx, float gy, ivec2 size, int lastCol, int lastRow) {",
+	"	float shifted = gx - 0.5;",
+	"	int c0 = int(floor(shifted));",
+	"	float f = shifted - float(c0);",
+	"	int cr = int(floor(gy));",
+	"	float fx = gx - floor(gx);",
+	"	float fy = gy - float(cr);",
+	"	float wx = 1.0;",
+	"	if (uDots > 0.5) wx = waveAt(abs(fx - 0.5), uRatioX, uDepthX);",
+	"	float wy = waveAt(abs(fy - 0.5), uRatio, uDepth);",
+	"	vec3 col = mix(gamePixel(c0, cr, size, lastCol, lastRow), gamePixel(c0 + 1, cr, size, lastCol, lastRow), f);",
+	"	return mix(uGapColor, col, wx * wy);",
+	"}",
+	// Blends the shaped colour here toward the shaped colours found along one direction, out to the
+	// reach, with nearer places counting more. Brighter colours found there count by the light
+	// setting and darker ones by the dark setting, and the share is held to full.
+	"vec3 bleedFrom(vec3 own, float gx, float gy, float dx, float dy, float reach, ivec2 size, int lastCol, int lastRow) {",
+	"	vec3 sum = vec3(0.0);",
+	"	float wsum = 0.0;",
+	"	for (int i = 0; i < " + CRT_SCAN_BLEED_SAMPLES + "; i++) {",
+	"		float t = (float(i) + 0.5) / " + CRT_SCAN_BLEED_SAMPLES.toFixed(1) + ";",
+	"		float fall = 1.0 - t;",
+	"		sum += shapedAt(gx + dx * t * reach, gy + dy * t * reach, size, lastCol, lastRow) * fall;",
+	"		wsum += fall;",
+	"	}",
+	"	vec3 other = sum / wsum;",
 	"	float lo = dot(own, lumaW);",
 	"	float ln = dot(other, lumaW);",
-	"	if (ln > lo) return min(along * uBleedLight * centre, 1.0);",
-	"	if (ln < lo) return min(along * uBleedDark * (1.0 - centre), 1.0);",
-	"	return along;",
-	"}",
-	// the wave's height a given distance from its row's middle, in rows: full on the flat top, then
-	// half a cosine down to black over the fall's length
-	"float waveAt(float d) {",
-	"	float h = uRatio * 0.5;",
-	"	if (d <= h) return 1.0;",
-	"	if (uDepth <= 0.0) return 0.0;",
-	"	float v = d - h;",
-	"	if (v >= uDepth) return 0.0;",
-	"	return 0.5 + 0.5 * cos(3.14159265 * v / uDepth);",
-	"}",
-	// the area under the wave from its row's middle out to a given distance
-	"float waveArea(float d) {",
-	"	float h = uRatio * 0.5;",
-	"	if (d <= h) return d;",
-	"	if (uDepth <= 0.0) return h;",
-	"	float v = min(d - h, uDepth);",
-	"	return h + 0.5 * v + 0.5 * uDepth / 3.14159265 * sin(3.14159265 * v / uDepth);",
-	"}",
-	// the area under the wave between two places measured from its row's middle, up being negative
-	"float waveSpan(float a, float b) {",
-	"	return sign(b) * waveArea(abs(b)) - sign(a) * waveArea(abs(a));",
+	"	float w = 0.5;",
+	"	if (ln > lo) w = min(0.5 * uBleedLight, 1.0);",
+	"	else if (ln < lo) w = min(0.5 * uBleedDark, 1.0);",
+	"	return mix(own, other, w);",
 	"}",
 	"void main() {",
 	"	vec4 c = texture(uScene, gl_FragCoord.xy / vec2(uWidth, uHeight));",
 	// the smooth stretch, used when the old screen look is off
-	// rows counted from the top; the spot's place in its row, and the size of one page pixel in rows
+	// rows counted from the top and columns from the left, with one page pixel's size in each
 	"	float fromTop = uHeight - gl_FragCoord.y;",
 	"	int rowIdx = int(floor(fromTop / uRow));",
 	"	float inRow = mod(fromTop, uRow) / uRow;",
-	"	float px = 1.0 / uRow;",
-	"	float col = floor(gl_FragCoord.x / uCol);",
-	"	float inPix = (gl_FragCoord.x - col * uCol) / uCol;",
+	"	float py = 1.0 / uRow;",
+	"	int colIdx = int(floor(gl_FragCoord.x / uCol));",
+	"	float inPix = (gl_FragCoord.x - float(colIdx) * uCol) / uCol;",
+	"	float px = 1.0 / uCol;",
 	"	ivec2 size = textureSize(uScene, 0);",
+	"	int lastCol = int(floor(float(size.x) / uSceneScale)) - 1;",
 	"	int lastRow = int(floor(float(size.y) / uSceneScale)) - 1;",
-	// how much the left and right neighbours count here, half at the shared edge and nothing past the reach
+	// how far, in game pixels, the bleed looks at the shaped colours around this spot
 	"	float reach = uBleed * " + CRT_SCAN_BLEED_REACH.toFixed(2) + ";",
-	"	float wLeft = 0.0;",
-	"	float wRight = 0.0;",
-	"	if (reach > 0.0) {",
-	"		wLeft = 0.5 * (1.0 - smoothstep(0.0, reach, inPix));",
-	"		wRight = 0.5 * (1.0 - smoothstep(0.0, reach, 1.0 - inPix));",
-	"	}",
-	// Each row the page pixel touches gives its wave over the part of the page pixel that lies in
-	// that row, with its own colour blended along the row with its left and right neighbours. With a
-	// game pixel at least a page pixel tall that is this row and the rows above and below, but a
-	// small window can make a page pixel cover more rows, so the reach follows the pixel's height.
-	// The game pixels are read at the middle of their rows, and past the screen's edge
-	// the edge pixel stands in.
+	// Each row (and column, in dot mode) the page pixel touches darkens its pixel by the wave
+	// averaged over the overlap.
 	"	vec3 beam = vec3(0.0);",
-	"	int reachRows = int(ceil(0.5 * px + 0.5));",
+	"	int reachRows = int(ceil(0.5 * py + 0.5));",
+	"	int reachCols = uDots > 0.5 ? int(ceil(0.5 * px + 0.5)) : 0;",
 	"	for (int k = -reachRows; k <= reachRows; k++) {",
-	"		float a = clamp(inRow - 0.5 * px - 0.5 - float(k), -0.5, 0.5);",
-	"		float b = clamp(inRow + 0.5 * px - 0.5 - float(k), -0.5, 0.5);",
-	"		if (b <= a) continue;",
-	"		int r = clamp(rowIdx + k, 0, lastRow);",
-	"		int cy = clamp(int(floor(float(size.y) - (float(r) + 0.5) * uSceneScale)), 0, size.y - 1);",
-	"		int cx = clamp(int(floor((col + 0.5) * uSceneScale)), 0, size.x - 1);",
-	"		int lx = clamp(int(floor((col - 0.5) * uSceneScale)), 0, size.x - 1);",
-	"		int rx = clamp(int(floor((col + 1.5) * uSceneScale)), 0, size.x - 1);",
-	"		vec3 mid = texelFetch(uScene, ivec2(cx, cy), 0).rgb;",
-	"		vec3 leftOf = texelFetch(uScene, ivec2(lx, cy), 0).rgb;",
-	"		vec3 rightOf = texelFetch(uScene, ivec2(rx, cy), 0).rgb;",
-	// the wave's height at the middle of the part of this page pixel in the row
-	"		float centre = waveAt(abs(0.5 * (a + b)));",
-	"		vec3 tint = mix(mix(mid, leftOf, bleedWeight(wLeft, mid, leftOf, centre)), rightOf, bleedWeight(wRight, mid, rightOf, centre));",
-	"		beam += tint * waveSpan(a, b) / px;",
+	"		float ay = clamp(inRow - 0.5 * py - 0.5 - float(k), -0.5, 0.5);",
+	"		float by = clamp(inRow + 0.5 * py - 0.5 - float(k), -0.5, 0.5);",
+	"		if (by <= ay) continue;",
+	"		int r = rowIdx + k;",
+	"		float covY = (by - ay) / py;",
+	"		float avgWaveY = waveSpan(ay, by, uRatio, uDepth) / (by - ay);",
+	"		for (int j = -reachCols; j <= reachCols; j++) {",
+	"			float covX = 1.0;",
+	"			float avgWaveX = 1.0;",
+	"			if (uDots > 0.5) {",
+	"				float ax = clamp(inPix - 0.5 * px - 0.5 - float(j), -0.5, 0.5);",
+	"				float bx = clamp(inPix + 0.5 * px - 0.5 - float(j), -0.5, 0.5);",
+	"				if (bx <= ax) continue;",
+	"				covX = (bx - ax) / px;",
+	"				avgWaveX = waveSpan(ax, bx, uRatioX, uDepthX) / (bx - ax);",
+	"			}",
+	"			int gc = colIdx + j;",
+	"			vec3 mid = gamePixel(gc, r, size, lastCol, lastRow);",
+	"			vec3 lit = mix(uGapColor, mid, avgWaveX * avgWaveY);",
+	"			beam += lit * (covX * covY);",
+	"		}",
+	"	}",
+	// the bleed starts from the wave-shaped colour and looks at the wave-shaped colours around it
+	"	if (reach > 0.0) {",
+	"		float gx = float(colIdx) + inPix;",
+	"		float gy = float(rowIdx) + inRow;",
+	"		beam = bleedFrom(beam, gx, gy, -1.0, 0.0, reach, size, lastCol, lastRow);",
+	"		beam = bleedFrom(beam, gx, gy, 1.0, 0.0, reach, size, lastCol, lastRow);",
+	"		if (uDots > 0.5) {",
+	"			beam = bleedFrom(beam, gx, gy, 0.0, -1.0, reach, size, lastCol, lastRow);",
+	"			beam = bleedFrom(beam, gx, gy, 0.0, 1.0, reach, size, lastCol, lastRow);",
+	"		}",
+	"	}",
+	// The streak smears toward the wave-shaped colours along the row on both sides, from the
+	// farthest place to the nearest. Each place blends toward its colour by the streak strength
+	// times its share of the length, which is full one pixel away and one step at the farthest
+	// place. A sampled place counts only when it is brighter than the colour here. When both
+	// sides at the same distance are brighter, the blend goes toward their average. Each sampled
+	// colour is blended between the middles of neighbouring game pixels.
+	"	if (uStreakLength > 0.0 && uStreakBrightness > 0.0) {",
+	"		float gx = float(colIdx) + inPix;",
+	"		float gy = float(rowIdx) + inRow;",
+	"		for (int i = " + CRT_SCAN_STREAK_LENGTH_MAX + "; i >= 1; i--) {",
+	"			if (float(i) > uStreakLength) continue;",
+	"			float ownLuma = dot(beam, lumaW);",
+	"			float weight = uStreakBrightness * (uStreakLength + 1.0 - float(i)) / uStreakLength;",
+	"			vec3 left = smoothShapedAt(gx - float(i), gy, size, lastCol, lastRow);",
+	"			vec3 right = smoothShapedAt(gx + float(i), gy, size, lastCol, lastRow);",
+	"			bool leftBrighter = dot(left, lumaW) > ownLuma;",
+	"			bool rightBrighter = dot(right, lumaW) > ownLuma;",
+	"			if (leftBrighter && rightBrighter) beam = mix(beam, (left + right) * 0.5, weight);",
+	"			else if (leftBrighter) beam = mix(beam, left, weight);",
+	"			else if (rightBrighter) beam = mix(beam, right, weight);",
+	"		}",
 	"	}",
 	"	vec3 lit = mix(c.rgb, beam, uCrt);",
 	// the scanline light is already in the lit colour, so the row factor is one
@@ -681,7 +786,7 @@ const Draw = {
 		gl.uniform1f(this.batchSolid, this.shader.outline_solid);
 		this.presentProgram = this.program(PRESENT_VERTEX_SHADER, PRESENT_FRAGMENT_SHADER, []);
 		this.presentAt = {};
-		for (const name of ["uRow", "uCol", "uSceneScale", "uWidth", "uHeight", "uCrt", "uRatio", "uDepth", "uBleed", "uBleedLight", "uBleedDark", "uPhosphor", "uGpp", "uPhosphorLow", "uBoost"]) {
+		for (const name of ["uRow", "uCol", "uSceneScale", "uWidth", "uHeight", "uCrt", "uRatio", "uDepth", "uDots", "uRatioX", "uDepthX", "uBleed", "uBleedLight", "uBleedDark", "uStreakLength", "uStreakBrightness", "uGapColor", "uPhosphor", "uGpp", "uPhosphorLow", "uBoost"]) {
 			this.presentAt[name] = gl.getUniformLocation(this.presentProgram, name);
 		}
 
@@ -1001,9 +1106,16 @@ const Draw = {
 		const sh = this.shader;
 		gl.uniform1f(at.uRatio, sh.scan_ratio / 100);
 		gl.uniform1f(at.uDepth, sh.scan_depth / 100);
+		gl.uniform1f(at.uDots, sh.scan_dots ? 1 : 0);
+		gl.uniform1f(at.uRatioX, sh.scan_ratio_x / 100);
+		gl.uniform1f(at.uDepthX, sh.scan_depth_x / 100);
 		gl.uniform1f(at.uBleed, sh.scan_bleed / 100);
 		gl.uniform1f(at.uBleedLight, sh.scan_bleed_light / 100);
 		gl.uniform1f(at.uBleedDark, sh.scan_bleed_dark / 100);
+		gl.uniform1f(at.uStreakLength, sh.scan_streak_length);
+		gl.uniform1f(at.uStreakBrightness, sh.scan_streak_brightness / 100);
+		const gap = this.colorOf(sh.scan_gap_color);
+		gl.uniform3f(at.uGapColor, gap[0] / 255, gap[1] / 255, gap[2] / 255);
 		gl.uniform1f(at.uPhosphor, sh.phosphor_on ? 1 : 0);
 		gl.uniform1f(at.uGpp, sh.phosphor_gpp);
 		gl.uniform1f(at.uPhosphorLow, sh.phosphor_low / 100);
@@ -2209,11 +2321,17 @@ const SHADER_PRESETS_KEY = "lunch_money_shader_presets";
 const SCREEN_ON = true;
 const SHADER_DEFAULTS = {
 	screen_on: SCREEN_ON,
+	scan_gap_color: CRT_SCAN_GAP_COLOR,
 	scan_ratio: CRT_SCAN_RATIO,
 	scan_depth: CRT_SCAN_DEPTH,
+	scan_dots: CRT_SCAN_DOTS,
+	scan_ratio_x: CRT_SCAN_RATIO_X,
+	scan_depth_x: CRT_SCAN_DEPTH_X,
 	scan_bleed: CRT_SCAN_BLEED,
 	scan_bleed_light: CRT_SCAN_BLEED_LIGHT,
 	scan_bleed_dark: CRT_SCAN_BLEED_DARK,
+	scan_streak_length: CRT_SCAN_STREAK_LENGTH,
+	scan_streak_brightness: CRT_SCAN_STREAK_BRIGHTNESS,
 	phosphor_on: CRT_PHOSPHOR_ON,
 	phosphor_gpp: CRT_PHOSPHOR_GPP,
 	phosphor_low: CRT_PHOSPHOR_LOW,
@@ -2236,11 +2354,17 @@ const SHADER_ROWS = [
 	{ heading: "screen effects" },
 	{ key: "screen_on", label: "on", kind: "tick" },
 	{ heading: "scanlines" },
+	{ key: "scan_gap_color", label: "gap colour", kind: "color", constant: "CRT_SCAN_GAP_COLOR" },
 	{ key: "scan_ratio", label: "thickness", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_RATIO" },
 	{ key: "scan_depth", label: "depth", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_DEPTH" },
+	{ key: "scan_dots", label: "dots", kind: "tick", constant: "CRT_SCAN_DOTS" },
+	{ key: "scan_ratio_x", label: "thickness x", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_RATIO_X", dots: true },
+	{ key: "scan_depth_x", label: "depth x", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_DEPTH_X", dots: true },
 	{ key: "scan_bleed", label: "bleed", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_BLEED" },
 	{ key: "scan_bleed_light", label: "bleed light", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_BLEED_LIGHT" },
 	{ key: "scan_bleed_dark", label: "bleed dark", kind: "slider", min: 0, max: 200, step: 1, constant: "CRT_SCAN_BLEED_DARK" },
+	{ key: "scan_streak_length", label: "streak length", kind: "slider", min: 0, max: CRT_SCAN_STREAK_LENGTH_MAX, step: 1, constant: "CRT_SCAN_STREAK_LENGTH" },
+	{ key: "scan_streak_brightness", label: "streak brightness", kind: "slider", min: 0, max: 100, step: 1, constant: "CRT_SCAN_STREAK_BRIGHTNESS" },
 	{ heading: "phosphor" },
 	{ key: "phosphor_on", label: "phosphor", kind: "tick", constant: "CRT_PHOSPHOR_ON" },
 	{ key: "phosphor_gpp", label: "groups per pixel", kind: "slider", min: 0.5, max: 4, step: 0.5, constant: "CRT_PHOSPHOR_GPP", phosphor: true },
@@ -2498,6 +2622,7 @@ const ShaderPopup = {
 			if (row.kind === "tick") c.input.checked = v;
 			else c.input.value = v;
 			if (row.kind === "slider") c.value.textContent = String(v);
+			if (row.dots) c.line.style.display = Draw.shaderLab.scan_dots ? "grid" : "none";
 			if (row.phosphor) c.line.style.display = Draw.shaderLab.phosphor_on ? "grid" : "none";
 		}
 	},

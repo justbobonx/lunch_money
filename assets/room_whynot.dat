@@ -2,19 +2,19 @@
 	"layer_groups":{
 		
 	},
-	"camy":131.164159,
-	"camw":544,
+	"camy":-8.213566,
+	"camw":384,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":340,
+	"camh":240,
 	"grid_lock":0,
 	"layers":[
 		{
 			"disabled":1,
 			"wd":320,
 			"plx_y":0.8,
-			"visible":0,
+			"visible":1,
 			"spriteList":[{
 				"tiledx":1,
 				"x":-89.999683,
@@ -25,14 +25,6 @@
 				"spi":"dk_block_w",
 				"name":"18B8F2",
 				"tiledy":1
-			},{
-				"x":95.999532,
-				"col":"0000BB",
-				"y_sc":47.5,
-				"x_sc":13,
-				"y":8.600026,
-				"spi":"sSolidWh",
-				"name":"18B8F8"
 			}],
 			"plx_x":0.8,
 			"name":"cnj_backroom_bg"
@@ -68,6 +60,15 @@
 			"wd":320,
 			"visible":1,
 			"spriteList":[
+				{
+					"x":109.372989,
+					"col":"000011",
+					"y_sc":70.34023,
+					"x_sc":51.345028,
+					"y":21.453671,
+					"spi":"sSolidWh",
+					"name":"1910C2"
+				},
 				{
 					"tiledx":1,
 					"x":211,
@@ -908,7 +909,7 @@
 		{
 			"disabled":1,
 			"wd":320,
-			"visible":0,
+			"visible":1,
 			"spriteList":[],
 			"name":"cnj_in_game"
 		},
@@ -1319,7 +1320,7 @@
 		{
 			"disabled":1,
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"tiledx":1,
 				"x":225,
@@ -1962,13 +1963,14 @@
 			"name":"mdw_fr_sewer_m"
 		}
 	],
-	"curlyri":"2",
+	"curlyri":"0",
 	"last_ob_flt":"check",
 	"last_sp_flt":"limb",
 	"autogen_boundry_layers":null,
 	"room_init":»{
 		"load_script": [],
-		"enter_script": []
+		"enter_script": [],
+		"shaders": { "scan_ratio": 0, "scan_depth": 74, "scan_dots": true, "scan_ratio_x": 43, "scan_depth_x": 54, "scan_bleed": 81, "scan_bleed_light": 154, "scan_bleed_dark": 61, "scan_streak_length": 3, "scan_streak_brightness": 19 }
 	}«,
-	"camx":231.273598
+	"camx":-142.543989
 }
