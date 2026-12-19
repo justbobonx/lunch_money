@@ -2456,6 +2456,10 @@ const SHADER_OVERRIDE_AT_START = false;
 const SHADER_PRESETS_KEY = "lunch_money_shader_presets";
 // where the browser keeps which sections of the shader popup are collapsed
 const SHADER_COLLAPSED_KEY = "lunch_money_shader_collapsed";
+// where the lab's fade slots and fade duration are kept in the browser
+const SHADER_SLOTS_KEY = "lunch_money_shader_slots";
+const SHADER_SLOT_COUNT = 5;
+const SHADER_SLOT_DEFAULT_TIME = 60;
 // whether the screen effects are on, for the lab's set and for a room that gives a set; a room that
 // gives none has them off
 const SCREEN_ON = true;
@@ -2627,8 +2631,9 @@ const SHADER_POPUP_HEADING_COLOR = "#ffcc33";
 const SHADER_POPUP_VALUE_COLOR = "#ff9933";
 const SHADER_POPUP_BUTTON_BACK_COLOR = "#1d2a3a";
 const SHADER_POPUP_TITLE = "* SHADER LAB *";
-// how long a copy button says it copied, in milliseconds
+// how long a copy or paste button shows its confirmation label, in milliseconds
 const SHADER_POPUP_COPIED_MS = 1200;
+const SHADER_POPUP_PASTED_MS = 1200;
 // what is put after the name of a preset kept in the browser, to tell it from one in the file
 const SHADER_PRESET_BROWSER_MARK = " (browser)";
 // the first choice in the preset list, which loads nothing
@@ -2649,14 +2654,64 @@ function shaderSettingsOver(base, over) {
 	return out;
 }
 
+// Looks up a named preset from the preset file first, then from presets kept in the browser.
+function shaderPresetByName(name) {
+	if (typeof name !== "string") return null;
+	if (Draw.shaderPresets[name] !== undefined) return Draw.shaderPresets[name];
+	if (Draw.shaderPresetsBrowser[name] !== undefined) return Draw.shaderPresetsBrowser[name];
+	return null;
+}
+
 // The set a room's setup or a preset choice gives: the defaults, then the named preset if there
 // is one, then the values listed. A name alone means that preset.
 function shaderSetFrom(spec) {
 	let out = Object.assign({}, SHADER_DEFAULTS);
-	if (typeof spec === "string") return shaderSettingsOver(out, Draw.shaderPresets[spec]);
+	if (typeof spec === "string") return shaderSettingsOver(out, shaderPresetByName(spec));
 	if (spec === null || typeof spec !== "object") return out;
-	if (typeof spec.preset === "string") out = shaderSettingsOver(out, Draw.shaderPresets[spec.preset]);
+	if (typeof spec.preset === "string") out = shaderSettingsOver(out, shaderPresetByName(spec.preset));
 	return shaderSettingsOver(out, spec);
+}
+
+// Reads clipboard text produced by the lab's Copy button (constant lines) or Copy room button
+// (a JSON object) into a partial shader settings object, or null if nothing valid was found.
+function shaderParseCopiedText(text) {
+	if (typeof text !== "string" || text.trim() === "") return null;
+	const byConst = { SCREEN_ON: "screen_on" };
+	for (const row of SHADER_ROWS) {
+		if (row.constant !== undefined) byConst[row.constant] = row.heading !== undefined ? row.tick : row.key;
+	}
+	const out = {};
+	let count = 0;
+	const lines = text.split(/\r?\n/);
+	for (const raw of lines) {
+		const m = raw.trim().match(/^const\s+([A-Z0-9_]+)\s*=\s*(.+?)\s*;?$/);
+		if (!m) continue;
+		const key = byConst[m[1]];
+		if (key === undefined) continue;
+		const want = typeof SHADER_DEFAULTS[key];
+		const rhs = m[2].trim();
+		if (want === "boolean") {
+			if (rhs === "true" || rhs === "false") { out[key] = rhs === "true"; count++; }
+		} else if (want === "number") {
+			const n = Number(rhs);
+			if (!isNaN(n) && isFinite(n)) { out[key] = n; count++; }
+		} else if (want === "string") {
+			const sm = rhs.match(/^["']([^"']+)["']$/);
+			if (sm) { out[key] = sm[1]; count++; }
+		}
+	}
+	if (count > 0) return out;
+	// fallback for JSON or a room setup line
+	const stripped = text.trim().replace(/^"shaders"\s*:\s*/, "");
+	try {
+		const obj = JSON.parse(stripped);
+		if (obj !== null && typeof obj === "object" && !Array.isArray(obj)) {
+			for (const key of Object.keys(SHADER_DEFAULTS)) {
+				if (typeof obj[key] === typeof SHADER_DEFAULTS[key]) { out[key] = obj[key]; count++; }
+			}
+		}
+	} catch (e) { /* not JSON */ }
+	return count > 0 ? out : null;
 }
 
 // The values of a set that differ from the defaults, as the text of an object, for pasting.
@@ -2667,6 +2722,16 @@ function shaderDiffText(set) {
 		parts.push(JSON.stringify(key) + ": " + JSON.stringify(set[key]));
 	}
 	return "{ " + parts.join(", ") + " }";
+}
+
+// Rounds a slider's shown value to the number of decimal places its step uses, so a fade does not
+// show a long run of decimals. Only the shown text changes; the setting keeps its precise value.
+function shaderDisplayValue(v, step) {
+	if (typeof v !== "number" || !isFinite(v)) return String(v);
+	const text = String(step);
+	const dot = text.indexOf(".");
+	const places = dot < 0 ? 0 : text.length - dot - 1;
+	return String(Number(v.toFixed(places)));
 }
 
 // Puts the set in use to work: the outline's solidness is kept on the card, so it goes there
@@ -2694,6 +2759,13 @@ const ShaderPopup = {
 	overrideInput: null,
 	presetSelect: null,
 	deleteButton: null,
+	// five stored fade slots, the chosen slot index, and the fade duration in updates
+	slots: [],
+	slotIndex: 0,
+	slotTime: SHADER_SLOT_DEFAULT_TIME,
+	slotRadios: [],
+	slotLabels: [],
+	slotTimeInput: null,
 	// the player's and the menus' controls as they were before the popup went up
 	conwasoff: false,
 	uiconwasoff: false,
@@ -2732,21 +2804,113 @@ const ShaderPopup = {
 		try { localStorage.setItem(SHADER_SETTINGS_KEY, JSON.stringify(Draw.shaderLab)); } catch (e) { /* nothing kept */ }
 	},
 
+	// Saves the lab's settings into the slot that is selected, since that slot is the one being edited.
+	keepSlotFromLab() {
+		if (this.slots.length !== SHADER_SLOT_COUNT) this.loadSlots();
+		this.slots[this.slotIndex] = Object.assign({}, Draw.shaderLab);
+		this.keepSlots();
+	},
+
+	stopLabFade() {
+		if (typeof game !== "undefined" && game.shaders !== undefined) game.shaders.stopLabFades();
+	},
+
+	// Reads the five fade slots and fade time kept in the browser.
+	loadSlots() {
+		this.slots = [];
+		for (let i = 0; i < SHADER_SLOT_COUNT; i++) this.slots.push(null);
+		this.slotIndex = 0;
+		this.slotTime = SHADER_SLOT_DEFAULT_TIME;
+		let kept = null;
+		try { kept = JSON.parse(localStorage.getItem(SHADER_SLOTS_KEY)); } catch (e) { /* nothing kept */ }
+		if (kept !== null && typeof kept === "object") {
+			if (typeof kept.active === "number" && kept.active >= 0 && kept.active < SHADER_SLOT_COUNT) this.slotIndex = Math.floor(kept.active);
+			if (typeof kept.time === "number" && kept.time >= 0) this.slotTime = Math.floor(kept.time);
+			if (Array.isArray(kept.slots)) {
+				for (let i = 0; i < SHADER_SLOT_COUNT && i < kept.slots.length; i++) {
+					const s = kept.slots[i];
+					if (s !== null && typeof s === "object") this.slots[i] = shaderSettingsOver(SHADER_DEFAULTS, s);
+				}
+			}
+		}
+		// the selected slot is the one being edited, so it starts with the lab's settings if it has none
+		if (this.slots[this.slotIndex] === null) this.slots[this.slotIndex] = Object.assign({}, Draw.shaderLab);
+	},
+
+	// Keeps the five fade slots, active slot, and fade duration in the browser.
+	keepSlots() {
+		try {
+			localStorage.setItem(SHADER_SLOTS_KEY, JSON.stringify({
+				active: this.slotIndex,
+				time: this.slotTime,
+				slots: this.slots
+			}));
+		} catch (e) { /* nothing kept */ }
+	},
+
+	// Chooses a slot radio button. A slot that has been used fades the lab's settings to its saved
+	// settings. A slot that has not been used takes a copy of the current lab settings, so the
+	// picture stays as it is. The slot being left keeps the settings last edited in it.
+	selectSlot(index) {
+		this.slotIndex = index;
+		const target = this.slots[index];
+		if (target === null) {
+			this.stopLabFade();
+			this.slots[index] = Object.assign({}, Draw.shaderLab);
+		} else if (typeof game !== "undefined" && game.shaders !== undefined) {
+			game.shaders.fadeLab(target, this.slotTime);
+		}
+		this.keepSlots();
+		this.refreshSlots();
+	},
+
+	// Reads the clipboard in the same constant-line format Copy writes, and puts those values into
+	// the lab and the selected slot right away.
+	pasteSlot(button) {
+		if (!navigator.clipboard || typeof navigator.clipboard.readText !== "function") return;
+		navigator.clipboard.readText().then((text) => {
+			const parsed = shaderParseCopiedText(text);
+			if (parsed === null) return;
+			this.stopLabFade();
+			Draw.shaderLab = shaderSettingsOver(Draw.shaderLab, parsed);
+			this.keepLab();
+			this.keepSlotFromLab();
+			shaderApply();
+			this.refresh();
+			button.textContent = "Pasted!";
+			setTimeout(() => { button.textContent = "Paste"; }, SHADER_POPUP_PASTED_MS);
+		}, () => { /* clipboard read refused */ });
+	},
+
+	refreshSlots() {
+		for (let i = 0; i < this.slotRadios.length; i++) {
+			this.slotRadios[i].checked = i === this.slotIndex;
+			this.slotLabels[i].className = this.slots[i] !== null ? "slotlabel filled" : "slotlabel";
+		}
+		if (this.slotTimeInput !== null && document.activeElement !== this.slotTimeInput) {
+			this.slotTimeInput.value = String(this.slotTime);
+		}
+	},
+
 	// A quick setting: the lab's set takes all of its values, which are kept, and they show if the
 	// override is on.
 	patch(values) {
+		this.stopLabFade();
 		for (const key of Object.keys(values)) {
 			if (values[key] !== undefined) Draw.shaderLab[key] = values[key];
 		}
 		this.keepLab();
+		this.keepSlotFromLab();
 		shaderApply();
 		this.refresh();
 	},
 
 	// A change from a control: the lab's set takes it and is kept, and shows if the override is on.
 	change(row, value) {
+		this.stopLabFade();
 		Draw.shaderLab[row.key] = value;
 		this.keepLab();
+		this.keepSlotFromLab();
 		shaderApply();
 		this.refresh();
 	},
@@ -2760,8 +2924,10 @@ const ShaderPopup = {
 
 	// Puts the lab's set back to the in game set, or the defaults if no room has given one yet.
 	reset() {
+		this.stopLabFade();
 		Draw.shaderLab = Object.assign({}, Draw.shaderRoomHas ? Draw.shaderRoom : SHADER_DEFAULTS);
 		this.keepLab();
+		this.keepSlotFromLab();
 		this.presetSelect.value = "";
 		shaderApply();
 		this.refresh();
@@ -2771,11 +2937,13 @@ const ShaderPopup = {
 	pickPreset() {
 		const v = this.presetSelect.value;
 		if (v === "") return;
+		this.stopLabFade();
 		const fromBrowser = v.startsWith(SHADER_PRESET_BROWSER_PREFIX);
 		const name = v.slice(2);
 		const preset = fromBrowser ? Draw.shaderPresetsBrowser[name] : Draw.shaderPresets[name];
 		Draw.shaderLab = shaderSettingsOver(SHADER_DEFAULTS, preset);
 		this.keepLab();
+		this.keepSlotFromLab();
 		shaderApply();
 		this.refresh();
 	},
@@ -2870,10 +3038,11 @@ const ShaderPopup = {
 			const v = Draw.shaderLab[row.key];
 			if (row.kind === "tick") c.input.checked = v;
 			else c.input.value = v;
-			if (row.kind === "slider") c.value.textContent = String(v);
+			if (row.kind === "slider") c.value.textContent = shaderDisplayValue(v, row.step);
 			if (row.dots) c.line.style.display = Draw.shaderLab.scan_dots ? "grid" : "none";
 			if (row.phosphor) c.line.style.display = Draw.shaderLab.phosphor_on ? "grid" : "none";
 		}
+		this.refreshSlots();
 		this.showSections();
 	},
 
@@ -2922,6 +3091,11 @@ const ShaderPopup = {
 			+ "#shader_popup .line button { padding: 0 2px; }\n"
 			+ "#shader_popup .buttonline { grid-template-columns: 120px auto; }\n"
 			+ "#shader_popup .buttonline button { margin-right: 3px; }\n"
+			+ "#shader_popup .slotrow { display: flex; align-items: center; column-gap: 4px; }\n"
+			+ "#shader_popup .slotlabel { display: inline-flex; align-items: center; column-gap: 2px; cursor: pointer; color: " + SHADER_POPUP_SHADOW_COLOR + "; }\n"
+			+ "#shader_popup .slotlabel.filled { color: " + SHADER_POPUP_EDGE_COLOR + "; }\n"
+			+ "#shader_popup input[type=radio] { margin: 0; accent-color: " + SHADER_POPUP_EDGE_COLOR + "; }\n"
+			+ "#shader_popup input[type=number] { width: 56px; font: inherit; color: " + SHADER_POPUP_VALUE_COLOR + "; background: " + SHADER_POPUP_BUTTON_BACK_COLOR + "; border: 2px solid " + SHADER_POPUP_EDGE_COLOR + "; padding: 0 3px; }\n"
 			+ "#shader_popup select { font: inherit; color: " + SHADER_POPUP_TEXT_COLOR + "; background: " + SHADER_POPUP_BUTTON_BACK_COLOR + ";"
 			+ " border: 2px solid " + SHADER_POPUP_EDGE_COLOR + "; width: 176px; }\n"
 			+ "#shader_popup .buttons { display: flex; justify-content: space-between; margin-top: 10px; column-gap: 4px; }\n"
@@ -2972,6 +3146,63 @@ const ShaderPopup = {
 		this.presetSelect = sel;
 		this.deleteButton = del;
 		this.fillPresets();
+
+		// five fade slots with radio buttons, a Paste button, and the fade duration in updates
+		this.loadSlots();
+		const slotLine = document.createElement("div");
+		slotLine.className = "line";
+		const slotTitle = document.createElement("span");
+		slotTitle.textContent = "fade slots";
+		const slotGroup = document.createElement("span");
+		slotGroup.className = "slotrow";
+		this.slotRadios = [];
+		this.slotLabels = [];
+		for (let i = 0; i < SHADER_SLOT_COUNT; i++) {
+			const lbl = document.createElement("label");
+			lbl.className = "slotlabel";
+			const radio = document.createElement("input");
+			radio.type = "radio";
+			radio.name = "shader_fade_slot";
+			radio.value = String(i);
+			radio.addEventListener("change", () => {
+				if (radio.checked) this.selectSlot(i);
+			});
+			lbl.appendChild(radio);
+			lbl.appendChild(document.createTextNode(String(i + 1)));
+			slotGroup.appendChild(lbl);
+			this.slotRadios.push(radio);
+			this.slotLabels.push(lbl);
+		}
+		const pasteBtn = document.createElement("button");
+		pasteBtn.textContent = "Paste";
+		pasteBtn.addEventListener("click", () => this.pasteSlot(pasteBtn));
+		slotLine.appendChild(slotTitle);
+		slotLine.appendChild(slotGroup);
+		slotLine.appendChild(pasteBtn);
+		el.appendChild(slotLine);
+
+		const timeLine = document.createElement("div");
+		timeLine.className = "line";
+		const timeLabel = document.createElement("span");
+		timeLabel.textContent = "fade updates";
+		const timeInput = document.createElement("input");
+		timeInput.type = "number";
+		timeInput.min = "0";
+		timeInput.max = "600";
+		timeInput.step = "1";
+		timeInput.value = String(this.slotTime);
+		timeInput.addEventListener("input", () => {
+			const n = parseInt(timeInput.value, 10);
+			if (!isNaN(n) && n >= 0) {
+				this.slotTime = n;
+				this.keepSlots();
+			}
+		});
+		timeLine.appendChild(timeLabel);
+		timeLine.appendChild(timeInput);
+		el.appendChild(timeLine);
+		this.slotTimeInput = timeInput;
+		this.refreshSlots();
 
 		let keptCollapsed = null;
 		try { keptCollapsed = JSON.parse(localStorage.getItem(SHADER_COLLAPSED_KEY)); } catch (e) { /* nothing kept */ }
@@ -3108,10 +3339,12 @@ Draw.cycleShaderOverride = function () {
 	if (!Draw.shaderOverride) {
 		Draw.shaderLab.screen_on = false;
 		ShaderPopup.keepLab();
+		ShaderPopup.keepSlotFromLab();
 		ShaderPopup.setOverride(true);
 	} else if (!Draw.shaderLab.screen_on) {
 		Draw.shaderLab.screen_on = true;
 		ShaderPopup.keepLab();
+		ShaderPopup.keepSlotFromLab();
 		shaderApply();
 	} else {
 		ShaderPopup.setOverride(false);
@@ -3154,6 +3387,12 @@ Draw.useRoomShaders = function (spec) {
 	try { browser = JSON.parse(localStorage.getItem(SHADER_PRESETS_KEY)); } catch (e) { /* nothing kept */ }
 	Draw.shaderPresetsBrowser = browser !== null && typeof browser === "object" ? browser : {};
 	Draw.shaderPresets = {};
+	Draw.shaderDefaults = SHADER_DEFAULTS;
+	Draw.shaderRoomNone = SHADER_ROOM_NONE;
+	Draw.shaderApply = shaderApply;
+	Draw.shaderSettingsOver = shaderSettingsOver;
+	Draw.shaderSetFrom = shaderSetFrom;
+	Draw.shaderResolvePreset = shaderPresetByName;
 	Draw.shaderRoom = Object.assign({}, SHADER_ROOM_NONE);
 	Draw.shaderRoomHas = false;
 	Draw.shader = Draw.shaderOverride ? Draw.shaderLab : Draw.shaderRoom;

@@ -7,7 +7,7 @@
 			"bd_sprite_i":553,
 			"size":2,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"town2rd",
 			"colheaderi":38
@@ -15,7 +15,7 @@
 		"swamp":{
 			"bd_sprite":"s_swamp_bd",
 			"bgcolor":"336600",
-			"folded":0,
+			"folded":1,
 			"bd_sprite_i":177,
 			"size":5,
 			"visible":0,
@@ -31,7 +31,7 @@
 			"bd_sprite_i":570,
 			"size":6,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"tem_vil",
 			"colheaderi":0
@@ -67,7 +67,7 @@
 			"bd_sprite_i":570,
 			"size":10,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"roads",
 			"colheaderi":23
@@ -79,7 +79,7 @@
 			"bd_sprite_i":778,
 			"size":5,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"farms",
 			"colheaderi":13
@@ -91,7 +91,7 @@
 			"bd_sprite_i":828,
 			"size":1,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":4,
 			"name":"town_e",
 			"colheaderi":40
@@ -115,7 +115,7 @@
 			"bd_sprite_i":828,
 			"size":5,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"town",
 			"colheaderi":33
@@ -123,7 +123,7 @@
 		"fields":{
 			"bd_sprite":"s_field_grass_bd",
 			"bgcolor":"",
-			"folded":1,
+			"folded":0,
 			"bd_sprite_i":553,
 			"size":6,
 			"visible":0,
@@ -149,7 +149,7 @@
 			"bd_sprite_i":967,
 			"size":7,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":1,
 			"name":"haunt_for",
 			"colheaderi":6
@@ -195,7 +195,7 @@
 			"folded":1,
 			"size":5,
 			"visible":0,
-			"pre_grp_vis":0,
+			"pre_grp_vis":1,
 			"type":3,
 			"name":"tem_house",
 			"colheaderi":18
@@ -225,12 +225,12 @@
 			"colheaderi":43
 		}
 	},
-	"camy":-150.58644,
-	"camw":633,
+	"camy":91.817136,
+	"camw":224,
 	"roomw":320,
 	"bd_color":"228844",
 	"roomh":180,
-	"camh":395.625,
+	"camh":140,
 	"grid_lock":0,
 	"layers":[
 		{
@@ -17068,7 +17068,7 @@
 			"group":"fields",
 			"wd":320,
 			"plx_y":0,
-			"visible":0,
+			"visible":1,
 			"spriteList":[],
 			"plx_x":0,
 			"name":"fields.bd"
@@ -17284,11 +17284,11 @@
 				"veloy": 0.00,
 				"st_per_sqp": 0.006
 				}«,
-				"x":-236,
-				"y_sc":15.5,
-				"x_sc":38.5,
+				"x":-244,
+				"y_sc":18.006134,
+				"x_sc":45.946807,
 				"isobj":"oSpriteField",
-				"y":131,
+				"y":129,
 				"spi":"sBlankGr",
 				"name":"see_bg_field_1"
 			},{
@@ -24891,7 +24891,7 @@
 		{
 			"group":"swamp",
 			"wd":320,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":1583,
 				"col":"225500",
@@ -26577,7 +26577,7 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"79",
+	"curlyri":"56",
 	"last_ob_flt":"solid",
 	"last_sp_flt":"block",
 	"autogen_boundry_layers":1,
@@ -26589,5 +26589,5 @@
 		]		
 	}«,
 	"obj_defs_file":"OutForMilk_obj_defs.dat",
-	"camx":1443
+	"camx":-307.659847
 }

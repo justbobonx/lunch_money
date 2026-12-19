@@ -60,6 +60,7 @@ function wsBlankData() {
 		looseItems: {},
 		inventories: {},
 		player: { items: [], held: WS_NONE_HELD, last: WS_NONE_HELD, status: null },
+		roomShaders: {},
 		uid: 0
 	};
 }
@@ -88,6 +89,12 @@ const WorldState = {
 			}
 		}
 		if (wsIsRecord(sv.player) && Array.isArray(sv.player.items)) d.player = sv.player;
+		if (wsIsRecord(sv.roomShaders)) {
+			for (const name of Object.keys(sv.roomShaders)) {
+				const rec = sv.roomShaders[name];
+				if (wsIsRecord(rec) && typeof rec.remember === "boolean" && wsIsRecord(rec.settings)) d.roomShaders[name] = rec;
+			}
+		}
 		if (typeof sv.uid === "number") d.uid = sv.uid;
 	},
 
@@ -101,6 +108,7 @@ const WorldState = {
 		sv.looseItems = d.looseItems;
 		sv.inventories = d.inventories;
 		sv.player = d.player;
+		sv.roomShaders = d.roomShaders;
 		sv.uid = d.uid;
 	},
 
@@ -119,6 +127,7 @@ const WorldState = {
 			game.gameState = {};
 			game.objState = {};
 			d.objects = {};
+			d.roomShaders = {};
 			d.player.status = null;
 		}
 	},
@@ -159,11 +168,27 @@ const WorldState = {
 
 	// ------------------------------------------------------------ taking the world's state
 
+	// Remembered shader settings for a room, saved with the room so returning or reloading restores them.
+	getRoomShader(roomName) {
+		return this.data.roomShaders[roomName];
+	},
+
+	setRoomShader(roomName, settings) {
+		const copy = wsPlainCopy(settings, 0);
+		if (copy === undefined) return;
+		this.data.roomShaders[roomName] = { remember: true, settings: copy };
+	},
+
+	clearRoomShader(roomName) {
+		delete this.data.roomShaders[roomName];
+	},
+
 	// Brings the store up to date from every object alive in the world, in every room built so far.
 	// What is not alive, such as the rooms not built yet, is left as the store has it.
 	capture() {
 		const d = this.data;
 		d.uid = Math.max(d.uid, game.curuid);
+		if (game.shaders !== undefined) game.shaders.captureCurrentRoom();
 
 		// the names of items held right now, in the player's inventory and every holder's
 		const liveHeld = new Set();

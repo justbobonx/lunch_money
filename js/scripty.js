@@ -460,6 +460,70 @@ const ScriptOps = {
 		this.nexta = true;
 	},
 
+	// ------------------------------------------------------------ shaders
+
+	// changes one room shader setting by name
+	shader_set(ca) {
+		game.shaders.set(ca[1], ca[2]);
+		this.nexta = true;
+	},
+
+	// changes several room shader settings at once from a set of values or a preset name
+	shader_apply(ca) {
+		game.shaders.apply(ca[1]);
+		this.nexta = true;
+	},
+
+	// switches the room's shaders to a named preset
+	shader_preset(ca) {
+		game.shaders.preset(ca[1]);
+		this.nexta = true;
+	},
+
+	// eases one room shader setting to a new value over a number of updates, with optional easing
+	// name and optional wait flag so the script holds until the fade finishes
+	shader_fade(ca) {
+		let ease = undefined;
+		let wait = false;
+		if (ca.length > 4) {
+			if (typeof ca[4] === "boolean") wait = ca[4];
+			else if (typeof ca[4] === "string") ease = ca[4];
+		}
+		if (ca.length > 5) wait = !!ca[5];
+		let done = false;
+		const fader = game.shaders.fade(ca[1], ca[2], ca[3], ease, wait ? () => {
+			done = true;
+			if (!this.destroyed) this.unpause();
+		} : undefined);
+		if (wait && fader !== null && !done && !fader.destroyed) this.pause();
+		else this.nexta = true;
+	},
+
+	// eases the room's shaders toward a preset name or a set of values over a number of updates,
+	// with optional easing name and optional wait flag
+	shader_fade_to(ca) {
+		let ease = undefined;
+		let wait = false;
+		if (ca.length > 3) {
+			if (typeof ca[3] === "boolean") wait = ca[3];
+			else if (typeof ca[3] === "string") ease = ca[3];
+		}
+		if (ca.length > 4) wait = !!ca[4];
+		let done = false;
+		const fader = game.shaders.fadeTo(ca[1], ca[2], ease, wait ? () => {
+			done = true;
+			if (!this.destroyed) this.unpause();
+		} : undefined);
+		if (wait && fader !== null && !done && !fader.destroyed) this.pause();
+		else this.nexta = true;
+	},
+
+	// turns the current room's remember flag on or off so returning to it restores its current look
+	shader_remember(ca) {
+		game.shaders.remember(ca.length > 1 ? !!ca[1] : true);
+		this.nexta = true;
+	},
+
 	// ------------------------------------------------------------ camera
 
 	// follows someone over a time, pans to a spot over a time, or stays where it is

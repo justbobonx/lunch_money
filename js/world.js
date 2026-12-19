@@ -227,6 +227,9 @@ class World {
 		this.last_cp = null;
 		// none to start, as in the original
 		this.weather = new Weather();
+		// the engine's shader controller, registered under its own name so scripts can reach it
+		this.shaders = new Shaders();
+		this.allObjects[SHADERS_OBJECT_NAME] = this.shaders;
 	}
 
 	// ------------------------------------------------------------ files
@@ -545,6 +548,7 @@ class World {
 		try {
 			for (const name of Object.keys(this.allObjects)) {
 				const obj = this.allObjects[name];
+				if (obj === this.shaders) continue;
 				if (obj instanceof oBaseObject) obj.destroy();
 				else this.forgetObject(obj);
 			}
@@ -555,6 +559,7 @@ class World {
 		rebuildCollisionGrid(this);
 		this.carryOver.length = 0;
 		this.allObjects = Object.create(null);
+		this.allObjects[SHADERS_OBJECT_NAME] = this.shaders;
 		this.obj_groups = Object.create(null);
 		this.object_defs = {};
 		this.cur_areas_inview.length = 0;
@@ -643,6 +648,7 @@ class World {
 	lookupInst(v, self) {
 		if (v === "main") return this.guy;
 		if (v === "self" || v === "actor") return self;
+		if (v === SHADERS_OBJECT_NAME) return this.shaders;
 		if (typeof v === "string") return this.allObjects[v];
 		return v;
 	}
@@ -1295,6 +1301,7 @@ class World {
 		Sound.roomChanged();
 		if (typeof rmi === "string") rmi = this.roombyname[rmi];
 		if (this.curroom) {
+			this.shaders.onRoomLeave();
 			this.curroom.lastlyr = this.guy.mylayer;
 			this.curroom.lastx = this.guy.x;
 			this.curroom.lasty = this.guy.y;
@@ -1319,8 +1326,8 @@ class World {
 			this.reviveGuy();
 		}
 
-		// the room's shader set takes over on every entry
-		if (Draw.useRoomShaders !== undefined) Draw.useRoomShaders(this.curroom.shaders);
+		// the room's remembered shader set or its own setup takes over on every entry
+		this.shaders.onRoomEnter(this.curroom);
 
 		this.weather.set_weather(WEATHER_NONE);
 		this.spotOn = false;

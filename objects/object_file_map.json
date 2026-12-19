@@ -18,6 +18,7 @@
 		"oObjDropper.js",
 		"oObjSpawner.js",
 		"oRedButton.js",
+		"oShaderFader.js",
 		"oSolidGrMov.js",
 		"oSpotlight.js",
 		"oSpriteField.js",
