@@ -2459,6 +2459,8 @@ const SHADER_COLLAPSED_KEY = "lunch_money_shader_collapsed";
 // where the lab's fade slots and fade duration are kept in the browser
 const SHADER_SLOTS_KEY = "lunch_money_shader_slots";
 const SHADER_SLOT_COUNT = 5;
+// slot index used when the room shader itself is active (slot 0)
+const SHADER_SLOT_ROOM = -1;
 const SHADER_SLOT_DEFAULT_TIME = 60;
 // whether the screen effects are on, for the lab's set and for a room that gives a set; a room that
 // gives none has them off
@@ -2761,11 +2763,16 @@ const ShaderPopup = {
 	deleteButton: null,
 	// five stored fade slots, the chosen slot index, and the fade duration in updates
 	slots: [],
+	// hidden slot 0 snapshot of the room shader settings captured when leaving the room for a lab slot
+	roomSlot: null,
 	slotIndex: 0,
 	slotTime: SHADER_SLOT_DEFAULT_TIME,
+	roomRadio: null,
+	roomLabel: null,
 	slotRadios: [],
 	slotLabels: [],
 	slotTimeInput: null,
+	fadingToRoom: false,
 	// the player's and the menus' controls as they were before the popup went up
 	conwasoff: false,
 	uiconwasoff: false,
@@ -2807,12 +2814,19 @@ const ShaderPopup = {
 	// Saves the lab's settings into the slot that is selected, since that slot is the one being edited.
 	keepSlotFromLab() {
 		if (this.slots.length !== SHADER_SLOT_COUNT) this.loadSlots();
+		if (this.slotIndex < 0 || this.slotIndex >= SHADER_SLOT_COUNT) return;
 		this.slots[this.slotIndex] = Object.assign({}, Draw.shaderLab);
 		this.keepSlots();
 	},
 
 	stopLabFade() {
+		this.fadingToRoom = false;
 		if (typeof game !== "undefined" && game.shaders !== undefined) game.shaders.stopLabFades();
+	},
+
+	// Current room shader settings, falling back to the defaults when no room has set any.
+	roomSnapshot() {
+		return Object.assign({}, Draw.shaderRoomHas ? Draw.shaderRoom : SHADER_DEFAULTS);
 	},
 
 	// Reads the five fade slots and fade time kept in the browser.
@@ -2834,7 +2848,7 @@ const ShaderPopup = {
 			}
 		}
 		// the selected slot is the one being edited, so it starts with the lab's settings if it has none
-		if (this.slots[this.slotIndex] === null) this.slots[this.slotIndex] = Object.assign({}, Draw.shaderLab);
+		if (this.slotIndex >= 0 && this.slots[this.slotIndex] === null) this.slots[this.slotIndex] = Object.assign({}, Draw.shaderLab);
 	},
 
 	// Keeps the five fade slots, active slot, and fade duration in the browser.
@@ -2848,10 +2862,55 @@ const ShaderPopup = {
 		} catch (e) { /* nothing kept */ }
 	},
 
-	// Chooses a slot radio button. A slot that has been used fades the lab's settings to its saved
-	// settings. A slot that has not been used takes a copy of the current lab settings, so the
-	// picture stays as it is. The slot being left keeps the settings last edited in it.
+	// Handles keys 0 to 5: 0 fades back to the room shader, 1 to 5 pick lab slots 1 to 5.
+	pickSlotKey(slotNum) {
+		if (slotNum === 0) {
+			this.selectRoomSlot();
+			return;
+		}
+		const idx = slotNum - 1;
+		if (idx >= 0 && idx < SHADER_SLOT_COUNT) this.selectSlot(idx);
+	},
+
+	// Chooses slot 0 (Room): fades from the current lab settings back to the room shader and turns
+	// the lab override off once the fade finishes.
+	selectRoomSlot() {
+		if (this.slots.length !== SHADER_SLOT_COUNT) this.loadSlots();
+		this.slotIndex = SHADER_SLOT_ROOM;
+		if (!Draw.shaderOverride) {
+			this.fadingToRoom = false;
+			this.refreshSlots();
+			return;
+		}
+		const target = this.roomSnapshot();
+		this.roomSlot = Object.assign({}, target);
+		this.stopLabFade();
+		if (this.slotTime <= 0 || typeof game === "undefined" || game.shaders === undefined) {
+			this.setOverride(false);
+			this.refreshSlots();
+			return;
+		}
+		this.fadingToRoom = true;
+		game.shaders.fadeLab(target, this.slotTime, undefined, () => {
+			if (!this.fadingToRoom) return;
+			this.fadingToRoom = false;
+			this.setOverride(false);
+		});
+		this.refreshSlots();
+	},
+
+	// Chooses a slot radio button (1 to 5). If the lab override is off, snapshots the room shader
+	// into the hidden slot 0, turns override on, and fades from that room snapshot to the slot.
+	// A slot that has not been used takes a copy of the current lab settings so the picture stays.
 	selectSlot(index) {
+		if (this.slots.length !== SHADER_SLOT_COUNT) this.loadSlots();
+		this.fadingToRoom = false;
+		if (!Draw.shaderOverride) {
+			const snap = this.roomSnapshot();
+			this.roomSlot = Object.assign({}, snap);
+			Draw.shaderLab = Object.assign({}, snap);
+			this.setOverride(true);
+		}
 		this.slotIndex = index;
 		const target = this.slots[index];
 		if (target === null) {
@@ -2883,8 +2942,13 @@ const ShaderPopup = {
 	},
 
 	refreshSlots() {
+		const onRoom = !Draw.shaderOverride || this.slotIndex === SHADER_SLOT_ROOM;
+		if (this.roomRadio !== null) {
+			this.roomRadio.checked = onRoom;
+			this.roomLabel.className = "slotlabel filled";
+		}
 		for (let i = 0; i < this.slotRadios.length; i++) {
-			this.slotRadios[i].checked = i === this.slotIndex;
+			this.slotRadios[i].checked = !onRoom && i === this.slotIndex;
 			this.slotLabels[i].className = this.slots[i] !== null ? "slotlabel filled" : "slotlabel";
 		}
 		if (this.slotTimeInput !== null && document.activeElement !== this.slotTimeInput) {
@@ -2916,6 +2980,7 @@ const ShaderPopup = {
 	},
 
 	setOverride(on) {
+		if (!on) this.stopLabFade();
 		Draw.shaderOverride = on;
 		try { localStorage.setItem(SHADER_OVERRIDE_KEY, on ? "1" : "0"); } catch (e) { /* nothing kept */ }
 		shaderApply();
@@ -3155,6 +3220,21 @@ const ShaderPopup = {
 		slotTitle.textContent = "fade slots";
 		const slotGroup = document.createElement("span");
 		slotGroup.className = "slotrow";
+		const roomLbl = document.createElement("label");
+		roomLbl.className = "slotlabel filled";
+		roomLbl.title = "Room shader";
+		const roomRadio = document.createElement("input");
+		roomRadio.type = "radio";
+		roomRadio.name = "shader_fade_slot";
+		roomRadio.value = "room";
+		roomRadio.addEventListener("change", () => {
+			if (roomRadio.checked) this.selectRoomSlot();
+		});
+		roomLbl.appendChild(roomRadio);
+		roomLbl.appendChild(document.createTextNode("0"));
+		slotGroup.appendChild(roomLbl);
+		this.roomRadio = roomRadio;
+		this.roomLabel = roomLbl;
 		this.slotRadios = [];
 		this.slotLabels = [];
 		for (let i = 0; i < SHADER_SLOT_COUNT; i++) {

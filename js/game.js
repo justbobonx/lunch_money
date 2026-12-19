@@ -72,6 +72,8 @@ const DEBUG_CAM_ZOOM_LEVELS = [0.25, 1 / 3, 0.5, 2 / 3, 0.75, 1, 1.5, 2, 3, 4];
 const DEBUG_CAM_ZOOM_FRAMES = 30;
 const DEBUG_KEY_CANVAS_ZOOM_OUT = "Comma";
 const DEBUG_KEY_CANVAS_ZOOM_IN = "Period";
+// Digit keys 0 to 5 switch the shader lab fade slots, with 0 returning to the room shader.
+const DEBUG_KEY_SHADER_SLOTS = ["Digit0", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"];
 // The canvas zoom levels, how many times larger the game frame is shown, starting at the first:
 // from one to ten in half steps.
 const DEBUG_CANVAS_ZOOM_LEVELS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -420,6 +422,14 @@ const DEBUG_KEYS = [
 		act: () => {}
 	},
 	{
+		codes: DEBUG_KEY_SHADER_SLOTS, ctrl: false, shift: false, alt: false, skipInField: true,
+		keys: "0-5", label: "shader slot (0 room)",
+		act: (code) => {
+			const slot = DEBUG_KEY_SHADER_SLOTS.indexOf(code);
+			if (slot >= 0 && typeof ShaderPopup !== "undefined") ShaderPopup.pickSlotKey(slot);
+		}
+	},
+	{
 		codes: [DEBUG_KEY_HELP], ctrl: false, keys: "Backspace", label: "this help",
 		act: () => { Debug.helpOpen = !Debug.helpOpen; }
 	}
@@ -486,6 +496,7 @@ const Debug = {
 				&& (k.shift === undefined || k.shift === e.shiftKey)
 				&& (k.alt === undefined || k.alt === e.altKey));
 			if (d === undefined) return;
+			if (d.skipInField && e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
 			e.preventDefault();
 			e.stopImmediatePropagation();
 			// a key the game already saw go down keeps its release, so it is not left stuck down
