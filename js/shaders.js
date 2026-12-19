@@ -431,56 +431,9 @@ const SHADER_SLOT_DEFAULT_TIME = 60;
 // whether the screen effects are on, for the lab's set and for a room that gives a set; a room that
 // gives none has them off
 const SCREEN_ON = true;
-const SHADER_DEFAULTS = {
-	screen_on: SCREEN_ON,
-	tint_on: TINT_ON,
-	tint_lum_r: TINT_LUM_R,
-	tint_lum_g: TINT_LUM_G,
-	tint_lum_b: TINT_LUM_B,
-	tint_color: TINT_COLOR,
-	tint_gain: TINT_GAIN,
-	tint_shadow_color: TINT_SHADOW_COLOR,
-	tint_shadow_gain: TINT_SHADOW_GAIN,
-	tint_shadow_amount: TINT_SHADOW_AMOUNT,
-	tint_mid_color: TINT_MID_COLOR,
-	tint_mid_gain: TINT_MID_GAIN,
-	tint_mid_amount: TINT_MID_AMOUNT,
-	tint_high_color: TINT_HIGH_COLOR,
-	tint_high_gain: TINT_HIGH_GAIN,
-	tint_high_amount: TINT_HIGH_AMOUNT,
-	tint_mid_pos: TINT_MID_POS,
-	tint_steps: TINT_STEPS,
-	tint_edge: TINT_EDGE,
-	tint_edge_width: TINT_EDGE_WIDTH,
-	tint_brightness: TINT_BRIGHTNESS,
-	tint_mix: TINT_MIX,
-	tint_keep_colors: TINT_KEEP_COLORS,
-	scanline_on: SCANLINE_ON,
-	scan_gap_color: CRT_SCAN_GAP_COLOR,
-	scan_ratio: CRT_SCAN_RATIO,
-	scan_depth: CRT_SCAN_DEPTH,
-	scan_dots: CRT_SCAN_DOTS,
-	scan_ratio_x: CRT_SCAN_RATIO_X,
-	scan_depth_x: CRT_SCAN_DEPTH_X,
-	scan_bleed: CRT_SCAN_BLEED,
-	scan_bleed_light: CRT_SCAN_BLEED_LIGHT,
-	scan_bleed_dark: CRT_SCAN_BLEED_DARK,
-	scan_streak_length: CRT_SCAN_STREAK_LENGTH,
-	scan_streak_brightness: CRT_SCAN_STREAK_BRIGHTNESS,
-	phosphor_on: CRT_PHOSPHOR_ON,
-	phosphor_gpp: CRT_PHOSPHOR_GPP,
-	phosphor_low: CRT_PHOSPHOR_LOW,
-	phosphor_boost: CRT_PHOSPHOR_BOOST,
-	outline_width: OUTLINE_WIDTH,
-	outline_solid: OUTLINE_SOLID,
-	inview_speed: INVIEW_PULSE_SPEED,
-	inview_alpha: INVIEW_ALPHA,
-	inview_pulse: INVIEW_PULSE,
-	inview_pickup_color: INVIEW_PICKUP_COLOR,
-	inview_acton_color: INVIEW_ACTON_COLOR
-};
+let SHADER_DEFAULTS;
 // the in game set before any room has given one: the defaults with the screen effects off
-const SHADER_ROOM_NONE = Object.assign({}, SHADER_DEFAULTS, { screen_on: false });
+let SHADER_ROOM_NONE;
 
 // Quick settings for the tint filter. Each one sets the tint filter's values, like a synth patch,
 // and turns the tint filter on.
@@ -723,6 +676,56 @@ let ShaderPopup;
 // Only the WebGL renderer has a graphics card to run the shaders on, so the lab and the shader
 // settings are only set up for it; the keys and scripts that look for them find nothing in the 2D fallback.
 if (Draw.gl !== undefined) {
+	SHADER_DEFAULTS = {
+		screen_on: SCREEN_ON,
+		tint_on: TINT_ON,
+		tint_lum_r: TINT_LUM_R,
+		tint_lum_g: TINT_LUM_G,
+		tint_lum_b: TINT_LUM_B,
+		tint_color: TINT_COLOR,
+		tint_gain: TINT_GAIN,
+		tint_shadow_color: TINT_SHADOW_COLOR,
+		tint_shadow_gain: TINT_SHADOW_GAIN,
+		tint_shadow_amount: TINT_SHADOW_AMOUNT,
+		tint_mid_color: TINT_MID_COLOR,
+		tint_mid_gain: TINT_MID_GAIN,
+		tint_mid_amount: TINT_MID_AMOUNT,
+		tint_high_color: TINT_HIGH_COLOR,
+		tint_high_gain: TINT_HIGH_GAIN,
+		tint_high_amount: TINT_HIGH_AMOUNT,
+		tint_mid_pos: TINT_MID_POS,
+		tint_steps: TINT_STEPS,
+		tint_edge: TINT_EDGE,
+		tint_edge_width: TINT_EDGE_WIDTH,
+		tint_brightness: TINT_BRIGHTNESS,
+		tint_mix: TINT_MIX,
+		tint_keep_colors: TINT_KEEP_COLORS,
+		scanline_on: SCANLINE_ON,
+		scan_gap_color: CRT_SCAN_GAP_COLOR,
+		scan_ratio: CRT_SCAN_RATIO,
+		scan_depth: CRT_SCAN_DEPTH,
+		scan_dots: CRT_SCAN_DOTS,
+		scan_ratio_x: CRT_SCAN_RATIO_X,
+		scan_depth_x: CRT_SCAN_DEPTH_X,
+		scan_bleed: CRT_SCAN_BLEED,
+		scan_bleed_light: CRT_SCAN_BLEED_LIGHT,
+		scan_bleed_dark: CRT_SCAN_BLEED_DARK,
+		scan_streak_length: CRT_SCAN_STREAK_LENGTH,
+		scan_streak_brightness: CRT_SCAN_STREAK_BRIGHTNESS,
+		phosphor_on: CRT_PHOSPHOR_ON,
+		phosphor_gpp: CRT_PHOSPHOR_GPP,
+		phosphor_low: CRT_PHOSPHOR_LOW,
+		phosphor_boost: CRT_PHOSPHOR_BOOST,
+		outline_width: OUTLINE_WIDTH,
+		outline_solid: OUTLINE_SOLID,
+		inview_speed: INVIEW_PULSE_SPEED,
+		inview_alpha: INVIEW_ALPHA,
+		inview_pulse: INVIEW_PULSE,
+		inview_pickup_color: INVIEW_PICKUP_COLOR,
+		inview_acton_color: INVIEW_ACTON_COLOR
+	};
+	// the in game set before any room has given one: the defaults with the screen effects off
+	SHADER_ROOM_NONE = Object.assign({}, SHADER_DEFAULTS, { screen_on: false });
 	ShaderPopup = {
 		open: false,
 		el: null,
