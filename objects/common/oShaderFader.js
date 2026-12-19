@@ -1,88 +1,196 @@
-// Eases one or many shader settings together toward target values over a number of updates,
-// using the shared easer. Numbers ease smoothly, hex colours blend through hue, saturation and lightness, and
-// on/off switches turn on at the start of the fade and off at the end so effects fade in and
-// out instead of popping. Runs on either the room's shader set or the shader lab's own set.
+// Eases the room's or the shader lab's shader list toward a target setup over a number of updates,
+// using the shared easer. Numbers ease smoothly, hex colours blend through hue, saturation and
+// lightness, and switches flip at the start of the fade. A shader that is added or turned on enters
+// dry and fades its wet amount up to its target; a shader that is removed or turned off stays in
+// while its wet amount fades down to dry, then drops or turns off at the end.
 
 class oShaderFader extends oBaseObject {
 	constructor() {
 		super();
 		this.visible = false;
 		this.targetMode = SHADER_TARGET_ROOM;
-		this.goals = null;
+		this.goal = null;
 		this.time = 0;
 		this.ease = EASE_DEFAULT;
 		this.onDone = null;
 		this.easer = null;
-		// entries to animate: { key, kind, start, end }
-		this.entries = [];
-		// boolean keys that turn off only once the fade finishes
-		this.endOffKeys = [];
+		this.live = null;
+		// top-level numeric and colour values to animate: { key, kind, start, end }
+		this.topEntries = [];
+		// per-shader animations into the live shader list: { entry, mix, params }
+		this.shaderAnims = [];
 		this.finished = false;
 	}
 
-	// The live shader set this fader writes to.
+	// The live shader setup this fader reads from.
 	targetSet() {
 		if (Draw.shaderDefaults === undefined) return null;
 		return this.targetMode === SHADER_TARGET_LAB ? Draw.shaderLab : Draw.shaderRoom;
 	}
 
+	// Replaces the live shader setup this fader owns.
+	writeTarget(cfg) {
+		if (this.targetMode === SHADER_TARGET_LAB) Draw.shaderLab = cfg;
+		else Draw.shaderRoom = cfg;
+	}
+
 	init() {
 		super.init();
 		const set = this.targetSet();
-		if (set === null || this.goals === null || typeof this.goals !== "object") {
+		if (set === null || this.goal === null || typeof this.goal !== "object") {
 			this.finish(false);
 			return;
 		}
 
 		// zero or negative updates applies the whole target immediately
 		if (this.time <= 0) {
-			for (const key of Object.keys(this.goals)) {
-				if (Draw.shaderDefaults[key] === undefined) continue;
-				if (typeof this.goals[key] !== typeof Draw.shaderDefaults[key]) continue;
-				set[key] = this.goals[key];
-			}
+			this.writeTarget(shaderCloneConfig(this.goal));
 			this.pushToRenderer(true);
 			this.finish(false);
 			return;
 		}
 
-		let changedNow = false;
-		for (const key of Object.keys(this.goals)) {
-			if (Draw.shaderDefaults[key] === undefined) continue;
-			const end = this.goals[key];
-			const start = set[key];
-			if (typeof end !== typeof Draw.shaderDefaults[key]) continue;
-			if (start === end) continue;
-			if (typeof end === "boolean") {
-				// turning on switches right away so the effect is visible as it fades in;
-				// turning off waits for the end so the effect fades out first
-				if (end) {
-					set[key] = true;
-					changedNow = true;
-				} else {
-					this.endOffKeys.push(key);
-				}
-			} else if (typeof end === "number") {
-				this.entries.push({ key: key, kind: "number", start: start, end: end });
-			} else if (typeof end === "string") {
-				this.entries.push({ key: key, kind: "color", start: start, end: end });
+		const start = shaderCloneConfig(set);
+		const goal = shaderCloneConfig(this.goal);
+		const live = shaderCloneConfig(start);
+		live.shaders = [];
+
+		// top-level non-stack settings (outline and interact pulse)
+		for (const key of Object.keys(Draw.shaderDefaults)) {
+			if (key === "screen_on" || key === "shaders") continue;
+			const sVal = start[key];
+			const gVal = goal[key];
+			if (sVal === gVal) continue;
+			if (typeof gVal === "boolean") {
+				live[key] = gVal;
+			} else if (typeof gVal === "number") {
+				this.topEntries.push({ key: key, kind: "number", start: sVal, end: gVal });
+			} else if (typeof gVal === "string") {
+				this.topEntries.push({ key: key, kind: "color", start: sVal, end: gVal });
 			}
 		}
 
-		if (changedNow) this.pushToRenderer(false);
-		if (this.entries.length === 0 && this.endOffKeys.length === 0) {
+		const startOn = !!start.screen_on;
+		const goalOn = !!goal.screen_on;
+		live.screen_on = startOn || goalOn;
+
+		// map start and goal shaders by id
+		const startById = {};
+		for (let i = 0; i < start.shaders.length; i++) {
+			startById[start.shaders[i].id] = { entry: start.shaders[i], index: i };
+		}
+		const goalById = {};
+		for (let i = 0; i < goal.shaders.length; i++) {
+			goalById[goal.shaders[i].id] = goal.shaders[i];
+		}
+
+		// active start-only shaders that will fade to dry and drop at the end
+		const startOnly = [];
+		for (let i = 0; i < start.shaders.length; i++) {
+			const s = start.shaders[i];
+			if (goalById[s.id] !== undefined) continue;
+			if (startOn && s.on && s.mix > 0) startOnly.push({ entry: s, index: i, emitted: false });
+		}
+
+		const emitPair = (s, g) => {
+			const sActive = !!(startOn && s && s.on && s.mix > 0);
+			const gActive = !!(goalOn && g && g.on && g.mix > 0);
+
+			if (sActive && gActive && s.type === g.type) {
+				const liveEntry = shaderCloneEntry(s);
+				const def = SHADER_TYPES[g.type];
+				const paramAnims = [];
+				if (def !== undefined) {
+					for (const k of Object.keys(def.defaults)) {
+						const sv = s.params[k];
+						const gv = g.params[k];
+						if (sv === gv) continue;
+						if (typeof gv === "boolean") {
+							// switches change at the start of the fade
+							liveEntry.params[k] = gv;
+						} else if (typeof gv === "number") {
+							paramAnims.push({ key: k, kind: "number", start: sv, end: gv });
+						} else if (typeof gv === "string") {
+							paramAnims.push({ key: k, kind: "color", start: sv, end: gv });
+						}
+					}
+				}
+				const mixAnim = s.mix !== g.mix ? { start: s.mix, end: g.mix } : null;
+				live.shaders.push(liveEntry);
+				if (mixAnim !== null || paramAnims.length > 0) {
+					this.shaderAnims.push({ entry: liveEntry, mix: mixAnim, params: paramAnims });
+				}
+				return;
+			}
+
+			if (sActive && gActive && s.type !== g.type) {
+				// same id replaced with another shader kind: fade the old one dry and the new one wet
+				const outEntry = shaderCloneEntry(s);
+				outEntry.on = true;
+				live.shaders.push(outEntry);
+				this.shaderAnims.push({ entry: outEntry, mix: { start: s.mix, end: 0 }, params: [] });
+
+				const inEntry = shaderCloneEntry(g);
+				inEntry.on = true;
+				inEntry.mix = 0;
+				live.shaders.push(inEntry);
+				this.shaderAnims.push({ entry: inEntry, mix: { start: 0, end: g.mix }, params: [] });
+				return;
+			}
+
+			if (!sActive && gActive) {
+				const inEntry = shaderCloneEntry(g);
+				inEntry.on = true;
+				inEntry.mix = 0;
+				live.shaders.push(inEntry);
+				this.shaderAnims.push({ entry: inEntry, mix: { start: 0, end: g.mix }, params: [] });
+				return;
+			}
+
+			if (sActive && !gActive) {
+				const outEntry = shaderCloneEntry(s);
+				outEntry.on = true;
+				live.shaders.push(outEntry);
+				this.shaderAnims.push({ entry: outEntry, mix: { start: s.mix, end: 0 }, params: [] });
+				return;
+			}
+
+			if (g !== null) live.shaders.push(shaderCloneEntry(g));
+		};
+
+		// preserve goal order and insert fading-out start-only shaders before the next shared shader
+		for (const g of goal.shaders) {
+			const shared = startById[g.id];
+			if (shared !== undefined) {
+				for (const item of startOnly) {
+					if (!item.emitted && item.index < shared.index) {
+						item.emitted = true;
+						emitPair(item.entry, null);
+					}
+				}
+				emitPair(shared.entry, g);
+			} else {
+				emitPair(null, g);
+			}
+		}
+		for (const item of startOnly) {
+			if (!item.emitted) {
+				item.emitted = true;
+				emitPair(item.entry, null);
+			}
+		}
+
+		if (this.topEntries.length === 0 && this.shaderAnims.length === 0) {
+			this.writeTarget(goal);
+			this.pushToRenderer(true);
 			this.finish(false);
 			return;
 		}
-		this.easer = new Easer(this.time, this.ease);
-	}
 
-	// Removes keys that a newer fade has taken over, ending early if nothing is left to fade.
-	dropKeys(keys) {
-		if (this.destroyed || this.finished) return;
-		this.entries = this.entries.filter((e) => !keys.includes(e.key));
-		this.endOffKeys = this.endOffKeys.filter((k) => !keys.includes(k));
-		if (this.entries.length === 0 && this.endOffKeys.length === 0) this.finish(false);
+		this.live = live;
+		this.writeTarget(live);
+		this.pushToRenderer(false);
+		this.easer = new Easer(this.time, this.ease);
 	}
 
 	// Stops the fade where it is, still unblocking any script that was waiting on it.
@@ -114,27 +222,37 @@ class oShaderFader extends oBaseObject {
 
 	update() {
 		if (this.finished || this.easer === null) return;
-		const set = this.targetSet();
-		if (set === null) {
+		if (this.targetSet() === null) {
 			this.finish(false);
 			return;
 		}
 
 		const p = this.easer.step();
 		const done = this.easer.done;
-		for (const entry of this.entries) {
-			if (done) {
-				set[entry.key] = entry.end;
-			} else if (entry.kind === "number") {
-				set[entry.key] = entry.start + (entry.end - entry.start) * p;
-			} else {
-				set[entry.key] = Easer.color(entry.start, entry.end, p);
+		if (done) {
+			this.writeTarget(shaderCloneConfig(this.goal));
+			this.pushToRenderer(true);
+			this.finish(true);
+			return;
+		}
+
+		const live = this.live;
+		for (const item of this.topEntries) {
+			if (item.kind === "number") live[item.key] = item.start + (item.end - item.start) * p;
+			else live[item.key] = Easer.color(item.start, item.end, p);
+		}
+		for (const anim of this.shaderAnims) {
+			if (anim.mix !== null) {
+				anim.entry.mix = anim.mix.start + (anim.mix.end - anim.mix.start) * p;
+			}
+			for (const param of anim.params) {
+				if (param.kind === "number") {
+					anim.entry.params[param.key] = param.start + (param.end - param.start) * p;
+				} else {
+					anim.entry.params[param.key] = Easer.color(param.start, param.end, p);
+				}
 			}
 		}
-		if (done) {
-			for (const key of this.endOffKeys) set[key] = false;
-		}
-		this.pushToRenderer(done);
-		if (done) this.finish(true);
+		this.pushToRenderer(false);
 	}
 }

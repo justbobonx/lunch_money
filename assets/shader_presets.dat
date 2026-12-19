@@ -1,9 +1,12 @@
 {
 	"crt_default": {
-		"screen_on": true
+		"shaders": [
+			{ "id": "crt 1", "type": "crt" }
+		]
 	},
 	"crt_heavy": {
-		"scan_depth": 80,
-		"scan_bleed": 120
+		"shaders": [
+			{ "id": "crt 1", "type": "crt", "params": { "depth": 80, "bleed": 120 } }
+		]
 	}
 }

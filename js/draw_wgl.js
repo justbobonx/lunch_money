@@ -378,10 +378,7 @@ const Draw = {
 	batchProgram: null,
 	batchSize: null,
 	batchSolid: null,
-	tintProgram: null,
-	tintAt: null,
-	crtProgram: null,
-	crtAt: null,
+	shaderPrograms: {},
 	blitProgram: null,
 	blitAt: null,
 	// the corner layout for pictures, an empty one for the last pass, and the corner store
@@ -525,15 +522,9 @@ const Draw = {
 		gl.useProgram(this.batchProgram);
 		this.batchSolid = gl.getUniformLocation(this.batchProgram, "uSolid");
 		gl.uniform1f(this.batchSolid, this.shader.outline_solid);
-		this.tintProgram = this.program(PRESENT_VERTEX_SHADER, TINT_FRAGMENT_SHADER, []);
-		this.tintAt = {};
-		for (const name of ["uTintLum", "uTintColor", "uTintGain", "uTintShadow", "uTintShadowGain", "uTintShadowAmount", "uTintMid", "uTintMidGain", "uTintMidAmount", "uTintHigh", "uTintHighGain", "uTintHighAmount", "uTintMidPos", "uTintSteps", "uTintEdge", "uTintEdgeWidth", "uTintBrightness", "uTintMix", "uTintKeep"]) {
-			this.tintAt[name] = gl.getUniformLocation(this.tintProgram, name);
-		}
-		this.crtProgram = this.program(PRESENT_VERTEX_SHADER, CRT_FRAGMENT_SHADER, []);
-		this.crtAt = {};
-		for (const name of ["uRow", "uCol", "uSceneScale", "uWidth", "uHeight", "uRatio", "uDepth", "uDots", "uRatioX", "uDepthX", "uBleed", "uBleedLight", "uBleedDark", "uStreakLength", "uStreakBrightness", "uGapColor", "uPhosphor", "uGpp", "uPhosphorLow", "uBoost"]) {
-			this.crtAt[name] = gl.getUniformLocation(this.crtProgram, name);
+		this.shaderPrograms = {};
+		if (typeof SHADER_TYPES !== "undefined") {
+			for (const type of Object.keys(SHADER_TYPES)) this.shaderProgramFor(type);
 		}
 		this.blitProgram = this.program(PRESENT_VERTEX_SHADER, BLIT_FRAGMENT_SHADER, []);
 		this.blitAt = {};
@@ -826,108 +817,76 @@ const Draw = {
 		this.quad(t, 0, 0, t.width, t.height, dx, dy, dw, dh, OPAQUE_WHITE, MODE_PICTURE, blend);
 	},
 
-	// The room's offscreen frame onto the page. The tint and colouring runs when the overall switch
-	// and its own switch are on, then the old screen look when asked, each at the whole multiple the
-	// room was drawn at, writing into the next in between picture. What comes out last is shrunk
-	// onto the page. What is drawn over the room goes into the other offscreen frame after this.
-	present(scan) {
+	// Builds and caches the card program and uniform places for one registered shader kind.
+	shaderProgramFor(type) {
+		if (this.shaderPrograms[type] !== undefined) return this.shaderPrograms[type];
+		if (typeof SHADER_TYPES === "undefined" || SHADER_TYPES[type] === undefined) return null;
+		const def = SHADER_TYPES[type];
+		const gl = this.gl;
+		const program = this.program(PRESENT_VERTEX_SHADER, def.fragment, []);
+		const at = {};
+		for (const name of ["uSceneScale", "uWidth", "uHeight", "uMix"]) {
+			at[name] = gl.getUniformLocation(program, name);
+		}
+		if (Array.isArray(def.uniforms)) {
+			for (const name of def.uniforms) {
+				at[name] = gl.getUniformLocation(program, name);
+			}
+		}
+		const rec = { program: program, at: at };
+		this.shaderPrograms[type] = rec;
+		return rec;
+	},
+
+	// Runs one registered shader pass from one full-multiple picture into another of the same size.
+	runShaderPass(from, to, entry, def) {
+		const rec = this.shaderProgramFor(entry.type);
+		if (rec === null) return false;
+		const gl = this.gl;
+		this.setTarget(to);
+		this.flush();
+		const at = rec.at;
+		gl.useProgram(rec.program);
+		if (at.uSceneScale !== null) gl.uniform1f(at.uSceneScale, this.screenScale);
+		if (at.uWidth !== null) gl.uniform1f(at.uWidth, to.width);
+		if (at.uHeight !== null) gl.uniform1f(at.uHeight, to.height);
+		if (at.uMix !== null) gl.uniform1f(at.uMix, entry.mix / 100);
+		if (typeof def.bind === "function") def.bind(gl, at, entry, this);
+		gl.bindVertexArray(this.noCorners);
+		gl.bindTexture(gl.TEXTURE_2D, from.tex);
+		gl.disable(gl.BLEND);
+		gl.drawArrays(gl.TRIANGLES, 0, 3);
+		gl.enable(gl.BLEND);
+		return true;
+	},
+
+	// The room's offscreen frame onto the page. When screen effects are asked for and on, every
+	// active shader in the list runs in order at the whole multiple, taking turns between the two
+	// in between pictures. What comes out last is shrunk onto the page. What is drawn over the
+	// room goes into the other offscreen frame after this.
+	present(runShaders) {
 		const sh = this.shader;
 		let from = this.scene;
-		let next = 0;
-		const posts = [this.postA, this.postB];
-		if (sh.screen_on && sh.tint_on) {
-			this.tintPass(from, posts[next]);
-			from = posts[next];
-			next = 1 - next;
-		}
-		if (scan) {
-			this.crtPass(from, posts[next]);
-			from = posts[next];
+		let next = this.postA;
+		if (runShaders && sh && sh.screen_on && Array.isArray(sh.shaders) && typeof SHADER_TYPES !== "undefined") {
+			for (const entry of sh.shaders) {
+				if (!entry || !entry.on || entry.mix <= 0) continue;
+				const def = SHADER_TYPES[entry.type];
+				if (def === undefined) continue;
+				if (this.runShaderPass(from, next, entry, def)) {
+					from = next;
+					next = next === this.postA ? this.postB : this.postA;
+				}
+			}
 		}
 		this.blit(from, false);
 		this.main = this.screen;
 	},
 
 	// The offscreen frame of what goes over the room onto the page, shrunk smoothly with no
-	// scanlines and laid over what is there, so its see through parts leave the room showing.
+	// screen effects and laid over what is there, so its see through parts leave the room showing.
 	presentOver() {
 		this.blit(this.over, true);
-	},
-
-	// The tint and colouring of one picture at the whole multiple into another of the same size.
-	tintPass(from, to) {
-		const gl = this.gl;
-		this.setTarget(to);
-		this.flush();
-		const at = this.tintAt;
-		gl.useProgram(this.tintProgram);
-		const sh = this.shader;
-		gl.uniform3f(at.uTintLum, sh.tint_lum_r, sh.tint_lum_g, sh.tint_lum_b);
-		const tintCol = (name, loc) => {
-			const rgb = this.colorOf(sh[name]);
-			gl.uniform3f(loc, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
-		};
-		tintCol("tint_color", at.uTintColor);
-		tintCol("tint_shadow_color", at.uTintShadow);
-		tintCol("tint_mid_color", at.uTintMid);
-		tintCol("tint_high_color", at.uTintHigh);
-		gl.uniform1f(at.uTintGain, sh.tint_gain);
-		gl.uniform1f(at.uTintShadowGain, sh.tint_shadow_gain);
-		gl.uniform1f(at.uTintShadowAmount, sh.tint_shadow_amount / 100);
-		gl.uniform1f(at.uTintMidGain, sh.tint_mid_gain);
-		gl.uniform1f(at.uTintMidAmount, sh.tint_mid_amount / 100);
-		gl.uniform1f(at.uTintHighGain, sh.tint_high_gain);
-		gl.uniform1f(at.uTintHighAmount, sh.tint_high_amount / 100);
-		gl.uniform1f(at.uTintMidPos, sh.tint_mid_pos / 100);
-		gl.uniform1f(at.uTintSteps, sh.tint_steps);
-		gl.uniform1f(at.uTintEdge, sh.tint_edge / 100);
-		gl.uniform1f(at.uTintEdgeWidth, sh.tint_edge_width);
-		gl.uniform1f(at.uTintBrightness, sh.tint_brightness);
-		gl.uniform1f(at.uTintMix, sh.tint_mix / 100);
-		gl.uniform1f(at.uTintKeep, sh.tint_keep_colors ? 1 : 0);
-		gl.bindVertexArray(this.noCorners);
-		gl.bindTexture(gl.TEXTURE_2D, from.tex);
-		gl.disable(gl.BLEND);
-		gl.drawArrays(gl.TRIANGLES, 0, 3);
-		gl.enable(gl.BLEND);
-	},
-
-	// The old screen look on one picture at the whole multiple into another of the same size. A game
-	// pixel is the whole multiple of pixels wide and tall here, so the scanlines and colour columns
-	// sit on whole pixels.
-	crtPass(from, to) {
-		const gl = this.gl;
-		this.setTarget(to);
-		this.flush();
-		const at = this.crtAt;
-		gl.useProgram(this.crtProgram);
-		gl.uniform1f(at.uRow, this.screenScale);
-		gl.uniform1f(at.uCol, this.screenScale);
-		gl.uniform1f(at.uSceneScale, this.screenScale);
-		gl.uniform1f(at.uWidth, to.width);
-		gl.uniform1f(at.uHeight, to.height);
-		const sh = this.shader;
-		gl.uniform1f(at.uRatio, sh.scan_ratio / 100);
-		gl.uniform1f(at.uDepth, sh.scan_depth / 100);
-		gl.uniform1f(at.uDots, sh.scan_dots ? 1 : 0);
-		gl.uniform1f(at.uRatioX, sh.scan_ratio_x / 100);
-		gl.uniform1f(at.uDepthX, sh.scan_depth_x / 100);
-		gl.uniform1f(at.uBleed, sh.scan_bleed / 100);
-		gl.uniform1f(at.uBleedLight, sh.scan_bleed_light / 100);
-		gl.uniform1f(at.uBleedDark, sh.scan_bleed_dark / 100);
-		gl.uniform1f(at.uStreakLength, sh.scan_streak_length);
-		gl.uniform1f(at.uStreakBrightness, sh.scan_streak_brightness / 100);
-		const gap = this.colorOf(sh.scan_gap_color);
-		gl.uniform3f(at.uGapColor, gap[0] / 255, gap[1] / 255, gap[2] / 255);
-		gl.uniform1f(at.uPhosphor, sh.phosphor_on ? 1 : 0);
-		gl.uniform1f(at.uGpp, sh.phosphor_gpp);
-		gl.uniform1f(at.uPhosphorLow, sh.phosphor_low / 100);
-		gl.uniform1f(at.uBoost, sh.phosphor_boost / 100);
-		gl.bindVertexArray(this.noCorners);
-		gl.bindTexture(gl.TEXTURE_2D, from.tex);
-		gl.disable(gl.BLEND);
-		gl.drawArrays(gl.TRIANGLES, 0, 3);
-		gl.enable(gl.BLEND);
 	},
 
 	// One picture at the whole multiple shrunk onto the page by the last pass, smoothly between its
@@ -1623,7 +1582,7 @@ const Draw = {
 			// Then the room and the popups go onto the page with their scanlines, and the GUI layer
 			// and what follows start their own offscreen frame, so they stay crisp and without scanlines.
 			if (lyr === g.guiLayer) {
-				this.present(this.shader.screen_on && this.shader.scanline_on);
+				this.present(true);
 				this.startOver();
 			}
 			if (lyr.disabled) continue;
