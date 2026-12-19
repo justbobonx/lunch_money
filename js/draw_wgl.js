@@ -2767,8 +2767,6 @@ const ShaderPopup = {
 	roomSlot: null,
 	slotIndex: 0,
 	slotTime: SHADER_SLOT_DEFAULT_TIME,
-	roomRadio: null,
-	roomLabel: null,
 	slotRadios: [],
 	slotLabels: [],
 	slotTimeInput: null,
@@ -2943,10 +2941,6 @@ const ShaderPopup = {
 
 	refreshSlots() {
 		const onRoom = !Draw.shaderOverride || this.slotIndex === SHADER_SLOT_ROOM;
-		if (this.roomRadio !== null) {
-			this.roomRadio.checked = onRoom;
-			this.roomLabel.className = "slotlabel filled";
-		}
 		for (let i = 0; i < this.slotRadios.length; i++) {
 			this.slotRadios[i].checked = !onRoom && i === this.slotIndex;
 			this.slotLabels[i].className = this.slots[i] !== null ? "slotlabel filled" : "slotlabel";
@@ -3220,21 +3214,6 @@ const ShaderPopup = {
 		slotTitle.textContent = "fade slots";
 		const slotGroup = document.createElement("span");
 		slotGroup.className = "slotrow";
-		const roomLbl = document.createElement("label");
-		roomLbl.className = "slotlabel filled";
-		roomLbl.title = "Room shader";
-		const roomRadio = document.createElement("input");
-		roomRadio.type = "radio";
-		roomRadio.name = "shader_fade_slot";
-		roomRadio.value = "room";
-		roomRadio.addEventListener("change", () => {
-			if (roomRadio.checked) this.selectRoomSlot();
-		});
-		roomLbl.appendChild(roomRadio);
-		roomLbl.appendChild(document.createTextNode("0"));
-		slotGroup.appendChild(roomLbl);
-		this.roomRadio = roomRadio;
-		this.roomLabel = roomLbl;
 		this.slotRadios = [];
 		this.slotLabels = [];
 		for (let i = 0; i < SHADER_SLOT_COUNT; i++) {
