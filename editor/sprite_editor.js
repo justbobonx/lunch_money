@@ -1,7 +1,8 @@
 // Standalone sprite editor for the loose source strips and descriptions. It opens the game folder
 // through the shared folder helper, lets the artist pick any loose or unconfigured sprite image,
-// edit its frame size, count, origin, collision mask and animation speed with live strip and
-// frame previews, and saves the source file before updating the index and repacking packed groups.
+// edit its frame size, count, origin, collision mask, animation speed and pixels with live strip
+// and frame previews, and saves the strip image and source file before updating the index and
+// repacking packed groups.
 
 // playback speed matches the game's step rate
 const SE_GAME_FPS = 60;
@@ -19,18 +20,41 @@ const SE_DEFAULT_OX = 0;
 const SE_DEFAULT_OY = 0;
 const SE_DEFAULT_IMAGE_SPEED = 1;
 
-// default zoom for the full strip and the frame preview, remembered in the browser
-const SE_STRIP_ZOOM_DEFAULT = 4;
-const SE_PREVIEW_ZOOM_DEFAULT = 12;
-const SE_STRIP_ZOOM_KEY = "lunch_money_sprite_editor_strip_zoom";
-const SE_PREVIEW_ZOOM_KEY = "lunch_money_sprite_editor_preview_zoom";
+// vertical area heights remembered in the browser, with minimum and maximum bounds
+const SE_HEIGHTS_KEY = "lunch_money_sprite_editor_heights";
+const SE_HEIGHT_DEFAULT_TOP = 240;
+const SE_HEIGHT_DEFAULT_STRIP = 110;
+const SE_HEIGHT_DEFAULT_EDITOR = 400;
+const SE_HEIGHT_MIN_TOP = 160;
+const SE_HEIGHT_MIN_STRIP = 64;
+const SE_HEIGHT_MIN_EDITOR = 240;
+const SE_HEIGHT_MAX = 1200;
+const SE_SCROLLBAR_PAD = 16;
 
-// Least room kept round the frame in the preview, in frame pixels, so a mask reaching outside the
-// frame still shows. The canvas is then grown to fit a full turn of the frame about the origin,
-// once for the sprite and the zoom, so turning the preview never changes its size. And the
-// checkerboard square size.
-const SE_PREVIEW_PAD = 8;
-const SE_CHECKER_PX = 8;
+// checker square size in sprite pixels, so the checker scales with the zoom
+const SE_CHECKER_CELLS = 1;
+
+// starting values offered when creating a sprite, and the characters allowed in sprite and group names
+const SE_NEW_DEFAULT_W = 32;
+const SE_NEW_DEFAULT_H = 32;
+const SE_NEW_DEFAULT_FRAMES = 1;
+const SE_NEW_GROUP_OPTION = "__new_group__";
+const SE_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
+
+// limits for resizing frames, and the anchor cell values across and down
+const SE_RESIZE_MAX = 4096;
+const SE_ANCHOR_START = 0;
+const SE_ANCHOR_MIDDLE = 1;
+const SE_ANCHOR_END = 2;
+
+// how far the mouse must move on the strip before a press becomes a frame drag, and the drop line
+const SE_FRAME_DRAG_PX = 6;
+const SE_DROP_LINE_COLOR = "#ff66ff";
+const SE_DROP_LINE_WIDTH = 3;
+const SE_DRAG_FRAME_ALPHA = 0.45;
+
+// small margin kept round the frame in the preview, in frame pixels, plus checkerboard square size
+const SE_PREVIEW_PAD = 4;
 
 // overlay colours, strictly six-digit hex
 const SE_CHECKER_LIGHT = "#2a2a36";
@@ -45,19 +69,16 @@ const SE_MASK_FILL_ALPHA = 0.22;
 const SE_ORIGIN_COLOR = "#ffff33";
 const SE_ORIGIN_HALO_COLOR = "#000000";
 const SE_ORIGIN_ARM_PX = 8;
+const SE_ORIGIN_HIT_PX = 8;
 const SE_LINE_SNAP = 0.5;
 
-// preview edit modes, handle size in canvas pixels, and the two-way toggle colours
-const SE_EDIT_ORIGIN = "origin";
-const SE_EDIT_MASK = "mask";
-const SE_MASK_HANDLE_SIZE = 8;
+// mask handle sizes and hit tolerances in canvas pixels
+const SE_MASK_HANDLE_SIZE = 7;
 const SE_MASK_HANDLE_HIT = 10;
+const SE_MASK_EDGE_HIT = 5;
 const SE_MASK_HANDLE_FILL = "#ffffff";
 const SE_MASK_HANDLE_BORDER = "#000000";
 const SE_MASK_MIN_SIZE = 1;
-const SE_TOGGLE_ON_COLOR = "#ffff33";
-const SE_TOGGLE_ON_BACK = "#262634";
-const SE_TOGGLE_ON_BORDER = "#ffff33";
 
 // playback modes, off by default
 const SE_PLAY_STOP = "stop";
@@ -94,12 +115,20 @@ function seNumberOrNaN(text) {
 	return Number(trimmed);
 }
 
+function seIsTypingTarget(el) {
+	if (!el) return false;
+	const tag = el.tagName;
+	return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable === true;
+}
+
 const SpriteEditor = {
 	// discovered sprites, each with name, group, hasJson and optional index summary
 	sprites: [],
 	packedGroups: new Set(),
 	current: null,
 	image: null,
+	stripCanvasBuf: null,
+	stripCtx: null,
 	stripWidth: 0,
 	stripHeight: 0,
 
@@ -126,6 +155,7 @@ const SpriteEditor = {
 		imageSpeed: SE_DEFAULT_IMAGE_SPEED
 	},
 	dirty: false,
+	pngDirty: false,
 	saving: false,
 	asking: false,
 	errors: {},
@@ -136,18 +166,32 @@ const SpriteEditor = {
 	framePos: 0,
 	playhead: { ifr: 0, spd: 1, animdir: 1 },
 	lastTick: 0,
-	// the preview's turn in degrees counterclockwise, only looked at, never saved
-	previewAngle: 0,
 	// how the speed is shown
 	speedUnit: SE_SPEED_PER_UPDATE,
 	hoverPixel: null,
 	draggingOrigin: false,
-	editMode: SE_EDIT_ORIGIN,
 	maskDrag: null,
+	showOverlay: true,
 
-	// current zoom of the strip and the frame preview
-	stripZoom: SE_STRIP_ZOOM_DEFAULT,
-	previewZoom: SE_PREVIEW_ZOOM_DEFAULT,
+	// frame clipboard, kept across sprite switches, and the strip frame drag
+	frameClipboard: null,
+	stripPress: null,
+
+	// resize dialog anchor
+	resizeAnchor: { ax: SE_ANCHOR_START, ay: SE_ANCHOR_START },
+	folderOpen: false,
+
+	// auto-fitted whole-pixel zoom of the strip and the top frame preview
+	stripZoom: 1,
+	previewZoom: 1,
+
+	// remembered heights of the three resizable areas and active vertical resize drag
+	areaHeights: {
+		top: SE_HEIGHT_DEFAULT_TOP,
+		strip: SE_HEIGHT_DEFAULT_STRIP,
+		editor: SE_HEIGHT_DEFAULT_EDITOR
+	},
+	resizeDrag: null,
 
 	// pending sprite name asked by page address or channel before the folder opens
 	wantedSprite: "",
@@ -156,6 +200,9 @@ const SpriteEditor = {
 
 	start() {
 		this.bindElements();
+		this.loadAreaHeights();
+		this.applyAreaHeights();
+		SpritePaint.init(this);
 		this.readAddressRequest();
 		this.openChannel();
 		this.bindEvents();
@@ -181,9 +228,17 @@ const SpriteEditor = {
 			search: byId("se_search"),
 			groupFilter: byId("se_group_filter"),
 			picker: byId("se_picker"),
+			newBtn: byId("se_new"),
 			saveBtn: byId("se_save"),
 			revertBtn: byId("se_revert"),
 			status: byId("se_status"),
+
+			areaTop: byId("se_area_top"),
+			areaStrip: byId("se_area_strip"),
+			areaEditor: byId("se_area_editor"),
+			dragTop: byId("se_drag_top"),
+			dragStrip: byId("se_drag_strip"),
+			dragEditor: byId("se_drag_editor"),
 
 			spriteName: byId("se_name"),
 			newBadge: byId("se_new_badge"),
@@ -212,25 +267,128 @@ const SpriteEditor = {
 			speedUnit: byId("se_speed_unit"),
 			fieldPlayType: byId("se_play_type"),
 			fieldFrameNames: byId("se_frame_names"),
-			angle: byId("se_angle"),
-			angleValue: byId("se_angle_value"),
 
-			stripZoom: byId("se_strip_zoom"),
+			stripScroll: byId("se_strip_scroll"),
 			stripCanvas: byId("se_strip_canvas"),
 			stripHint: byId("se_strip_hint"),
 
-			previewZoom: byId("se_preview_zoom"),
+			previewStage: byId("se_preview_stage"),
+			overlayToggle: byId("se_overlay_toggle"),
+			resizeBtn: byId("se_resize"),
+			frameBlank: byId("se_frame_blank"),
+			frameDup: byId("se_frame_dup"),
+			frameCopy: byId("se_frame_copy"),
+			framePaste: byId("se_frame_paste"),
+			frameDelete: byId("se_frame_delete"),
+			newDialog: byId("se_new_dialog"),
+			newGroup: byId("se_new_group"),
+			newGroupWrap: byId("se_new_group_wrap"),
+			newGroupName: byId("se_new_group_name"),
+			newName: byId("se_new_name"),
+			newW: byId("se_new_w"),
+			newH: byId("se_new_h"),
+			newFrames: byId("se_new_frames"),
+			newError: byId("se_new_error"),
+			newCancel: byId("se_new_cancel"),
+			newCreate: byId("se_new_create"),
+			resizeDialog: byId("se_resize_dialog"),
+			resizeW: byId("se_resize_w"),
+			resizeH: byId("se_resize_h"),
+			resizeScale: byId("se_resize_scale"),
+			resizeCropBox: byId("se_resize_crop_box"),
+			resizeScaleBox: byId("se_resize_scale_box"),
+			resizeAnchorBox: byId("se_resize_anchor"),
+			resizeError: byId("se_resize_error"),
+			resizeCancel: byId("se_resize_cancel"),
+			resizeApply: byId("se_resize_apply"),
 			previewCanvas: byId("se_preview_canvas"),
-			btnEditOrigin: byId("se_edit_origin"),
-			btnEditMask: byId("se_edit_mask"),
 			btnLoop: byId("se_btn_loop"),
 			btnOnce: byId("se_btn_once"),
 			btnStop: byId("se_btn_stop"),
 			btnPrev: byId("se_btn_prev"),
 			btnNext: byId("se_btn_next"),
-			frameReadout: byId("se_frame_readout"),
-			hoverReadout: byId("se_hover_readout")
 		};
+	},
+
+	// ---- vertical area resize bars
+
+	loadAreaHeights() {
+		try {
+			const raw = localStorage.getItem(SE_HEIGHTS_KEY);
+			if (!raw) return;
+			const saved = JSON.parse(raw);
+			if (!saved || typeof saved !== "object") return;
+			const clamp = (v, min, def) => {
+				const n = Number(v);
+				if (!Number.isFinite(n)) return def;
+				return Math.max(min, Math.min(SE_HEIGHT_MAX, Math.round(n)));
+			};
+			this.areaHeights.top = clamp(saved.top, SE_HEIGHT_MIN_TOP, SE_HEIGHT_DEFAULT_TOP);
+			this.areaHeights.strip = clamp(saved.strip, SE_HEIGHT_MIN_STRIP, SE_HEIGHT_DEFAULT_STRIP);
+			this.areaHeights.editor = clamp(saved.editor, SE_HEIGHT_MIN_EDITOR, SE_HEIGHT_DEFAULT_EDITOR);
+		} catch (e) {}
+	},
+
+	saveAreaHeights() {
+		try {
+			localStorage.setItem(SE_HEIGHTS_KEY, JSON.stringify(this.areaHeights));
+		} catch (e) {}
+	},
+
+	applyAreaHeights() {
+		this.el.areaTop.style.height = this.areaHeights.top + "px";
+		this.el.areaStrip.style.height = this.areaHeights.strip + "px";
+		this.el.areaEditor.style.height = this.areaHeights.editor + "px";
+	},
+
+	bindResizeBars() {
+		const bars = [
+			{ el: this.el.dragTop, key: "top", min: SE_HEIGHT_MIN_TOP },
+			{ el: this.el.dragStrip, key: "strip", min: SE_HEIGHT_MIN_STRIP },
+			{ el: this.el.dragEditor, key: "editor", min: SE_HEIGHT_MIN_EDITOR }
+		];
+		for (const bar of bars) {
+			bar.el.addEventListener("mousedown", (e) => {
+				if (e.button !== 0) return;
+				e.preventDefault();
+				bar.el.classList.add("dragging");
+				this.resizeDrag = {
+					el: bar.el,
+					key: bar.key,
+					min: bar.min,
+					startY: e.clientY,
+					startHeight: this.areaHeights[bar.key]
+				};
+			});
+		}
+		window.addEventListener("mousemove", (e) => {
+			if (!this.resizeDrag) return;
+			const next = Math.max(
+				this.resizeDrag.min,
+				Math.min(SE_HEIGHT_MAX, Math.round(this.resizeDrag.startHeight + (e.clientY - this.resizeDrag.startY)))
+			);
+			if (next === this.areaHeights[this.resizeDrag.key]) return;
+			this.areaHeights[this.resizeDrag.key] = next;
+			this.applyAreaHeights();
+			this.redrawForArea(this.resizeDrag.key);
+		});
+		window.addEventListener("mouseup", () => {
+			if (!this.resizeDrag) return;
+			this.resizeDrag.el.classList.remove("dragging");
+			this.resizeDrag = null;
+			this.saveAreaHeights();
+		});
+		window.addEventListener("resize", () => {
+			this.drawPreview();
+			this.drawStrip();
+			SpritePaint.onLayoutChanged();
+		});
+	},
+
+	redrawForArea(key) {
+		if (key === "top") this.drawPreview();
+		else if (key === "strip") this.drawStrip();
+		else if (key === "editor") SpritePaint.onLayoutChanged();
 	},
 
 	readAddressRequest() {
@@ -265,13 +423,15 @@ const SpriteEditor = {
 		};
 	},
 
-	// Drops the keyboard from whatever field has it, so a held E does not type there.
+	// Drops the keyboard from whatever field has it, so a held key does not type there.
 	blurActiveField() {
 		const el = document.activeElement;
 		if (el && el !== document.body && el !== document.documentElement && typeof el.blur === "function") el.blur();
 	},
 
 	bindEvents() {
+		this.bindResizeBars();
+
 		this.el.search.addEventListener("input", () => this.rebuildPicker());
 		this.el.groupFilter.addEventListener("change", () => this.rebuildPicker());
 		this.el.picker.addEventListener("change", () => {
@@ -281,9 +441,22 @@ const SpriteEditor = {
 		});
 
 		this.el.saveBtn.addEventListener("click", () => this.save());
-		this.el.revertBtn.addEventListener("click", () => {
-			if (this.current) this.openSprite(this.current);
+		this.el.revertBtn.addEventListener("click", () => this.revert());
+		this.bindNewSpriteDialog();
+		this.bindResizeDialog();
+
+		this.el.overlayToggle.addEventListener("change", () => {
+			this.showOverlay = this.el.overlayToggle.checked;
+			this.draggingOrigin = false;
+			this.maskDrag = null;
+			this.drawPreview();
 		});
+
+		this.el.frameBlank.addEventListener("click", () => this.insertFrame(false));
+		this.el.frameDup.addEventListener("click", () => this.insertFrame(true));
+		this.el.frameCopy.addEventListener("click", () => this.copyFrame());
+		this.el.framePaste.addEventListener("click", () => this.pasteFrame());
+		this.el.frameDelete.addEventListener("click", () => this.deleteFrame());
 
 		this.el.fieldW.addEventListener("input", () => this.onWidthInput());
 		this.el.fieldFrames.addEventListener("input", () => this.onFramesInput());
@@ -348,46 +521,22 @@ const SpriteEditor = {
 			this.markDirty();
 			this.refreshDerivedAndViews();
 		});
-		this.el.angle.addEventListener("input", () => {
-			this.previewAngle = Number(this.el.angle.value) || 0;
-			this.el.angleValue.textContent = this.previewAngle + "\u00b0";
-			this.maskDrag = null;
-			this.draggingOrigin = false;
-			this.drawPreview();
-			this.updateHoverReadout();
-		});
 
-		this.stripZoom = this.readStoredZoom(this.el.stripZoom, SE_STRIP_ZOOM_KEY, SE_STRIP_ZOOM_DEFAULT);
-		this.previewZoom = this.readStoredZoom(this.el.previewZoom, SE_PREVIEW_ZOOM_KEY, SE_PREVIEW_ZOOM_DEFAULT);
-		this.el.stripZoom.value = String(this.stripZoom);
-		this.el.previewZoom.value = String(this.previewZoom);
-
-		this.el.stripZoom.addEventListener("change", () => {
-			this.stripZoom = this.zoomFromPicker(this.el.stripZoom, SE_STRIP_ZOOM_DEFAULT);
-			this.storeZoom(SE_STRIP_ZOOM_KEY, this.stripZoom);
-			this.el.stripZoom.value = String(this.stripZoom);
-			this.drawStrip();
-		});
-		this.el.previewZoom.addEventListener("change", () => {
-			this.previewZoom = this.zoomFromPicker(this.el.previewZoom, SE_PREVIEW_ZOOM_DEFAULT);
-			this.storeZoom(SE_PREVIEW_ZOOM_KEY, this.previewZoom);
-			this.el.previewZoom.value = String(this.previewZoom);
-			this.drawPreview();
-		});
-
-		this.el.stripCanvas.addEventListener("mousedown", (e) => this.onStripClick(e));
+		this.el.stripCanvas.addEventListener("mousedown", (e) => this.onStripMouseDown(e));
 		this.el.previewCanvas.addEventListener("mousedown", (e) => this.onPreviewMouseDown(e));
-		window.addEventListener("mousemove", (e) => this.onPreviewMouseMove(e));
-		window.addEventListener("mouseup", (e) => this.onPreviewMouseUp(e));
+		window.addEventListener("mousemove", (e) => {
+			this.onPreviewMouseMove(e);
+			this.onStripMouseMove(e);
+		});
+		window.addEventListener("mouseup", (e) => {
+			this.onPreviewMouseUp(e);
+			this.onStripMouseUp();
+		});
 		this.el.previewCanvas.addEventListener("mouseleave", () => {
 			if (this.draggingOrigin || this.maskDrag) return;
 			this.hoverPixel = null;
-			this.updateHoverReadout();
 			this.updatePreviewCursor(null);
 		});
-		this.el.btnEditOrigin.addEventListener("click", () => this.setEditMode(SE_EDIT_ORIGIN));
-		this.el.btnEditMask.addEventListener("click", () => this.setEditMode(SE_EDIT_MASK));
-		this.updateEditModeUi();
 
 		this.el.btnLoop.addEventListener("click", () => this.setPlayMode(SE_PLAY_LOOP));
 		this.el.btnOnce.addEventListener("click", () => this.startPlayOnce());
@@ -396,17 +545,87 @@ const SpriteEditor = {
 		this.el.btnNext.addEventListener("click", () => this.stepFrame(1));
 
 		window.addEventListener("focus", () => this.blurActiveField());
-		window.addEventListener("keydown", (e) => {
-			if ((e.ctrlKey || e.metaKey) && e.code === "KeyS") {
-				e.preventDefault();
-				if (!this.el.saveBtn.disabled) this.save();
-			}
-		});
+		window.addEventListener("keydown", (e) => this.onKeyDown(e));
 		window.addEventListener("beforeunload", (e) => {
 			if (!this.dirty) return;
 			e.preventDefault();
 			e.returnValue = "";
 		});
+	},
+
+	onKeyDown(e) {
+		if (this.asking || SpritePaint.el.colorDialog.open || this.el.newDialog.open || this.el.resizeDialog.open) return;
+		const ctrl = e.ctrlKey || e.metaKey;
+		if (ctrl && e.code === "KeyS") {
+			e.preventDefault();
+			if (!this.el.saveBtn.disabled) this.save();
+			return;
+		}
+		if (seIsTypingTarget(e.target)) return;
+
+		if (ctrl && !e.altKey) {
+			if (e.code === "KeyZ" && !e.shiftKey) {
+				e.preventDefault();
+				SpritePaint.undo();
+				return;
+			}
+			if (e.code === "KeyY" || (e.code === "KeyZ" && e.shiftKey)) {
+				e.preventDefault();
+				SpritePaint.redo();
+				return;
+			}
+			if (e.code === "KeyC") {
+				e.preventDefault();
+				SpritePaint.copySelection();
+				return;
+			}
+			if (e.code === "KeyX") {
+				e.preventDefault();
+				SpritePaint.cutSelection();
+				return;
+			}
+			if (e.code === "KeyV") {
+				e.preventDefault();
+				SpritePaint.pasteSelection();
+				return;
+			}
+			if (e.code === "KeyD") {
+				e.preventDefault();
+				SpritePaint.clearSelection();
+				return;
+			}
+		}
+
+		if (e.key === "Escape") {
+			if (SpritePaint.hasSelection()) {
+				e.preventDefault();
+				SpritePaint.clearSelection();
+			}
+			return;
+		}
+		if (e.key === "Delete" || e.key === "Backspace") {
+			if (SpritePaint.hasSelection()) {
+				e.preventDefault();
+				SpritePaint.clearSelectionPixels();
+			}
+			return;
+		}
+		if (!ctrl && !e.altKey && !e.shiftKey) {
+			if (e.key === ",") {
+				e.preventDefault();
+				this.stepFrame(-1);
+				return;
+			}
+			if (e.key === ".") {
+				e.preventDefault();
+				this.stepFrame(1);
+				return;
+			}
+			if (e.code === "Space" && (!e.target || e.target.tagName !== "BUTTON")) {
+				e.preventDefault();
+				this.togglePlay();
+			}
+		}
 	},
 
 	async gate() {
@@ -517,6 +736,9 @@ const SpriteEditor = {
 
 		found.sort((a, b) => seAsciiOrder(a.name.toLowerCase(), b.name.toLowerCase()) || seAsciiOrder(a.key, b.key));
 		this.sprites = found;
+		this.groups = groups;
+		this.folderOpen = true;
+		this.el.newBtn.disabled = false;
 		this.rebuildGroupFilter(groups);
 		this.rebuildPicker();
 
@@ -528,15 +750,16 @@ const SpriteEditor = {
 		}
 		if (!initial && this.sprites.length > 0) initial = this.sprites[0];
 		if (initial) await this.openSprite(initial);
-		else this.setStatus("No sprites found in sprites/src.");
 	},
 
 	findSprite(query) {
-		if (query.includes("/")) {
-			const exact = this.sprites.find((s) => s.key === query);
-			if (exact) return exact;
-		}
-		return this.sprites.find((s) => s.name === query) || null;
+		const q = String(query || "").trim();
+		if (!q) return null;
+		let hit = this.sprites.find((s) => s.key === q || s.name === q);
+		if (hit) return hit;
+		const low = q.toLowerCase();
+		hit = this.sprites.find((s) => s.key.toLowerCase() === low || s.name.toLowerCase() === low);
+		return hit || null;
 	},
 
 	rebuildGroupFilter(groups) {
@@ -593,6 +816,7 @@ const SpriteEditor = {
 				if (this.current) this.el.picker.value = this.current.key;
 				return;
 			}
+			this.dropIfUnsavedNew(this.current);
 		}
 		await this.openSprite(entry);
 	},
@@ -617,13 +841,27 @@ const SpriteEditor = {
 
 	async openSprite(entry) {
 		this.setStatus("Loading " + entry.name + "...");
-		let bitmap;
-		try {
-			bitmap = await EdFolder.loadImage(entry.pngPath);
-		} catch (e) {
-			this.setStatus("Could not load " + entry.pngPath + ": " + e.message, true);
-			return;
+		let buf;
+		if (entry.unsavedNew) {
+			buf = this.makeBlankStrip(entry.newW * entry.newFrames, entry.newH);
+		} else {
+			let bitmap;
+			try {
+				bitmap = await EdFolder.loadImage(entry.pngPath);
+			} catch (e) {
+				this.setStatus("Could not load " + entry.pngPath + ": " + e.message, true);
+				return;
+			}
+			// copy the decoded image into a live offscreen canvas so pixel edits flow to every view
+			buf = document.createElement("canvas");
+			buf.width = bitmap.width;
+			buf.height = bitmap.height;
+			const c = buf.getContext("2d", { willReadFrequently: true });
+			c.imageSmoothingEnabled = false;
+			c.drawImage(bitmap, 0, 0);
+			if (typeof bitmap.close === "function") bitmap.close();
 		}
+		const bctx = buf.getContext("2d", { willReadFrequently: true });
 
 		let rec = null;
 		let hasJson = false;
@@ -635,11 +873,12 @@ const SpriteEditor = {
 		}
 		entry.hasJson = hasJson;
 
-		if (this.image && typeof this.image.close === "function") this.image.close();
 		this.current = entry;
-		this.image = bitmap;
-		this.stripWidth = bitmap.width;
-		this.stripHeight = bitmap.height;
+		this.stripCanvasBuf = buf;
+		this.stripCtx = bctx;
+		this.image = buf;
+		this.stripWidth = buf.width;
+		this.stripHeight = buf.height;
 
 		if (rec) {
 			const m = rec.mask || { kind: "rect", w: rec.w, h: rec.h, x: 0, y: 0 };
@@ -667,6 +906,26 @@ const SpriteEditor = {
 				// a missing speed means none
 				imageSpeed: rec.image_speed !== undefined ? rec.image_speed : 0
 			};
+		} else if (entry.unsavedNew) {
+			this.form = {
+				w: entry.newW,
+				h: entry.newH,
+				frames: entry.newFrames,
+				ox: SE_DEFAULT_OX,
+				oy: SE_DEFAULT_OY,
+				playType: PLAY_LOOP,
+				frameNames: "",
+				maskKind: "rect",
+				maskShape: "rect",
+				maskRotates: false,
+				maskX: 0,
+				maskY: 0,
+				maskW: entry.newW,
+				maskH: entry.newH,
+				maskR: Math.floor(Math.min(entry.newW, entry.newH) / 2),
+				maskExtra: {},
+				imageSpeed: SE_DEFAULT_IMAGE_SPEED
+			};
 		} else {
 			this.form = {
 				w: this.stripWidth,
@@ -689,19 +948,30 @@ const SpriteEditor = {
 			};
 		}
 
-		this.dirty = false;
+		this.dirty = entry.unsavedNew === true;
+		this.pngDirty = entry.unsavedNew === true;
 		this.playMode = SE_PLAY_STOP;
 		this.framePos = 0;
 		this.playhead.animdir = 1;
 		this.lastTick = 0;
-		this.previewAngle = 0;
-		this.el.angle.value = "0";
-		this.el.angleValue.textContent = "0\u00b0";
+		this.draggingOrigin = false;
+		this.maskDrag = null;
 		this.syncHeader();
 		this.syncFieldsFromForm();
 		this.refreshDerivedAndViews();
+		SpritePaint.onSpriteLoaded();
 		this.setStatus(hasJson ? "Loaded " + entry.name + "." : "New sprite " + entry.name + " (not saved yet).");
+		this.syncFrameButtons();
 		this.rebuildPicker();
+	},
+
+	onPixelsEdited() {
+		this.pngDirty = true;
+		this.markDirty();
+		this.validate();
+		this.drawStrip();
+		this.drawPreview();
+		SpritePaint.draw();
 	},
 
 	syncHeader() {
@@ -928,6 +1198,7 @@ const SpriteEditor = {
 		}
 		this.el.saveBtn.disabled = this.saving || this.current === null || messages.length > 0;
 		this.el.revertBtn.disabled = this.saving || this.current === null || !this.dirty;
+		this.syncFrameButtons();
 	},
 
 	refreshDerivedAndViews() {
@@ -938,6 +1209,7 @@ const SpriteEditor = {
 		this.drawStrip();
 		this.drawPreview();
 		this.updatePlaybackUi();
+		SpritePaint.draw();
 	},
 
 	validFrameCount() {
@@ -960,42 +1232,37 @@ const SpriteEditor = {
 		return Math.max(1, this.stripHeight);
 	},
 
-	// a stored zoom, if it is one of the picker's values, otherwise the default
-	readStoredZoom(select, key, fallback) {
-		let raw = null;
-		try {
-			raw = localStorage.getItem(key);
-		} catch (e) {
-			return fallback;
+	// ---- auto whole-pixel zooms for strip and top preview
+
+	computeStripZoom() {
+		const box = this.el.stripScroll;
+		if (!box || this.stripHeight <= 0 || this.stripWidth <= 0) return 1;
+		const fullH = Math.max(1, box.clientHeight - 2);
+		let z = Math.max(1, Math.floor(fullH / this.stripHeight));
+		if (this.stripWidth * z > box.clientWidth) {
+			const withBarH = Math.max(1, box.clientHeight - SE_SCROLLBAR_PAD);
+			z = Math.max(1, Math.floor(withBarH / this.stripHeight));
 		}
-		return this.zoomFromValue(raw, select, fallback);
+		return z;
 	},
 
-	storeZoom(key, value) {
-		try {
-			localStorage.setItem(key, String(value));
-		} catch (e) {}
+	computePreviewZoom(fw, fh, padFrames) {
+		const stage = this.el.previewStage;
+		const totalW = fw + padFrames * 2;
+		const totalH = fh + padFrames * 2;
+		if (!stage || totalW <= 0 || totalH <= 0) return 1;
+		const availW = Math.max(1, stage.clientWidth - 4);
+		const availH = Math.max(1, stage.clientHeight - 4);
+		return Math.max(1, Math.floor(Math.min(availW / totalW, availH / totalH)));
 	},
 
-	zoomFromPicker(select, fallback) {
-		return this.zoomFromValue(select.value, select, fallback);
-	},
-
-	zoomFromValue(raw, select, fallback) {
-		const n = parseInt(raw, 10);
-		if (!Number.isInteger(n) || n <= 0) return fallback;
-		for (let i = 0; i < select.options.length; i++) {
-			if (parseInt(select.options[i].value, 10) === n) return n;
-		}
-		return fallback;
-	},
-
-	drawChecker(ctx, width, height) {
-		for (let y = 0; y < height; y += SE_CHECKER_PX) {
-			for (let x = 0; x < width; x += SE_CHECKER_PX) {
-				const even = (((x / SE_CHECKER_PX) + (y / SE_CHECKER_PX)) & 1) === 0;
+	// Checker squares are sprite pixels, so they scale with the zoom and line up with the art.
+	drawChecker(ctx, cols, rows, z, ox, oy) {
+		for (let y = 0; y < rows; y += SE_CHECKER_CELLS) {
+			for (let x = 0; x < cols; x += SE_CHECKER_CELLS) {
+				const even = ((x / SE_CHECKER_CELLS) + (y / SE_CHECKER_CELLS)) % 2 === 0;
 				ctx.fillStyle = even ? SE_CHECKER_LIGHT : SE_CHECKER_DARK;
-				ctx.fillRect(x, y, SE_CHECKER_PX, SE_CHECKER_PX);
+				ctx.fillRect(ox + x * z, oy + y * z, SE_CHECKER_CELLS * z, SE_CHECKER_CELLS * z);
 			}
 		}
 	},
@@ -1008,13 +1275,14 @@ const SpriteEditor = {
 			cvs.height = 1;
 			return;
 		}
-		const z = this.stripZoom;
+		const z = this.computeStripZoom();
+		this.stripZoom = z;
 		const cw = this.stripWidth * z;
 		const ch = this.stripHeight * z;
 		cvs.width = cw;
 		cvs.height = ch;
 
-		this.drawChecker(ctx, cw, ch);
+		this.drawChecker(ctx, this.stripWidth, this.stripHeight, z, 0, 0);
 		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(this.image, 0, 0, cw, ch);
 
@@ -1047,7 +1315,7 @@ const SpriteEditor = {
 			ctx.stroke();
 		}
 
-		// highlight the currently previewed frame
+		// highlight the currently active frame
 		if (Number.isFinite(fw) && fw >= 1) {
 			const idx = Math.floor(this.framePos) % this.validFrameCount();
 			const x0 = Math.round(idx * fw * z) + SE_LINE_SNAP;
@@ -1058,7 +1326,57 @@ const SpriteEditor = {
 			ctx.strokeRect(x0, SE_LINE_SNAP, rw, rh);
 		}
 
-		this.el.stripHint.textContent = "Zoom " + z + "x" + (uneven ? " — uneven strip division" : " — click a frame to preview it");
+		// dragged frame is dimmed and a line shows where it will drop
+		const press = this.stripPress;
+		if (press && press.dragging && Number.isFinite(fw) && fw >= 1) {
+			ctx.save();
+			ctx.fillStyle = SE_CHECKER_DARK;
+			ctx.globalAlpha = SE_DRAG_FRAME_ALPHA;
+			ctx.fillRect(Math.round(press.idx * fw * z), 0, Math.round(fw * z), ch);
+			ctx.restore();
+			ctx.strokeStyle = SE_STRIP_ACTIVE_COLOR;
+			ctx.lineWidth = 1;
+			ctx.strokeRect(Math.round(press.idx * fw * z) + SE_LINE_SNAP, SE_LINE_SNAP, Math.max(1, Math.round(fw * z) - 1), Math.max(1, ch - 1));
+			const lx = Math.max(SE_DROP_LINE_WIDTH / 2, Math.min(cw - SE_DROP_LINE_WIDTH / 2, Math.round(press.slot * fw * z)));
+			ctx.strokeStyle = SE_DROP_LINE_COLOR;
+			ctx.lineWidth = SE_DROP_LINE_WIDTH;
+			ctx.beginPath();
+			ctx.moveTo(lx, 0);
+			ctx.lineTo(lx, ch);
+			ctx.stroke();
+		}
+
+		this.el.stripHint.textContent = "Strip " + z + "x" + (uneven ? " — uneven strip division" : " — click a frame to select it, drag to reorder");
+	},
+
+	// Small margin round the frame, grown only when a mask reaches outside the frame.
+	previewPadFrames() {
+		const f = this.form;
+		const fw = this.effectiveFrameW();
+		const fh = this.effectiveFrameH();
+		let pad = SE_PREVIEW_PAD;
+		if (f.maskKind !== MASK_KIND_NONE) {
+			if (f.maskShape === "circle") {
+				if (Number.isFinite(f.maskX) && Number.isFinite(f.maskY) && Number.isFinite(f.maskR)) {
+					pad = Math.max(
+						pad,
+						Math.ceil(f.maskR - f.maskX),
+						Math.ceil(f.maskX + f.maskR - fw),
+						Math.ceil(f.maskR - f.maskY),
+						Math.ceil(f.maskY + f.maskR - fh)
+					);
+				}
+			} else if ([f.maskX, f.maskY, f.maskW, f.maskH].every(Number.isFinite)) {
+				pad = Math.max(
+					pad,
+					Math.ceil(-f.maskX),
+					Math.ceil(f.maskX + f.maskW - fw),
+					Math.ceil(-f.maskY),
+					Math.ceil(f.maskY + f.maskH - fh)
+				);
+			}
+		}
+		return Math.max(SE_PREVIEW_PAD, pad);
 	},
 
 	drawPreview() {
@@ -1071,24 +1389,17 @@ const SpriteEditor = {
 		}
 		const fw = this.effectiveFrameW();
 		const fh = this.effectiveFrameH();
-		const z = this.previewZoom;
 		const padFrames = this.previewPadFrames();
+		const z = this.computePreviewZoom(fw, fh, padFrames);
+		this.previewZoom = z;
 		const pad = padFrames * z;
 		const cw = (fw + padFrames * 2) * z;
 		const ch = (fh + padFrames * 2) * z;
 		cvs.width = cw;
 		cvs.height = ch;
 
-		this.drawChecker(ctx, cw, ch);
-		const turn = this.previewTurn(pad, z);
+		this.drawChecker(ctx, fw + padFrames * 2, fh + padFrames * 2, z, 0, 0);
 
-		// the frame and its border turn about the origin together
-		ctx.save();
-		if (turn) {
-			ctx.translate(turn.cx, turn.cy);
-			ctx.rotate(-turn.rad);
-			ctx.translate(-turn.cx, -turn.cy);
-		}
 		const idx = Math.floor(this.framePos) % this.validFrameCount();
 		const srcX = idx * fw;
 		const copyW = Math.max(0, Math.min(fw, this.stripWidth - srcX));
@@ -1100,13 +1411,12 @@ const SpriteEditor = {
 		ctx.strokeStyle = SE_FRAME_BORDER_COLOR;
 		ctx.lineWidth = 1;
 		ctx.strokeRect(pad + SE_LINE_SNAP, pad + SE_LINE_SNAP, Math.max(1, fw * z - 1), Math.max(1, fh * z - 1));
-		ctx.restore();
 
-		this.drawMaskOverlay(ctx, pad, z, turn);
+		if (this.showOverlay) this.drawMaskOverlay(ctx, pad, z);
 
-		// origin crosshair, never turned
+		// origin crosshair drawn last so it stays visible above shared mask edges
 		const f = this.form;
-		if (Number.isFinite(f.ox) && Number.isFinite(f.oy)) {
+		if (this.showOverlay && Number.isFinite(f.ox) && Number.isFinite(f.oy)) {
 			const ox = Math.round(pad + f.ox * z) + SE_LINE_SNAP;
 			const oy = Math.round(pad + f.oy * z) + SE_LINE_SNAP;
 			ctx.strokeStyle = SE_ORIGIN_HALO_COLOR;
@@ -1129,73 +1439,33 @@ const SpriteEditor = {
 		}
 	},
 
-	// The turn of the preview about the origin, on the canvas, or nothing when it is not turned or
-	// the origin is not a number. The angle is counterclockwise on screen, as in the game.
-	previewTurn(pad, z) {
-		const f = this.form;
-		if (this.previewAngle === 0 || !Number.isFinite(f.ox) || !Number.isFinite(f.oy)) return null;
-		const rad = this.previewAngle * Math.PI / 180;
-		return { cx: pad + f.ox * z, cy: pad + f.oy * z, rad: rad, cos: Math.cos(rad), sin: Math.sin(rad) };
-	},
-
-	// A spot in frame pixels on the canvas, turned about the origin when the preview is turned, with
-	// the same sums the game's collision uses to turn a corner.
-	previewPoint(pad, z, turn, x, y) {
-		const px = pad + x * z;
-		const py = pad + y * z;
-		if (!turn) return { x: px, y: py };
-		const dx = px - turn.cx;
-		const dy = py - turn.cy;
-		return { x: turn.cx + dx * turn.cos + dy * turn.sin, y: turn.cy - dx * turn.sin + dy * turn.cos };
-	},
-
-	// The mask over the frame. None draws nothing at all. A circle turns by its centre only. A
-	// rectangle turns as itself when it is marked to turn, and otherwise shows the upright box
-	// round the turned corners, which is the box the game tests with.
-	drawMaskOverlay(ctx, pad, z, turn) {
+	drawMaskOverlay(ctx, pad, z) {
 		const f = this.form;
 		if (f.maskKind === MASK_KIND_NONE) return;
 		if (f.maskKind === "circle") {
 			if (![f.maskX, f.maskY, f.maskR].every(Number.isFinite)) return;
-			const c = this.previewPoint(pad, z, turn, f.maskX, f.maskY);
+			const cx = pad + f.maskX * z;
+			const cy = pad + f.maskY * z;
 			const r = Math.max(0, f.maskR * z);
 			ctx.save();
 			ctx.globalAlpha = SE_MASK_FILL_ALPHA;
 			ctx.fillStyle = SE_MASK_COLOR;
 			ctx.beginPath();
-			ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+			ctx.arc(cx, cy, r, 0, Math.PI * 2);
 			ctx.fill();
 			ctx.restore();
 			ctx.strokeStyle = SE_MASK_COLOR;
 			ctx.lineWidth = 1;
 			ctx.beginPath();
-			ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+			ctx.arc(cx, cy, r, 0, Math.PI * 2);
 			ctx.stroke();
 			return;
 		}
 		if (![f.maskX, f.maskY, f.maskW, f.maskH].every(Number.isFinite)) return;
-		const corners = [[0, 0], [f.maskW, 0], [f.maskW, f.maskH], [0, f.maskH]]
-			.map(([dx, dy]) => this.previewPoint(pad, z, turn, f.maskX + dx, f.maskY + dy));
-		if (turn && f.maskRotates) {
-			ctx.save();
-			ctx.beginPath();
-			corners.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
-			ctx.closePath();
-			ctx.globalAlpha = SE_MASK_FILL_ALPHA;
-			ctx.fillStyle = SE_MASK_COLOR;
-			ctx.fill();
-			ctx.restore();
-			ctx.strokeStyle = SE_MASK_COLOR;
-			ctx.lineWidth = 1;
-			ctx.stroke();
-			return;
-		}
-		const x1 = Math.min(...corners.map((c) => c.x));
-		const y1 = Math.min(...corners.map((c) => c.y));
-		const x2 = Math.max(...corners.map((c) => c.x));
-		const y2 = Math.max(...corners.map((c) => c.y));
-		const mw = x2 - x1;
-		const mh = y2 - y1;
+		const x1 = pad + f.maskX * z;
+		const y1 = pad + f.maskY * z;
+		const mw = f.maskW * z;
+		const mh = f.maskH * z;
 		ctx.save();
 		ctx.globalAlpha = SE_MASK_FILL_ALPHA;
 		ctx.fillStyle = SE_MASK_COLOR;
@@ -1206,7 +1476,7 @@ const SpriteEditor = {
 			ctx.lineWidth = 1;
 			ctx.strokeRect(x1 + SE_LINE_SNAP, y1 + SE_LINE_SNAP, Math.max(1, mw - 1), Math.max(1, mh - 1));
 		}
-		if (this.editMode === SE_EDIT_MASK) this.drawMaskHandles(ctx, pad, z);
+		this.drawMaskHandles(ctx, pad, z);
 	},
 
 	onStripClick(e) {
@@ -1221,6 +1491,7 @@ const SpriteEditor = {
 		this.drawStrip();
 		this.drawPreview();
 		this.updatePlaybackUi();
+		SpritePaint.onFrameChanged();
 	},
 
 	previewCanvasPos(e) {
@@ -1244,80 +1515,17 @@ const SpriteEditor = {
 		};
 	},
 
-	// While the preview is turned it is only for looking, so clicks and drags do nothing.
-	previewLocked() {
-		return this.previewAngle !== 0;
-	},
-
-	// The room round the frame, in frame pixels, sized once for the sprite and the zoom so a turn
-	// about the origin never changes the canvas: enough that the farthest corner of the frame or
-	// mask can sweep a full circle around it, and at least the usual room.
-	previewPadFrames() {
-		const f = this.form;
-		const ox = Number.isFinite(f.ox) ? f.ox : 0;
-		const oy = Number.isFinite(f.oy) ? f.oy : 0;
-		const fw = this.effectiveFrameW();
-		const fh = this.effectiveFrameH();
-		const reach = this.previewReach();
-		return Math.max(
-			SE_PREVIEW_PAD,
-			Math.ceil(reach - ox),
-			Math.ceil(reach + ox - fw),
-			Math.ceil(reach - oy),
-			Math.ceil(reach + oy - fh)
-		);
-	},
-
-	previewReach() {
-		const f = this.form;
-		const ox = Number.isFinite(f.ox) ? f.ox : 0;
-		const oy = Number.isFinite(f.oy) ? f.oy : 0;
-		const fw = this.effectiveFrameW();
-		const fh = this.effectiveFrameH();
-		let reach = 0;
-		for (const [x, y] of [[0, 0], [fw, 0], [fw, fh], [0, fh]]) reach = Math.max(reach, Math.hypot(x - ox, y - oy));
-		if (f.maskKind === MASK_KIND_NONE) return reach;
-		if (f.maskShape === "circle") {
-			if (Number.isFinite(f.maskX) && Number.isFinite(f.maskY) && Number.isFinite(f.maskR)) {
-				reach = Math.max(reach, Math.hypot(f.maskX - ox, f.maskY - oy) + f.maskR);
-			}
-		} else if ([f.maskX, f.maskY, f.maskW, f.maskH].every(Number.isFinite)) {
-			for (const [x, y] of [[0, 0], [f.maskW, 0], [f.maskW, f.maskH], [0, f.maskH]]) {
-				reach = Math.max(reach, Math.hypot(f.maskX + x - ox, f.maskY + y - oy));
-			}
-		}
-		return reach;
-	},
-
-	setEditMode(mode) {
-		if (this.editMode === mode) return;
-		this.editMode = mode;
-		this.draggingOrigin = false;
-		this.maskDrag = null;
-		this.updateEditModeUi();
-		this.drawPreview();
-		this.updateHoverReadout();
-	},
-
-	updateEditModeUi() {
-		const onOrigin = this.editMode === SE_EDIT_ORIGIN;
-		this.styleToggle(this.el.btnEditOrigin, onOrigin);
-		this.styleToggle(this.el.btnEditMask, !onOrigin);
-		this.updatePreviewCursor(null);
-	},
-
-	styleToggle(btn, on) {
-		btn.classList.toggle("active", on);
-		btn.style.borderColor = on ? SE_TOGGLE_ON_BORDER : "";
-		btn.style.color = on ? SE_TOGGLE_ON_COLOR : "";
-		btn.style.background = on ? SE_TOGGLE_ON_BACK : "";
-	},
-
 	maskRectValid() {
 		const f = this.form;
-		return f.maskKind === "rect" && !this.previewLocked()
+		return f.maskKind === "rect"
 			&& Number.isFinite(f.maskX) && Number.isFinite(f.maskY)
 			&& Number.isFinite(f.maskW) && Number.isFinite(f.maskH);
+	},
+
+	maskCircleValid() {
+		const f = this.form;
+		return f.maskKind === "circle"
+			&& Number.isFinite(f.maskX) && Number.isFinite(f.maskY) && Number.isFinite(f.maskR);
 	},
 
 	maskCornersOnCanvas(pad, z) {
@@ -1346,46 +1554,86 @@ const SpriteEditor = {
 		}
 	},
 
-	// which part of the mask the mouse is on, or nothing
-	hitMaskPart(e) {
-		if (!this.maskRectValid()) return null;
+	// Origin takes precedence over any mask edge or handle at the same spot.
+	hitOrigin(e) {
+		const f = this.form;
+		if (!Number.isFinite(f.ox) || !Number.isFinite(f.oy)) return false;
 		const z = this.previewZoom;
 		const pad = this.previewPadFrames() * z;
 		const p = this.previewCanvasPos(e);
-		const hit = SE_MASK_HANDLE_HIT / 2;
-		const corners = this.maskCornersOnCanvas(pad, z);
-		for (const name of ["nw", "ne", "se", "sw"]) {
-			const c = corners[name];
-			if (Math.abs(p.x - c.x) <= hit && Math.abs(p.y - c.y) <= hit) return name;
+		const ox = pad + f.ox * z;
+		const oy = pad + f.oy * z;
+		return Math.abs(p.x - ox) <= SE_ORIGIN_HIT_PX && Math.abs(p.y - oy) <= SE_ORIGIN_HIT_PX;
+	},
+
+	// Which part of the mask the mouse is on, or nothing.
+	hitMaskPart(e) {
+		const z = this.previewZoom;
+		const pad = this.previewPadFrames() * z;
+		const p = this.previewCanvasPos(e);
+		if (this.maskRectValid()) {
+			const hit = SE_MASK_HANDLE_HIT / 2;
+			const corners = this.maskCornersOnCanvas(pad, z);
+			for (const name of ["nw", "ne", "se", "sw"]) {
+				const c = corners[name];
+				if (Math.abs(p.x - c.x) <= hit && Math.abs(p.y - c.y) <= hit) return name;
+			}
+			const f = this.form;
+			const mx = pad + f.maskX * z;
+			const my = pad + f.maskY * z;
+			const mx2 = mx + f.maskW * z;
+			const my2 = my + f.maskH * z;
+			if (p.x >= mx - SE_MASK_EDGE_HIT && p.x <= mx2 + SE_MASK_EDGE_HIT) {
+				if (Math.abs(p.y - my) <= SE_MASK_EDGE_HIT) return "n";
+				if (Math.abs(p.y - my2) <= SE_MASK_EDGE_HIT) return "s";
+			}
+			if (p.y >= my - SE_MASK_EDGE_HIT && p.y <= my2 + SE_MASK_EDGE_HIT) {
+				if (Math.abs(p.x - mx) <= SE_MASK_EDGE_HIT) return "w";
+				if (Math.abs(p.x - mx2) <= SE_MASK_EDGE_HIT) return "e";
+			}
+			if (p.x >= mx && p.x <= mx2 && p.y >= my && p.y <= my2) return "move";
+			return null;
 		}
-		const f = this.form;
-		const mx = pad + f.maskX * z;
-		const my = pad + f.maskY * z;
-		const mw = f.maskW * z;
-		const mh = f.maskH * z;
-		if (p.x >= mx && p.x <= mx + mw && p.y >= my && p.y <= my + mh) return "move";
+		if (this.maskCircleValid()) {
+			const f = this.form;
+			const cx = pad + f.maskX * z;
+			const cy = pad + f.maskY * z;
+			const r = Math.max(0, f.maskR * z);
+			const d = Math.hypot(p.x - cx, p.y - cy);
+			if (Math.abs(d - r) <= SE_MASK_EDGE_HIT) return "circle_r";
+			if (d < r) return "circle_move";
+		}
 		return null;
+	},
+
+	hitPreviewTarget(e) {
+		if (!this.showOverlay) return null;
+		if (this.hitOrigin(e)) return "origin";
+		return this.hitMaskPart(e);
 	},
 
 	updatePreviewCursor(part) {
 		const cvs = this.el.previewCanvas;
-		if (this.editMode === SE_EDIT_ORIGIN) {
-			cvs.style.cursor = "crosshair";
-			return;
-		}
-		if (part === "nw" || part === "se") cvs.style.cursor = "nwse-resize";
+		if (part === "origin" || this.draggingOrigin) cvs.style.cursor = "crosshair";
+		else if (part === "nw" || part === "se") cvs.style.cursor = "nwse-resize";
 		else if (part === "ne" || part === "sw") cvs.style.cursor = "nesw-resize";
-		else if (part === "move" || (this.maskDrag && this.maskDrag.kind === "move")) cvs.style.cursor = "move";
-		else cvs.style.cursor = "default";
+		else if (part === "n" || part === "s") cvs.style.cursor = "ns-resize";
+		else if (part === "w" || part === "e") cvs.style.cursor = "ew-resize";
+		else if (part === "circle_r") cvs.style.cursor = "ew-resize";
+		else if (part === "move" || part === "circle_move" || (this.maskDrag && (this.maskDrag.kind === "move" || this.maskDrag.kind === "circle_move"))) {
+			cvs.style.cursor = "move";
+		} else {
+			cvs.style.cursor = "default";
+		}
 	},
 
 	onPreviewMouseDown(e) {
-		if (e.button !== 0 || !this.image) return;
+		if (e.button !== 0 || !this.image || !this.showOverlay) return;
 		e.preventDefault();
-		if (this.previewLocked()) return;
-		if (this.editMode === SE_EDIT_ORIGIN) {
+		// only dragging the origin crosshair moves origin; clicking empty space does nothing
+		if (this.hitOrigin(e)) {
 			this.draggingOrigin = true;
-			this.pickOriginFromMouse(e);
+			this.updatePreviewCursor("origin");
 			return;
 		}
 		const part = this.hitMaskPart(e);
@@ -1396,10 +1644,9 @@ const SpriteEditor = {
 			kind: part,
 			startX: pix.x,
 			startY: pix.y,
-			orig: { x: f.maskX, y: f.maskY, w: f.maskW, h: f.maskH }
+			orig: { x: f.maskX, y: f.maskY, w: f.maskW, h: f.maskH, r: f.maskR }
 		};
 		this.updatePreviewCursor(part);
-		this.moveMaskDrag(e);
 	},
 
 	onPreviewMouseMove(e) {
@@ -1413,14 +1660,13 @@ const SpriteEditor = {
 		}
 		if (e.target !== this.el.previewCanvas) return;
 		this.updateHoverPixel(e);
-		if (this.editMode === SE_EDIT_MASK) this.updatePreviewCursor(this.hitMaskPart(e));
-		else this.updatePreviewCursor(null);
+		this.updatePreviewCursor(this.hitPreviewTarget(e));
 	},
 
 	onPreviewMouseUp(e) {
 		this.draggingOrigin = false;
 		this.maskDrag = null;
-		if (e.target === this.el.previewCanvas) this.updatePreviewCursor(this.hitMaskPart(e));
+		if (e.target === this.el.previewCanvas) this.updatePreviewCursor(this.hitPreviewTarget(e));
 		else this.updatePreviewCursor(null);
 	},
 
@@ -1457,6 +1703,33 @@ const SpriteEditor = {
 		this.hoverPixel = { x: pix.x, y: pix.y };
 		const drag = this.maskDrag;
 		const o = drag.orig;
+
+		if (drag.kind === "circle_move") {
+			const nx = Math.round(o.x + (pix.x - drag.startX));
+			const ny = Math.round(o.y + (pix.y - drag.startY));
+			if (nx !== this.form.maskX || ny !== this.form.maskY) {
+				this.form.maskX = nx;
+				this.form.maskY = ny;
+				this.el.fieldMaskX.value = String(nx);
+				this.el.fieldMaskY.value = String(ny);
+				this.markDirty();
+				this.validate();
+				this.drawPreview();
+			}
+			return;
+		}
+		if (drag.kind === "circle_r") {
+			const nr = Math.max(SE_MASK_MIN_SIZE, Math.round(Math.hypot(pix.x - o.x, pix.y - o.y)));
+			if (nr !== this.form.maskR) {
+				this.form.maskR = nr;
+				this.el.fieldMaskR.value = String(nr);
+				this.markDirty();
+				this.validate();
+				this.drawPreview();
+			}
+			return;
+		}
+
 		let x1 = o.x;
 		let y1 = o.y;
 		let x2 = o.x + o.w;
@@ -1468,21 +1741,20 @@ const SpriteEditor = {
 			const dy = Math.round(pix.y - drag.startY);
 			this.applyMaskRect(this.clampMaskRect(o.x + dx, o.y + dy, o.w, o.h));
 		} else {
-			if (drag.kind === "nw" || drag.kind === "sw") x1 = px;
-			if (drag.kind === "ne" || drag.kind === "se") x2 = px;
-			if (drag.kind === "nw" || drag.kind === "ne") y1 = py;
-			if (drag.kind === "sw" || drag.kind === "se") y2 = py;
+			if (drag.kind === "nw" || drag.kind === "sw" || drag.kind === "w") x1 = px;
+			if (drag.kind === "ne" || drag.kind === "se" || drag.kind === "e") x2 = px;
+			if (drag.kind === "nw" || drag.kind === "ne" || drag.kind === "n") y1 = py;
+			if (drag.kind === "sw" || drag.kind === "se" || drag.kind === "s") y2 = py;
 			if (x2 < x1 + SE_MASK_MIN_SIZE) {
-				if (drag.kind === "nw" || drag.kind === "sw") x1 = x2 - SE_MASK_MIN_SIZE;
+				if (drag.kind === "nw" || drag.kind === "sw" || drag.kind === "w") x1 = x2 - SE_MASK_MIN_SIZE;
 				else x2 = x1 + SE_MASK_MIN_SIZE;
 			}
 			if (y2 < y1 + SE_MASK_MIN_SIZE) {
-				if (drag.kind === "nw" || drag.kind === "ne") y1 = y2 - SE_MASK_MIN_SIZE;
+				if (drag.kind === "nw" || drag.kind === "ne" || drag.kind === "n") y1 = y2 - SE_MASK_MIN_SIZE;
 				else y2 = y1 + SE_MASK_MIN_SIZE;
 			}
 			this.applyMaskRect(this.clampMaskRect(x1, y1, x2 - x1, y2 - y1));
 		}
-		this.updateHoverReadout();
 	},
 
 	pickOriginFromMouse(e) {
@@ -1502,32 +1774,13 @@ const SpriteEditor = {
 			this.validate();
 			this.drawPreview();
 		}
-		this.updateHoverReadout();
 	},
 
 	updateHoverPixel(e) {
 		if (!this.image) return;
 		this.hoverPixel = this.previewPixelFromMouse(e);
-		this.updateHoverReadout();
 	},
 
-	updateHoverReadout() {
-		if (this.previewLocked()) {
-			this.el.hoverReadout.textContent = "Turned for looking only: set the angle to 0 to edit";
-			return;
-		}
-		if (this.editMode === SE_EDIT_MASK && this.form.maskKind === MASK_KIND_NONE) {
-			this.el.hoverReadout.textContent = "The mask is set to none";
-			return;
-		}
-		if (!this.hoverPixel) {
-			this.el.hoverReadout.textContent = this.editMode === SE_EDIT_MASK
-				? "Drag the mask or its corners"
-				: "Click preview to set origin";
-			return;
-		}
-		this.el.hoverReadout.textContent = "Cursor: " + this.hoverPixel.x + ", " + this.hoverPixel.y;
-	},
 
 	// Starting to play always begins going forward; a sprite that does not animate cannot play.
 	setPlayMode(mode) {
@@ -1535,6 +1788,11 @@ const SpriteEditor = {
 		this.playhead.animdir = 1;
 		this.lastTick = 0;
 		this.updatePlaybackUi();
+	},
+
+	togglePlay() {
+		if (this.playMode !== SE_PLAY_STOP) this.setPlayMode(SE_PLAY_STOP);
+		else if (this.animates()) this.setPlayMode(SE_PLAY_LOOP);
 	},
 
 	startPlayOnce() {
@@ -1545,12 +1803,14 @@ const SpriteEditor = {
 			this.drawStrip();
 			this.drawPreview();
 			this.updatePlaybackUi();
+			SpritePaint.onFrameChanged();
 			return;
 		}
 		if (Math.floor(this.framePos) >= total - 1) this.framePos = 0;
 		this.setPlayMode(SE_PLAY_ONCE);
 		this.drawStrip();
 		this.drawPreview();
+		SpritePaint.onFrameChanged();
 	},
 
 	stepFrame(delta) {
@@ -1562,14 +1822,10 @@ const SpriteEditor = {
 		this.drawStrip();
 		this.drawPreview();
 		this.updatePlaybackUi();
+		SpritePaint.onFrameChanged();
 	},
 
 	updatePlaybackUi() {
-		const total = this.validFrameCount();
-		const cur = Math.floor(this.framePos) % total;
-		const names = seParseFrameNames(this.form.frameNames);
-		const name = names[cur] ? "  " + names[cur] : "";
-		this.el.frameReadout.textContent = "Frame " + (cur + 1) + " / " + total + name;
 		this.el.btnLoop.classList.toggle("active", this.playMode === SE_PLAY_LOOP);
 		this.el.btnOnce.classList.toggle("active", this.playMode === SE_PLAY_ONCE);
 		this.el.btnStop.classList.toggle("active", this.playMode === SE_PLAY_STOP);
@@ -1579,6 +1835,7 @@ const SpriteEditor = {
 	// without end, and a one shot type that finishes starts over. Play once runs to the first end
 	// of the type and stops there.
 	frame(now) {
+		SpritePaint.tick(now);
 		if (this.playMode === SE_PLAY_STOP || !this.image) return;
 		if (!this.animates()) {
 			this.setPlayMode(SE_PLAY_STOP);
@@ -1606,6 +1863,7 @@ const SpriteEditor = {
 			this.drawStrip();
 			this.drawPreview();
 			this.updatePlaybackUi();
+			SpritePaint.onFrameChanged();
 		}
 	},
 
@@ -1657,6 +1915,22 @@ const SpriteEditor = {
 		return rec;
 	},
 
+	encodeStripPng() {
+		return new Promise((resolve, reject) => {
+			if (!this.stripCanvasBuf) {
+				reject(new Error("No strip image loaded."));
+				return;
+			}
+			this.stripCanvasBuf.toBlob((blob) => {
+				if (!blob) {
+					reject(new Error("Could not encode strip image as PNG."));
+					return;
+				}
+				blob.arrayBuffer().then((buf) => resolve(new Uint8Array(buf)), reject);
+			}, "image/png");
+		});
+	},
+
 	async save() {
 		this.validate();
 		if (this.el.saveBtn.disabled || this.saving || !this.current) return;
@@ -1666,12 +1940,21 @@ const SpriteEditor = {
 		const wasPacked = this.packedGroups.has(entry.group);
 		this.setStatus("Saving " + entry.name + (wasPacked ? " and repacking " + entry.group + "..." : " and updating index..."));
 		try {
+			// save the edited strip image first so repacking picks up the new pixels
+			if (this.pngDirty || entry.unsavedNew) {
+				const pngBytes = await this.encodeStripPng();
+				await EdFolder.save(entry.pngPath, pngBytes);
+			}
 			const rec = this.buildRecordToSave();
 			const jsonText = EdPacker.formatSourceJson(rec);
 			await EdFolder.save(entry.jsonPath, jsonText);
 			const result = await EdPacker.repackIfPacked(EdPacker.folderStore(), entry.group);
 			entry.hasJson = true;
+			entry.unsavedNew = false;
 			this.dirty = false;
+			this.pngDirty = false;
+			this.groups = [...new Set([...this.groups, entry.group])].sort(seAsciiOrder);
+			this.rebuildGroupFilter(this.groups);
 			this.syncHeader();
 			this.rebuildPicker();
 			if (result.packed.length > 0) {
@@ -1686,6 +1969,427 @@ const SpriteEditor = {
 			this.saving = false;
 			this.validate();
 		}
+	},
+
+	revert() {
+		if (!this.current) return;
+		this.openSprite(this.current);
+	},
+
+	makeBlankStrip(w, h) {
+		const buf = document.createElement("canvas");
+		buf.width = Math.max(1, w);
+		buf.height = Math.max(1, h);
+		const ctx = buf.getContext("2d", { willReadFrequently: true });
+		ctx.imageSmoothingEnabled = false;
+		return buf;
+	},
+
+	dropIfUnsavedNew(entry) {
+		if (!entry || !entry.unsavedNew) return;
+		this.sprites = this.sprites.filter((s) => s !== entry);
+		this.rebuildGroupFilter(this.groups);
+	},
+
+	// Puts back a remembered strip, its size, the frame fields, origin and mask.
+	restoreEditState(state) {
+		const buf = document.createElement("canvas");
+		buf.width = state.stripW;
+		buf.height = state.stripH;
+		const ctx = buf.getContext("2d", { willReadFrequently: true });
+		ctx.imageSmoothingEnabled = false;
+		ctx.putImageData(state.pixels, 0, 0);
+		this.stripCanvasBuf = buf;
+		this.stripCtx = ctx;
+		this.image = buf;
+		this.stripWidth = state.stripW;
+		this.stripHeight = state.stripH;
+		this.form = JSON.parse(JSON.stringify(state.form));
+		this.framePos = state.framePos;
+		this.playMode = SE_PLAY_STOP;
+		this.pngDirty = true;
+		this.markDirty();
+		this.syncFieldsFromForm();
+		this.syncHeader();
+		this.refreshDerivedAndViews();
+		SpritePaint.onFrameChanged();
+		this.syncFrameButtons();
+	},
+
+	// ---- new sprite
+
+	bindNewSpriteDialog() {
+		this.el.newBtn.addEventListener("click", () => this.openNewSpriteDialog());
+		this.el.newCancel.addEventListener("click", () => this.el.newDialog.close());
+		this.el.newCreate.addEventListener("click", () => this.createNewSprite());
+		this.el.newGroup.addEventListener("change", () => {
+			this.el.newGroupWrap.hidden = this.el.newGroup.value !== SE_NEW_GROUP_OPTION;
+		});
+		this.el.newDialog.addEventListener("cancel", () => this.el.newDialog.close());
+	},
+
+	async openNewSpriteDialog() {
+		if (!this.folderOpen) return;
+		if (this.dirty && this.current) {
+			const choice = await this.ask("Save or discard changes to " + this.current.name + "?", [
+				{ label: "Discard", value: "discard" },
+				{ label: "Cancel", value: "cancel" }
+			]);
+			if (choice !== "discard") return;
+		}
+		const sel = this.el.newGroup;
+		sel.innerHTML = "";
+		const groups = [...new Set([...this.groups, ...this.sprites.map((s) => s.group)])].sort(seAsciiOrder);
+		for (const g of groups) {
+			const opt = document.createElement("option");
+			opt.value = g;
+			opt.textContent = g + (this.packedGroups.has(g) ? " (packed)" : "");
+			sel.appendChild(opt);
+		}
+		const newOpt = document.createElement("option");
+		newOpt.value = SE_NEW_GROUP_OPTION;
+		newOpt.textContent = "New group...";
+		sel.appendChild(newOpt);
+		if (this.current && groups.includes(this.current.group)) sel.value = this.current.group;
+		this.el.newGroupWrap.hidden = sel.value !== SE_NEW_GROUP_OPTION;
+		this.el.newGroupName.value = "";
+		this.el.newName.value = "";
+		this.el.newW.value = String(SE_NEW_DEFAULT_W);
+		this.el.newH.value = String(SE_NEW_DEFAULT_H);
+		this.el.newFrames.value = String(SE_NEW_DEFAULT_FRAMES);
+		this.el.newError.textContent = "";
+		this.el.newDialog.showModal();
+		this.el.newName.focus();
+	},
+
+	async createNewSprite() {
+		const group = this.el.newGroup.value === SE_NEW_GROUP_OPTION ? this.el.newGroupName.value.trim() : this.el.newGroup.value;
+		const name = this.el.newName.value.trim();
+		const w = seNumberOrNaN(this.el.newW.value);
+		const h = seNumberOrNaN(this.el.newH.value);
+		const frames = seNumberOrNaN(this.el.newFrames.value);
+		let error = "";
+		if (group === "") error = "Pick a group or type a new group name.";
+		else if (!SE_NAME_PATTERN.test(group)) error = "Group names may only use letters, digits, underscores and hyphens.";
+		else if (name === "") error = "Type a sprite name.";
+		else if (!SE_NAME_PATTERN.test(name)) error = "Sprite names may only use letters, digits, underscores and hyphens.";
+		else if (this.sprites.some((s) => s.group === group && s.name === name)) error = group + "/" + name + " already exists.";
+		else if (!Number.isInteger(w) || w < 1 || !Number.isInteger(h) || h < 1) error = "Frame width and height must be whole numbers above zero.";
+		else if (!Number.isInteger(frames) || frames < 1) error = "Frame count must be a whole number above zero.";
+		if (error) {
+			this.el.newError.textContent = error;
+			return;
+		}
+		this.el.newDialog.close();
+		if (this.current) this.dropIfUnsavedNew(this.current);
+		const entry = {
+			key: group + "/" + name,
+			name: name,
+			group: group,
+			pngPath: SE_SRC_DIR + group + "/" + name + ".png",
+			jsonPath: SE_SRC_DIR + group + "/" + name + ".json",
+			hasJson: false,
+			indexRec: null,
+			unsavedNew: true,
+			newW: w,
+			newH: h,
+			newFrames: frames
+		};
+		this.sprites.push(entry);
+		this.sprites.sort((a, b) => seAsciiOrder(a.name.toLowerCase(), b.name.toLowerCase()) || seAsciiOrder(a.key, b.key));
+		this.el.groupFilter.value = "";
+		this.el.search.value = "";
+		this.rebuildGroupFilter([...new Set([...this.groups, group])].sort(seAsciiOrder));
+		this.rebuildPicker();
+		await this.openSprite(entry);
+		this.el.picker.value = entry.key;
+		this.setStatus("Created " + entry.key + ". It is written to disk when you save.");
+	},
+
+	// ---- canvas resize
+
+	bindResizeDialog() {
+		this.el.resizeBtn.addEventListener("click", () => this.openResizeDialog());
+		this.el.resizeCancel.addEventListener("click", () => this.el.resizeDialog.close());
+		this.el.resizeApply.addEventListener("click", () => this.applyResize());
+		this.el.resizeScale.addEventListener("change", () => this.syncResizeMode());
+		for (const btn of this.el.resizeAnchorBox.querySelectorAll("button")) {
+			btn.addEventListener("click", () => {
+				this.resizeAnchor = { ax: Number(btn.dataset.ax), ay: Number(btn.dataset.ay) };
+				this.syncResizeAnchor();
+			});
+		}
+	},
+
+	syncResizeMode() {
+		const scale = this.el.resizeScale.checked;
+		this.el.resizeCropBox.hidden = scale;
+		this.el.resizeScaleBox.hidden = !scale;
+	},
+
+	syncResizeAnchor() {
+		for (const btn of this.el.resizeAnchorBox.querySelectorAll("button")) {
+			btn.classList.toggle("active", Number(btn.dataset.ax) === this.resizeAnchor.ax && Number(btn.dataset.ay) === this.resizeAnchor.ay);
+		}
+	},
+
+	// Frame edits and resizing need whole frame sizes that tile the strip evenly.
+	framesEditable() {
+		const f = this.form;
+		return !!this.stripCtx && Number.isInteger(f.w) && f.w >= 1 && Number.isInteger(f.h) && f.h >= 1
+			&& Number.isInteger(f.frames) && f.frames >= 1 && f.w * f.frames === this.stripWidth && f.h <= this.stripHeight;
+	},
+
+	openResizeDialog() {
+		if (!this.current || !this.stripCtx) return;
+		if (!this.framesEditable()) {
+			this.setStatus("Fix the frame size and count before resizing.", true);
+			return;
+		}
+		this.el.resizeW.value = String(this.form.w);
+		this.el.resizeH.value = String(this.form.h);
+		this.el.resizeScale.checked = false;
+		this.resizeAnchor = { ax: SE_ANCHOR_START, ay: SE_ANCHOR_START };
+		this.syncResizeMode();
+		this.syncResizeAnchor();
+		this.el.resizeError.textContent = "";
+		this.el.resizeDialog.showModal();
+	},
+
+	applyResize() {
+		const nw = seNumberOrNaN(this.el.resizeW.value);
+		const nh = seNumberOrNaN(this.el.resizeH.value);
+		if (!Number.isInteger(nw) || nw < 1 || nw > SE_RESIZE_MAX || !Number.isInteger(nh) || nh < 1 || nh > SE_RESIZE_MAX) {
+			this.el.resizeError.textContent = "Width and height must be whole numbers from 1 to " + SE_RESIZE_MAX + ".";
+			return;
+		}
+		const scale = this.el.resizeScale.checked;
+		const smooth = scale && [...this.el.resizeDialog.querySelectorAll("input[name=se_resize_filter]")].some((r) => r.value === "smooth" && r.checked);
+		this.el.resizeDialog.close();
+		const f = this.form;
+		const ow = f.w;
+		const oh = f.h;
+		if (nw === ow && nh === oh) return;
+		const frames = f.frames;
+		const before = SpritePaint.beginHistory();
+		const out = this.makeBlankStrip(nw * frames, nh);
+		const octx = out.getContext("2d", { willReadFrequently: true });
+		if (scale) {
+			// each frame is scaled on its own so neighbouring frames never bleed into it
+			for (let i = 0; i < frames; i++) {
+				octx.imageSmoothingEnabled = smooth;
+				octx.drawImage(this.stripCanvasBuf, i * ow, 0, ow, oh, i * nw, 0, nw, nh);
+			}
+			const sx = nw / ow;
+			const sy = nh / oh;
+			if (Number.isFinite(f.ox)) f.ox = Math.round(f.ox * sx);
+			if (Number.isFinite(f.oy)) f.oy = Math.round(f.oy * sy);
+			if (Number.isFinite(f.maskX)) f.maskX = Math.round(f.maskX * sx);
+			if (Number.isFinite(f.maskY)) f.maskY = Math.round(f.maskY * sy);
+			if (Number.isFinite(f.maskW)) f.maskW = Math.round(f.maskW * sx);
+			if (Number.isFinite(f.maskH)) f.maskH = Math.round(f.maskH * sy);
+			if (Number.isFinite(f.maskR)) f.maskR = Math.round(f.maskR * (sx + sy) / 2);
+		} else {
+			const a = this.resizeAnchor;
+			const dx = a.ax === SE_ANCHOR_START ? 0 : a.ax === SE_ANCHOR_MIDDLE ? Math.floor((nw - ow) / 2) : nw - ow;
+			const dy = a.ay === SE_ANCHOR_START ? 0 : a.ay === SE_ANCHOR_MIDDLE ? Math.floor((nh - oh) / 2) : nh - oh;
+			for (let i = 0; i < frames; i++) {
+				octx.drawImage(this.stripCanvasBuf, i * ow, 0, ow, oh, i * nw + dx, dy);
+			}
+		}
+		this.stripCanvasBuf = out;
+		this.stripCtx = octx;
+		this.image = out;
+		this.stripWidth = out.width;
+		this.stripHeight = out.height;
+		f.w = nw;
+		f.h = nh;
+		this.pngDirty = true;
+		this.markDirty();
+		this.syncFieldsFromForm();
+		this.syncHeader();
+		this.refreshDerivedAndViews();
+		SpritePaint.clearSelection();
+		SpritePaint.finishHistory(before);
+		this.setStatus("Resized frames to " + nw + " x " + nh + ".");
+	},
+
+	// ---- frame editing on the strip
+
+	currentFrameIndex() {
+		return Math.floor(this.framePos) % this.validFrameCount();
+	},
+
+	syncFrameButtons() {
+		const ok = this.framesEditable();
+		const n = ok ? this.form.frames : 0;
+		this.el.frameBlank.disabled = !ok;
+		this.el.frameDup.disabled = !ok;
+		this.el.frameCopy.disabled = !ok;
+		this.el.framePaste.disabled = !ok || this.frameClipboard === null;
+		this.el.frameDelete.disabled = !ok || n <= 1;
+		this.el.resizeBtn.disabled = !ok;
+	},
+
+	// Splits the strip into one canvas per frame, keeping any rows below the frame height.
+	splitFrames() {
+		const fw = this.form.w;
+		const list = [];
+		for (let i = 0; i < this.form.frames; i++) {
+			const c = this.makeBlankStrip(fw, this.stripHeight);
+			c.getContext("2d").drawImage(this.stripCanvasBuf, i * fw, 0, fw, this.stripHeight, 0, 0, fw, this.stripHeight);
+			list.push(c);
+		}
+		return list;
+	},
+
+	// Rebuilds the strip from a list of frame canvases and selects the given frame.
+	joinFrames(list, selectIdx, before) {
+		const fw = this.form.w;
+		const out = this.makeBlankStrip(fw * list.length, this.stripHeight);
+		const octx = out.getContext("2d", { willReadFrequently: true });
+		list.forEach((c, i) => octx.drawImage(c, i * fw, 0));
+		this.stripCanvasBuf = out;
+		this.stripCtx = octx;
+		this.image = out;
+		this.stripWidth = out.width;
+		this.form.frames = list.length;
+		this.framePos = Math.max(0, Math.min(list.length - 1, selectIdx));
+		this.playMode = SE_PLAY_STOP;
+		this.pngDirty = true;
+		this.markDirty();
+		this.syncFieldsFromForm();
+		this.syncHeader();
+		this.refreshDerivedAndViews();
+		SpritePaint.onFrameChanged();
+		SpritePaint.finishHistory(before);
+		this.syncFrameButtons();
+	},
+
+	// Frame names follow their frames when frames are added, removed or moved.
+	editFrameNames(work) {
+		const names = seParseFrameNames(this.form.frameNames);
+		if (names.length === 0) return;
+		while (names.length < this.form.frames) names.push("");
+		work(names);
+		while (names.length > 0 && names[names.length - 1] === "") names.pop();
+		this.form.frameNames = names.join(", ");
+	},
+
+	insertFrame(duplicate) {
+		if (!this.framesEditable()) return;
+		const cur = this.currentFrameIndex();
+		const before = SpritePaint.beginHistory();
+		const list = this.splitFrames();
+		let added;
+		if (duplicate) {
+			added = this.makeBlankStrip(this.form.w, this.stripHeight);
+			added.getContext("2d").drawImage(list[cur], 0, 0);
+		} else {
+			added = this.makeBlankStrip(this.form.w, this.stripHeight);
+		}
+		list.splice(cur + 1, 0, added);
+		this.editFrameNames((names) => names.splice(cur + 1, 0, duplicate ? names[cur] : ""));
+		this.joinFrames(list, cur + 1, before);
+	},
+
+	copyFrame() {
+		if (!this.framesEditable()) return;
+		const cur = this.currentFrameIndex();
+		const c = this.makeBlankStrip(this.form.w, this.form.h);
+		c.getContext("2d").drawImage(this.stripCanvasBuf, cur * this.form.w, 0, this.form.w, this.form.h, 0, 0, this.form.w, this.form.h);
+		this.frameClipboard = { w: this.form.w, h: this.form.h, canvas: c };
+		this.syncFrameButtons();
+		this.setStatus("Copied frame " + (cur + 1) + ".");
+	},
+
+	pasteFrame() {
+		if (!this.framesEditable() || !this.frameClipboard) return;
+		const cur = this.currentFrameIndex();
+		const before = SpritePaint.beginHistory();
+		const list = this.splitFrames();
+		// a copied frame of another size is cropped or padded from its top left
+		const added = this.makeBlankStrip(this.form.w, this.stripHeight);
+		const clip = this.frameClipboard;
+		const cw = Math.min(clip.w, this.form.w);
+		const ch = Math.min(clip.h, this.form.h);
+		added.getContext("2d").drawImage(clip.canvas, 0, 0, cw, ch, 0, 0, cw, ch);
+		list.splice(cur + 1, 0, added);
+		this.editFrameNames((names) => names.splice(cur + 1, 0, ""));
+		this.joinFrames(list, cur + 1, before);
+	},
+
+	deleteFrame() {
+		if (!this.framesEditable() || this.form.frames <= 1) return;
+		const cur = this.currentFrameIndex();
+		const before = SpritePaint.beginHistory();
+		const list = this.splitFrames();
+		list.splice(cur, 1);
+		this.editFrameNames((names) => names.splice(cur, 1));
+		this.joinFrames(list, cur, before);
+	},
+
+	moveFrame(from, slot) {
+		const to = slot > from ? slot - 1 : slot;
+		if (to === from) {
+			this.selectFrame(from);
+			return;
+		}
+		const before = SpritePaint.beginHistory();
+		const list = this.splitFrames();
+		const [moved] = list.splice(from, 1);
+		list.splice(to, 0, moved);
+		this.editFrameNames((names) => {
+			const [n] = names.splice(from, 1);
+			names.splice(to, 0, n);
+		});
+		this.joinFrames(list, to, before);
+	},
+
+	selectFrame(idx) {
+		this.framePos = idx;
+		this.drawStrip();
+		this.drawPreview();
+		this.updatePlaybackUi();
+		SpritePaint.onFrameChanged();
+	},
+
+	stripMouseX(e) {
+		const cvs = this.el.stripCanvas;
+		const rect = cvs.getBoundingClientRect();
+		return (e.clientX - rect.left) * (cvs.width / rect.width);
+	},
+
+	onStripMouseDown(e) {
+		if (e.button !== 0 || !this.image) return;
+		const fw = this.form.w;
+		if (!Number.isFinite(fw) || fw < 1) return;
+		const px = this.stripMouseX(e) / this.stripZoom;
+		const idx = Math.max(0, Math.min(this.validFrameCount() - 1, Math.floor(px / fw)));
+		this.stripPress = { idx: idx, startX: e.clientX, dragging: false, slot: idx };
+	},
+
+	onStripMouseMove(e) {
+		const press = this.stripPress;
+		if (!press) return;
+		if (!press.dragging) {
+			if (Math.abs(e.clientX - press.startX) < SE_FRAME_DRAG_PX || !this.framesEditable() || this.form.frames < 2) return;
+			press.dragging = true;
+			this.el.stripCanvas.style.cursor = "grabbing";
+		}
+		const fw = this.form.w;
+		const px = this.stripMouseX(e) / this.stripZoom;
+		press.slot = Math.max(0, Math.min(this.form.frames, Math.round(px / fw)));
+		this.drawStrip();
+	},
+
+	onStripMouseUp() {
+		const press = this.stripPress;
+		if (!press) return;
+		this.stripPress = null;
+		this.el.stripCanvas.style.cursor = "pointer";
+		if (press.dragging) this.moveFrame(press.idx, press.slot);
+		else this.selectFrame(press.idx);
 	},
 
 	setStatus(text, isError) {
