@@ -4,6 +4,11 @@
 
 // the most steps run to catch up after a slow frame
 const MAX_CATCHUP_STEPS = 2;
+// A browser frame whose length is this close to one update, in milliseconds, counts as one
+// update, so a display near the update rate does not drift into frames that skip an update or
+// run two.
+const PACE_SNAP_MIN_MS = 13;
+const PACE_SNAP_MAX_MS = 20;
 // every file read asks the server whether it changed, so edits show without clearing the cache
 const FILE_FETCH_CACHE = "no-cache";
 // player key that pauses and resumes play
@@ -684,8 +689,14 @@ const Shell = {
 			// sound holds still with play
 			Sound.setPaused(game.simPaused);
 			if (this.lastTime === 0) this.lastTime = now;
-			this.acc += now - this.lastTime;
+			let dt = now - this.lastTime;
 			this.lastTime = now;
+			// near the update rate, one update per frame, with nothing left over to add to later frames
+			if (dt >= PACE_SNAP_MIN_MS && dt <= PACE_SNAP_MAX_MS) {
+				dt = stepMs;
+				this.acc = 0;
+			}
+			this.acc += dt;
 			let steps = 0;
 			while (this.acc >= stepMs && steps < MAX_CATCHUP_STEPS) {
 				// open panels pause play and use up the frame's keys; otherwise the pause key flips pause
