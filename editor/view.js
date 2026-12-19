@@ -19,10 +19,10 @@ const ED_ZOOM_MAX = 640;
 // how far past the screen edge an entry may sit and still draw, in room pixels
 const ED_CULL_PAD = 2;
 
-// what the view clears to with no room, or a room without a backdrop colour
+// what the view clears to with no room, or a room without a backdrop color
 const ED_CLEAR_COLOR = "#000000";
 
-// Marks, with the original editor's colours. Hit boxes on the current layer, objects and pictures
+// Marks, with the original editor's colors. Hit boxes on the current layer, objects and pictures
 // told apart, brighter when turned.
 const ED_HITBOX_OBJ_COLOR = "#cc33ff";
 const ED_HITBOX_SPR_COLOR = "#33ccff";
@@ -77,7 +77,7 @@ const ED_MARK_MIN_PX = 2;
 const ED_CENTER_REACH = 1;
 const ED_CENTER_MIN_REACH = 2;
 // Paths, as the original drew them: lines through the points, the entry's current path in its own
-// colour, faint when the entry is only hovered; the points drawn with the node sprite, tinted for
+// color, faint when the entry is only hovered; the points drawn with the node sprite, tinted for
 // the first, the middle ones and the last, the one under the mouse and the one being dragged.
 const ED_PATH_CUR_COLOR = "#ffffaa";
 const ED_PATH_COLOR = "#66aaaa";
@@ -347,7 +347,7 @@ const EdView = {
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.globalAlpha = 1;
 		ctx.globalCompositeOperation = "source-over";
-		// the room's backdrop colour as in play, when it has one
+		// the room's backdrop color as in play, when it has one
 		ctx.fillStyle = room !== null && room.bd_color !== undefined ? "#" + room.bd_color : ED_CLEAR_COLOR;
 		ctx.fillRect(0, 0, cvs.width, cvs.height);
 		if (room === null) return;
@@ -586,7 +586,7 @@ const EdView = {
 			}
 		});
 
-		// The bounds overlay: each entry's kind gives its colour, and view bounds by name count too,
+		// The bounds overlay: each entry's kind gives its color, and view bounds by name count too,
 		// as some rooms made them from other kinds.
 		if (ed.drawBounds && !ed.showAsPlayer) {
 			for (const lyr of room.layers) {

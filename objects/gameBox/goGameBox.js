@@ -37,7 +37,7 @@ const GB_STATIC_GREY_MIN = 40;
 const GB_STATIC_GREY_SPAN = 210;
 const GB_STATIC_MAX_ALPHA = 0.6;
 
-// Munchie: the maze picture, its wall colour and the colour they flash to after a clear
+// Munchie: the maze picture, its wall color and the color they flash to after a clear
 const GB_MUNCHIE_SPRITE = "sMBGMunchiePuzzle1";
 const GB_MUNCHIE_WALL = "#0000ff";
 const GB_MUNCHIE_WALL_FLASH = "#99ffff";
@@ -108,7 +108,7 @@ const GB_SPAZE_PLAYER_ROW = 18;
 const GB_SPAZE_GUN_ROW = 17;
 const GB_SPAZE_SHOT_ROW = 18;
 const GB_SPAZE_SHIELD_ROW = 19;
-// vaders: colours, the faint trailing cells, the three-cell shape, and how many may be out
+// vaders: colors, the faint trailing cells, the three-cell shape, and how many may be out
 const GB_SPAZE_VADERS = ["#33bb33", "#00cc66", "#77cc00"];
 const GB_SPAZE_VADER_GHOST = 0.5;
 const GB_SPAZE_VADER_SHAPE = [0, 0, -1, -1, 1, -1];
@@ -226,7 +226,7 @@ class oGbGame extends oBaseObject {
 		return [GB_OVERLAY_SPRITE];
 	}
 
-	// a single pixel of the current colour, ignored if it falls off the screen
+	// a single pixel of the current color, ignored if it falls off the screen
 	drawPixel(xx, yy) {
 		if (xx < 0 || xx >= GB_SCREEN_W || yy < 0 || yy >= GB_SCREEN_H) return;
 		Draw.rectangle(this.x + xx, this.y + yy, this.x + xx, this.y + yy, 0);
@@ -285,7 +285,7 @@ class oGbGameMunchie extends oGbGame {
 		this.me = [1, 1, 0];
 		this.spawn = [0, 0];
 		this.hunters = [];
-		this.hunterColour = -1;
+		this.hunterColor = -1;
 		this.power = 0;
 		this.spawnWait = 0;
 	}
@@ -371,8 +371,8 @@ class oGbGameMunchie extends oGbGame {
 	spawnHunter() {
 		if (this.power > 0 || (this.spawnWait > 0 && --this.spawnWait > 0)) return;
 		if (this.hunters.length < GB_MUNCHIE_HUNTER_MAX) {
-			this.hunterColour = (this.hunterColour + 1) % GB_MUNCHIE_HUNTERS.length;
-			this.hunters.push([this.spawn[0], this.spawn[1], rng.irandomRange(1, 4), GB_MUNCHIE_HUNTERS[this.hunterColour]]);
+			this.hunterColor = (this.hunterColor + 1) % GB_MUNCHIE_HUNTERS.length;
+			this.hunters.push([this.spawn[0], this.spawn[1], rng.irandomRange(1, 4), GB_MUNCHIE_HUNTERS[this.hunterColor]]);
 			this.spawnWait = GB_MUNCHIE_SPAWN_WAIT;
 		}
 	}
@@ -475,7 +475,7 @@ class oGbGameSpaze extends oGbGame {
 		this.shot = [0, -1];
 		this.shield = [];
 		this.vaders = [];
-		this.vaderColour = -1;
+		this.vaderColor = -1;
 		this.killed = 0;
 		this.spawnWait = 0;
 		this.dropWait = 0;
@@ -592,8 +592,8 @@ class oGbGameSpaze extends oGbGame {
 			this.spawnWait = 1;
 			return;
 		}
-		this.vaderColour = (this.vaderColour + 1) % GB_SPAZE_VADERS.length;
-		this.vaders.push([free[rng.irandom(free.length - 1)], 0, GB_SPAZE_VADERS[this.vaderColour]]);
+		this.vaderColor = (this.vaderColor + 1) % GB_SPAZE_VADERS.length;
+		this.vaders.push([free[rng.irandom(free.length - 1)], 0, GB_SPAZE_VADERS[this.vaderColor]]);
 		this.waveSpawned++;
 		this.spawnWait = this.waveBeat + here * Math.floor(GB_SPAZE_SPAWN_EACH_BEATS * this.waveBeat) + rng.irandom(GB_SPAZE_SPAWN_WOBBLE);
 	}

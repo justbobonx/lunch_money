@@ -3,7 +3,7 @@
 // line and bars over everything. It is drawn on the same canvas as the room, laid out on the
 // original's 640 wide overlay grid scaled up by a whole number, and takes the mouse and wheel in the
 // same world as the room, so nothing traps them. The layer list keeps the original's rows, prefixes,
-// colours, paging and clicks, and its rows edit as the original's text fields did: adding, renaming,
+// colors, paging and clicks, and its rows edit as the original's text fields did: adding, renaming,
 // deleting by clearing the name, moving, and the sorting, disabled and locked switches.
 
 // the overlay grid's width; the scale is the whole number nearest to fitting it across the screen
@@ -36,7 +36,7 @@ const ED_FIELD_HOT_ALPHA = 1;
 const ED_BLINK_MS = 400;
 const ED_DOUBLE_MS = 300;
 
-// field colours: room header, add button, a layer row, the current layer, a layer hidden in the editor
+// field colors: room header, add button, a layer row, the current layer, a layer hidden in the editor
 const ED_ROOM_COLOR = "#aaffcc";
 const ED_ADD_COLOR = "#aaeecc";
 const ED_ROW_COLOR = "#99aacc";
@@ -49,7 +49,7 @@ const ED_EDIT_BLINK_MS = 350;
 const ED_DIRTY_MARK = " *";
 
 // The room list under the header: its spot, its width before padding, row height, text inset,
-// colours, and the last row's text, which adds a room.
+// colors, and the last row's text, which adds a room.
 const ED_LIST_X = 4;
 const ED_LIST_Y = 25;
 const ED_LIST_W = 100;
@@ -568,7 +568,7 @@ const EdGui = {
 	},
 
 	// The overlay's fields as they show now: the room header, the rows on the page, the add button,
-	// the picker's fields and the path and entry group fields, each with its text, colour, backing
+	// the picker's fields and the path and entry group fields, each with its text, color, backing
 	// box, and whether the mouse is over it. A hovered field blinks arrows after its text, which
 	// widens its box as in the original. The path and group fields line up on their right ends.
 	fields() {

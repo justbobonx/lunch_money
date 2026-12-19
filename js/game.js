@@ -26,7 +26,7 @@ const SAVE_EVERY_UPDATES = 300;
 const NO_SAVE_PARAM = "nosave";
 
 // The loading screen on the page canvas while the object files and sprite sheets arrive: its
-// background, text and bar colours, the text's font and gap above the bar, and the bar's size,
+// background, text and bar colors, the text's font and gap above the bar, and the bar's size,
 // all in display pixels.
 const LOADING_BG_COLOR = "#101018";
 const LOADING_TEXT_COLOR = "#ffffff";

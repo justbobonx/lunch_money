@@ -72,7 +72,7 @@ const SAY_FADE_TIME = 10;
 // How much lower words sit when they have no box, so they line up where the box would have begun.
 const SAY_NO_BOX_LOWER = 2;
 // A message across the screen: how far above the camera's spot, how long before it fades, the
-// fade, its backing colour, and its font.
+// fade, its backing color, and its font.
 const SAY_SCREEN_OFFY = -40;
 const SAY_SCREEN_FADE_START = 60;
 const SAY_SCREEN_FADE_TIME = 60;
@@ -1048,7 +1048,7 @@ class World {
 		rm.wd = smap.roomw !== undefined ? smap.roomw : DEFAULT_ROOM_W;
 		rm.ht = rm.wd * 9 / 16;
 		rebuildCollisionGrid(this);
-		// the colour the screen clears to; the original saved it but always cleared to black
+		// the color the screen clears to; the original saved it but always cleared to black
 		rm.bd_color = smap.bd_color !== undefined ? "#" + smap.bd_color : SCREEN_CLEAR_COLOR;
 		rm.bd_sprite = undefined;
 		rm.camx = smap.camx;
@@ -1123,7 +1123,7 @@ class World {
 				// The entry as saved is the config, picture or object, under the same names. Only what
 				// it actually saved goes in, so anything it leaves out keeps whatever the thing set up for
 				// itself, a plain picture's defaults or an object's own starting frame and speed. The
-				// colour gets its mark, the speed is made a number since some files keep it as text, and
+				// color gets its mark, the speed is made a number since some files keep it as text, and
 				// the spot moves by the draw offset, so the thing stands at its footprint and its picture
 				// draws back where it was placed.
 				// Its setup block goes on top, then any settings kept for its name in the object file.
@@ -1558,7 +1558,7 @@ class World {
 
 	// A pop up message above someone, or at a room spot when who is 0, by default a little above
 	// the top of their sprite. Text that is a list shows one after another. The options can set its
-	// fade start and time, float speeds, backing and its colour, text colour, fade, and quick print,
+	// fade start and time, float speeds, backing and its color, text color, fade, and quick print,
 	// which shows the whole text at once. Gives back the message.
 	popMessage(who, text, offx, offy, opts) {
 		if (who === undefined || who === null || text === undefined) return undefined;

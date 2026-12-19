@@ -729,7 +729,7 @@ class oCharTopd extends oChar {
 		}
 
 		// Approximation: the original paints the drop spot through a tint shader in orange when it can
-		// be given, red when not. Here the picture is multiplied by those colours.
+		// be given, red when not. Here the picture is multiplied by those colors.
 		if (this.drop_request && this.carrying) {
 			const c = this.carrying;
 			const tcol = (this.lookObjs.length > 0 && this.lookObjs[0].cangive) ? "#ff9900" : "#ff3300";

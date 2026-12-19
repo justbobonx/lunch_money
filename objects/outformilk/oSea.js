@@ -46,7 +46,7 @@ const SHARK_BITE_SPRITE = "s_sharky_chomp";
 const SHARK_SIGHT_MASK = "s_sharky_look";
 const SHARK_BITE_MASK = "s_sharky_attack";
 // the bubbles let out turning back: how many in each of the updates it lasts, their speed range,
-// air drag, lift, opacity range and fade, the lifetime range, and their colours
+// air drag, lift, opacity range and fade, the lifetime range, and their colors
 const SHARK_BUBBLE_AMOUNT = 1;
 const SHARK_BUBBLE_SPEED = [0.3, 0.4];
 const SHARK_BUBBLE_DRAG = 0.004;
@@ -56,7 +56,7 @@ const SHARK_BUBBLE_FADE = -0.01;
 const SHARK_BUBBLE_LIFETIME = [120, 180];
 const SHARK_BUBBLE_COLORS = ["#99ddff", "#eeeeff", "#00bbff"];
 
-// Splits a colour written as #rrggbb into its red, green and blue.
+// Splits a color written as #rrggbb into its red, green and blue.
 function seaColorChannels(color) {
 	return [parseInt(color.substr(1, 2), 16), parseInt(color.substr(3, 2), 16), parseInt(color.substr(5, 2), 16)];
 }

@@ -360,7 +360,7 @@ class oSpeckler extends oBaseObject {
 // object that every so many updates lets out a handful of particles. The particles are not objects,
 // just records in its own list, moved in its update and drawn in its place in the layer.
 // Each one starts at the emitter with the emitter's speed, plus a push in a random direction and
-// a second one, a random nudge each way, and a random size, opacity and colour from the list.
+// a second one, a random nudge each way, and a random size, opacity and color from the list.
 // Then each update it slows in the air, takes the wind and gravity, fades and grows or shrinks.
 // Only when told to stop on objects does it look for solids: there it stops and stays, or is gone
 // when told to die on landing, and a stopped one falls again once what it lay on moves away.

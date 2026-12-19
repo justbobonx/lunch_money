@@ -76,7 +76,7 @@ const INVSCR_ITEM_COLOR = "#ccccee";
 const INVSCR_ITEM_GAP = 4;
 
 // The console screen: the close up picture, its spot and stretch, the text's spot, wrap width, font,
-// colour and line spacing as a share of the font's height, the header over every text, and the
+// color and line spacing as a share of the font's height, the header over every text, and the
 // text a console shows when its room gives none.
 const CONSOLE_PICTURE = "s_ship_small_console_closeup";
 const CONSOLE_PICTURE_X = 320;

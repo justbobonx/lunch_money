@@ -25,7 +25,7 @@ const SP_BRUSH_MAX = 64;
 const SP_UNDO_LIMIT = 50;
 const SP_MAX_SPRITE_COLORS = 63;
 
-// canvas rendering constants, colours strictly six-digit hex
+// canvas rendering constants, colors strictly six-digit hex
 // checker square size in sprite pixels, so the checker scales with the zoom
 const SP_CHECKER_CELLS = 1;
 const SP_CHECKER_LIGHT = "#2a2a36";
@@ -47,7 +47,7 @@ const SP_ERASE_PREVIEW_BORDER = "#aaaacc";
 const SP_LINE_SNAP = 0.5;
 const SP_DASH_STEP_MS = 160;
 
-// default four-by-eight palette: top-left is fixed erase, followed by black, white and classic colours
+// default four-by-eight palette: top-left is fixed erase, followed by black, white and classic colors
 const SP_DEFAULT_PALETTE = [
 	{ hex: "#000000", a: 0 },
 	{ hex: "#000000", a: 255 },
@@ -149,7 +149,7 @@ const SpritePaint = {
 	panDrag: null,
 	lastMiddleDown: 0,
 
-	// palette and active left/right colours
+	// palette and active left/right colors
 	palette: [],
 	leftIndex: 1,
 	rightIndex: 0,
@@ -327,7 +327,7 @@ const SpritePaint = {
 
 		for (const [box, slot] of [[this.el.leftSwatch.parentElement, "left"], [this.el.rightSwatch.parentElement, "right"]]) {
 			box.classList.add("editable");
-			box.title = "Double-click to edit this colour";
+			box.title = "Double-click to edit this color";
 			box.addEventListener("dblclick", (e) => {
 				e.preventDefault();
 				this.openActiveColorDialog(slot);
@@ -1292,7 +1292,7 @@ const SpritePaint = {
 		this.el.hoverReadout.textContent = "Pixel: " + x + ", " + y;
 	},
 
-	// ---- palette storage, rendering and colour picker
+	// ---- palette storage, rendering and color picker
 
 	loadPalette() {
 		let loaded = null;
@@ -1324,7 +1324,7 @@ const SpritePaint = {
 		} catch (e) {}
 	},
 
-	// Shows the active left and right colours and highlights the matching swatches in place,
+	// Shows the active left and right colors and highlights the matching swatches in place,
 	// leaving the swatch buttons themselves alone so a double-click still reaches them.
 	syncActiveColors() {
 		this.el.leftSwatch.style.background = spColorToCss(this.leftColor);
@@ -1430,7 +1430,7 @@ const SpritePaint = {
 		const hex = /^#[0-9a-fA-F]{6}$/.test(rawHex) ? rawHex.toLowerCase() : this.el.colorPicker.value.toLowerCase();
 		const a = spClampByte(this.el.colorAlpha.value);
 		if (this.editingTarget === "left" || this.editingTarget === "right") {
-			// editing an active colour directly leaves it no longer tied to a palette swatch
+			// editing an active color directly leaves it no longer tied to a palette swatch
 			if (this.editingTarget === "left") {
 				this.leftColor = { hex: hex, a: a };
 				this.leftIndex = -1;
@@ -1511,7 +1511,7 @@ const SpritePaint = {
 		this.rightColor = { hex: "#000000", a: 0 };
 		this.savePalette();
 		this.renderPalette();
-		this.host.setStatus("Loaded " + (next.length - 1) + " colours from sprite.");
+		this.host.setStatus("Loaded " + (next.length - 1) + " colors from sprite.");
 	},
 
 	resetPalette() {
@@ -1686,7 +1686,7 @@ const SpritePaint = {
 		}
 	},
 
-	// Shows what a left-click with the pencil would draw: the brush footprint in the left colour,
+	// Shows what a left-click with the pencil would draw: the brush footprint in the left color,
 	// the checker where erasing would clear, or the copied stamp pixels, all kept inside the frame.
 	drawBrushCursor(ctx, w, h, z) {
 		if (!this.hoverPixel || this.drag) return;

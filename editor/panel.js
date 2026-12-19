@@ -27,7 +27,7 @@ const ED_PANEL_SWATCH_W = 14;
 const ED_PANEL_RAW_ROWS = 14;
 // how many lines tall the big box for one table value is
 const ED_PANEL_VALUE_ROWS = 8;
-// colours, and how see through the panel's back is
+// colors, and how see through the panel's back is
 const ED_PANEL_BACK_COLOR = "#12121a";
 const ED_PANEL_BACK_ALPHA = 0.85;
 const ED_PANEL_BORDER_COLOR = "#5a5a78";
@@ -56,7 +56,7 @@ const ED_PANEL_WHEEL_COARSE = 10;
 const ED_PANEL_WHEEL_DECIMALS = 6;
 
 // The code boxes of the block half: one indent step, counted in spaces, which is one tab since
-// the data files indent with tabs; and their colours for quoted text, numbers, the words true, false
+// the data files indent with tabs; and their colors for quoted text, numbers, the words true, false
 // and null, keys, brackets, the fold arrows, a found matching bracket, selected text and the caret.
 const ED_PANEL_CODE_TAB = 4;
 const ED_PANEL_CODE_STRING_COLOR = "#99dd88";
@@ -105,7 +105,7 @@ const ED_PANEL_INTERNAL_KEYS = ["mask", "dmi", "persistent", "active", "timers",
 // are offered too and the keys marked special; whether the things are still there; and what is
 // worked out again after a field changes.
 // A field has a label and a type: read only, text, number (one above zero when it must be),
-// box, colour (may be left empty when allowed), sprite name or a choice. It reads and writes each
+// box, color (may be left empty when allowed), sprite name or a choice. It reads and writes each
 // thing open, or with the holder mark the things holding the block, as a layer's group. Its undo
 // step keeps the field of its key on each thing, or the fields it lists when it sets more than that
 // one. A field with its own put does its own checking and undo step, and tells why it refused, if it
@@ -191,7 +191,7 @@ const ED_PANEL_KINDS = {
 			{ key: "count", label: "entries", type: "read", get: (l) => l.lsprites.length },
 			{ key: "type", label: "group type", type: "choice", holder: true, options: ED_PANEL_GROUP_TYPES,
 				get: (g) => g.type, set: (g, v) => { g.type = v; } },
-			{ key: "bgcolor", label: "group colour", type: "color", empty: true, holder: true,
+			{ key: "bgcolor", label: "group color", type: "color", empty: true, holder: true,
 				get: (g) => String(g.bgcolor).toUpperCase(), set: (g, v) => { g.bgcolor = v; } },
 			{ key: "bd_sprite", label: "backdrop", type: "sprite", holder: true, keeps: ["bdName", "bd_sprite"],
 				get: (g) => (g.bdName !== undefined ? g.bdName : ""), set: (g, v) => {
@@ -250,7 +250,7 @@ const ED_PANEL_KINDS = {
 			} },
 			{ key: "roomh", label: "height", type: "read", get: (r) => EdFile.number(r.roomh) },
 			// six hex digits as the room file holds them; the screen clears to it, empty leaves it out
-			{ key: "bd_color", label: "backdrop colour", type: "color", empty: true,
+			{ key: "bd_color", label: "backdrop color", type: "color", empty: true,
 				get: (r) => (r.bd_color !== undefined ? String(r.bd_color).toUpperCase() : ""), set: (r, v) => { r.bd_color = v === "" ? undefined : v; } },
 			{ key: "grid_size", label: "grid size", type: "num", positive: true, get: (r) => r.grid_size, set: (r, v) => { r.grid_size = v; } },
 			{ key: "grid_lock", label: "grid lock", type: "check", get: (r) => (r.grid_lock ? 1 : 0), set: (r, v) => { r.grid_lock = v; } },
@@ -295,7 +295,7 @@ const EdPanel = {
 	// whether the block shows as its whole text, and whether a field is being let go by closing
 	raw: false,
 	closing: false,
-	// a colour shown live on the things of a field before it is put on, or nothing: the field and
+	// a color shown live on the things of a field before it is put on, or nothing: the field and
 	// what each thing showed before, so each gets its own back when the preview is dropped
 	shown: null,
 	// the keys used in setup blocks across the room files, by list, each with a value seen
@@ -372,8 +372,8 @@ const EdPanel = {
 			+ "#ed_panel .rowend { grid-column: 3; }\n"
 			+ "#ed_panel button.confirm, #ed_panel button.confirm:hover, #ed_panel button.confirm:focus { color: " + ED_PANEL_CONFIRM_COLOR + "; border-color: " + ED_PANEL_CONFIRM_COLOR + "; }\n"
 			// The code boxes: the panel's font, size, line height and unsmoothed drawing, its text and
-			// back colours, no border of their own, the resize corner of the plain text boxes, a gutter
-			// in the panel's colours, and the colouring of the text, the fold arrows and a matching bracket.
+			// back colors, no border of their own, the resize corner of the plain text boxes, a gutter
+			// in the panel's colors, and the coloring of the text, the fold arrows and a matching bracket.
 			+ "#ed_panel .CodeMirror { box-sizing: border-box; width: 100%; resize: both; overflow: hidden;"
 			+ " background: transparent; color: " + ED_PANEL_TEXT_COLOR + "; border: 0; border-bottom: " + p + " solid " + ED_PANEL_LINE_COLOR + ";"
 			+ " font-family: \"" + ED_PANEL_FONT_NAME + "\", monospace; font-size: " + px(ED_PANEL_FONT_PX) + "; line-height: " + px(ED_PANEL_LINE_H) + ";"
@@ -561,7 +561,7 @@ const EdPanel = {
 			return;
 		}
 		if (EdEdit.rev !== this.rev) {
-			// something else changed the room, as undoing does, so a colour shown live is not put
+			// something else changed the room, as undoing does, so a color shown live is not put
 			// back over it
 			this.shown = null;
 			this.fill();
@@ -575,7 +575,7 @@ const EdPanel = {
 		for (const w of this.el.querySelectorAll(".CodeMirror")) w.CodeMirror.refresh();
 	},
 
-	// Turns a plain text box of the block half into a code box with coloured text, fold arrows in a
+	// Turns a plain text box of the block half into a code box with colored text, fold arrows in a
 	// gutter and matching brackets shown, when the code editor library is loaded; without it the
 	// plain text box stays as it is. The code box sits in the plain box's place, keeps the plain
 	// box's text up to date as it is typed so the same commit reads it, marks it changed, puts it on
@@ -656,7 +656,7 @@ const EdPanel = {
 		this.msg.textContent = text;
 	},
 
-	// Lays out the value fields of the kind open: a label and an input each, colours with a swatch,
+	// Lays out the value fields of the kind open: a label and an input each, colors with a swatch,
 	// and the holder's fields under a heading of their own, shown only when there is a holder.
 	// Typing marks a field changed; enter or leaving it puts the change on. Boxes, choices and the
 	// swatch put theirs on at once.
@@ -734,7 +734,7 @@ const EdPanel = {
 						this.show(f, v);
 					});
 				}
-				// a colour shown live and never put on by the picker closing goes back once the
+				// a color shown live and never put on by the picker closing goes back once the
 				// swatch lets go of the focus
 				if (f.live) box.swatch.addEventListener("blur", () => this.endShown(f));
 				box.swatch.addEventListener("change", () => {
@@ -767,7 +767,7 @@ const EdPanel = {
 		put();
 	},
 
-	// Shows a colour live on every thing a field is for, so the room draws with it while it is being
+	// Shows a color live on every thing a field is for, so the room draws with it while it is being
 	// picked or typed. The first time, what each thing showed is kept, each its own, so they can all
 	// get it back. Nothing is kept for undo and the room is not marked changed.
 	show(f, v) {
@@ -777,13 +777,13 @@ const EdPanel = {
 		for (const w of this.shown.was) this.paint(f, w.thing, v);
 	},
 
-	// Puts a colour on one thing, and on the stand in a shaped object draws through.
+	// Puts a color on one thing, and on the stand in a shaped object draws through.
 	paint(f, thing, v) {
 		f.set(thing, v);
 		if (thing.look !== null && thing.look !== undefined) thing.look.col = thing.col;
 	},
 
-	// Gives every thing back what it showed before the live colour, and ends the preview.
+	// Gives every thing back what it showed before the live color, and ends the preview.
 	dropShown() {
 		const shown = this.shown;
 		if (shown === null) return;
@@ -791,15 +791,15 @@ const EdPanel = {
 		for (const w of shown.was) this.paint(shown.f, w.thing, w.value);
 	},
 
-	// Ends a live colour that was never put on: the old colours go back and the fields show them.
+	// Ends a live color that was never put on: the old colors go back and the fields show them.
 	endShown(f) {
 		if (this.shown === null || this.shown.f !== f) return;
 		this.dropShown();
 		this.fill();
 	},
 
-	// While a live colour's text is typed: six hex digits show live, anything else gives the old
-	// colours back until it is six again.
+	// While a live color's text is typed: six hex digits show live, anything else gives the old
+	// colors back until it is six again.
 	showTyped(f) {
 		const m = /^#?([0-9a-f]{6})$/i.exec(this.inputs[f.key].input.value.trim());
 		if (m === null) this.dropShown();
@@ -855,7 +855,7 @@ const EdPanel = {
 	commitField(f) {
 		const kind = ED_PANEL_KINDS[this.kind];
 		const input = this.inputs[f.key].input;
-		// a colour shown live goes back first, so the change is kept from what was there before it,
+		// a color shown live goes back first, so the change is kept from what was there before it,
 		// and the fields show the values again when nothing is put on
 		const wasShown = this.shown !== null;
 		this.dropShown();

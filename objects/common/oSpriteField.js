@@ -4,7 +4,7 @@
 
 // Sprites per square pixel of the field, until the room says otherwise.
 const SPRITE_FIELD_PER_SQP = 0.005;
-// The sprite each piece shows, and the colour until the field takes the colour the room gave it.
+// The sprite each piece shows, and the color until the field takes the color the room gave it.
 const SPRITE_FIELD_DEFAULT_SPRITE = "star1";
 const SPRITE_FIELD_DEFAULT_COLOR = "#ffffff";
 // Each piece's twinkle speed is picked between these.
@@ -43,7 +43,7 @@ class oSpriteField extends oBaseObject {
 		this.depth_var = SPRITE_FIELD_DEPTH_VAR;
 	}
 
-	// Takes the field's size from its stretched picture, the colour the room gave it, and scatters
+	// Takes the field's size from its stretched picture, the color the room gave it, and scatters
 	// the pieces.
 	init() {
 		super.init();

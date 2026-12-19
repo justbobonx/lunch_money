@@ -39,7 +39,7 @@ const EdRoom = {
 			grid_size: smap.grid_size !== undefined ? smap.grid_size : ED_DEFAULT_GRID,
 			last_sp_flt: smap.last_sp_flt !== undefined ? smap.last_sp_flt : ED_DEFAULT_SPRITE_FILTER,
 			last_ob_flt: smap.last_ob_flt !== undefined ? smap.last_ob_flt : ED_DEFAULT_OBJECT_FILTER,
-			// the backdrop colour as hex digits, and the room's setup block as its raw text, with
+			// the backdrop color as hex digits, and the room's setup block as its raw text, with
 			// whether the panel wrote that block and it waits to be laid out in its place
 			bd_color: smap.bd_color,
 			// whether saving makes the area bounds again, as the file holds it
@@ -106,7 +106,7 @@ const EdRoom = {
 		return lyr;
 	},
 
-	// An entry record from a saved entry map: the same config the player builds, the colour marked,
+	// An entry record from a saved entry map: the same config the player builds, the color marked,
 	// the speed made a number and the spot moved to the footprint, so the picture draws back where
 	// it was placed. Pasting and placing make their entries through here too.
 	record(spri, lyr) {

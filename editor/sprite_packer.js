@@ -179,7 +179,7 @@ const EdPacker = {
 		}
 		if (interlace !== 0) throw new Error("Interlaced PNG images are not supported.");
 		const channels = PACK_PNG_CHANNELS[colorType];
-		if (!channels) throw new Error("Unsupported PNG colour type.");
+		if (!channels) throw new Error("Unsupported PNG color type.");
 		if (bitDepth !== 8 && bitDepth !== 16 && !(colorType === PACK_PNG_COLOR_PALETTE && (bitDepth === 1 || bitDepth === 2 || bitDepth === 4))) {
 			throw new Error("Unsupported PNG bit depth.");
 		}

@@ -1,6 +1,6 @@
 // Shared easing curves for fades and motion: straight line, ease in, ease out, and ease in and
 // out, using the same cubic curve the camera uses for zoom and panning. Also blends two hex
-// colours by an eased share, moving hue, saturation and lightness so the colours between stay vivid.
+// colors by an eased share, moving hue, saturation and lightness so the colors between stay vivid.
 
 const EASE_LINEAR = "linear";
 const EASE_IN = "in";
@@ -16,12 +16,12 @@ const EASE_CHANNEL_MAX = 255;
 // a full turn of the hue wheel, and half of it, as shares from zero to one
 const EASE_HUE_TURN = 1;
 const EASE_HUE_HALF = 0.5;
-// sixths of the hue wheel where each colour channel takes the lead
+// sixths of the hue wheel where each color channel takes the lead
 const EASE_HUE_SIXTH = 1 / 6;
 const EASE_HUE_THIRD = 1 / 3;
 const EASE_HUE_TWO_THIRDS = 2 / 3;
 
-// Reads a six digit hex colour into red, green and blue bytes, or black when the text does not fit.
+// Reads a six digit hex color into red, green and blue bytes, or black when the text does not fit.
 function easeHexToRgb(hex) {
 	if (typeof hex !== "string" || hex.length !== 7 || hex.charAt(0) !== "#") return [0, 0, 0];
 	const r = parseInt(hex.slice(1, 3), EASE_HEX_BASE);
@@ -32,7 +32,7 @@ function easeHexToRgb(hex) {
 }
 
 // Turns red, green and blue bytes into hue, saturation and lightness, each from zero to one.
-// A colour with no difference between its channels, such as white, black or grey, has no hue.
+// A color with no difference between its channels, such as white, black or grey, has no hue.
 function easeRgbToHsl(rgb) {
 	const r = rgb[0] / EASE_CHANNEL_MAX;
 	const g = rgb[1] / EASE_CHANNEL_MAX;
@@ -124,9 +124,9 @@ class Easer {
 		return startv + (endv - startv) * Easer.at(elapsed, total, mode);
 	}
 
-	// Blends two hex colours by a share from zero to one through hue, saturation and lightness.
-	// The hue takes the shorter way around the wheel. If one colour is white, black or grey, the
-	// fade keeps the other colour's hue and changes only saturation and lightness.
+	// Blends two hex colors by a share from zero to one through hue, saturation and lightness.
+	// The hue takes the shorter way around the wheel. If one color is white, black or grey, the
+	// fade keeps the other color's hue and changes only saturation and lightness.
 	static color(startHex, endHex, share) {
 		const a = easeRgbToHsl(easeHexToRgb(startHex));
 		const b = easeRgbToHsl(easeHexToRgb(endHex));

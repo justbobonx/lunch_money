@@ -3,7 +3,7 @@
 // How far from the player, then how close that has to be to start a growl.
 const GRUMBLE_DIST_TRIM = 5;
 const GRUMBLE_NEAR = 35;
-// The growl sits this far from the usual pop spot, in this red-pink. The original colour was
+// The growl sits this far from the usual pop spot, in this red-pink. The original color was
 // written in blue-green-red order, so the matching red-green-blue is this, not a straight swap
 // of the digits.
 const GRUMBLE_POP_OFFX = 0;

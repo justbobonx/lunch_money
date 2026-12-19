@@ -4,15 +4,15 @@
 // up the player's controls are off and it reads the menu controller; they come back as they were
 // when it closes.
 // The kinds of box:
-//   0  colours, one hole: an arrow slides the tile next to the hole into it, until each colour is
+//   0  colors, one hole: an arrow slides the tile next to the hole into it, until each color is
 //      one touching group
-//   1  colours: arrows move the cursor, held A and an arrow turns its row or column round by one,
+//   1  colors: arrows move the cursor, held A and an arrow turns its row or column round by one,
 //      to the same end
 //   2  letters, two rows: turn rows and columns as in 1 until the rows spell two words
-//   3  colours hanging from the top: A shoots the next tile up the cursor's column; three or more
-//      touching of a colour pop, and tiles left hanging fall out of the bottom and pop too
-//   3.1  colours floating to the top: A takes the bottom tile of the cursor's column and the run of
-//      its colour above it, X puts what is held back under the column; three or more pop
+//   3  colors hanging from the top: A shoots the next tile up the cursor's column; three or more
+//      touching of a color pop, and tiles left hanging fall out of the bottom and pop too
+//   3.1  colors floating to the top: A takes the bottom tile of the cursor's column and the run of
+//      its color above it, X puts what is held back under the column; three or more pop
 //   4  faces falling in from the top: A swaps the two tiles under the wide cursor; three or more in
 //      a row or column pop and give back a little time
 //   5  numbers: held A traces a chain of tiles; let go on a chain of two or more adding up to a
@@ -34,7 +34,7 @@ const PB_BAR_SPRITE = "s_timer_bg";
 const PB_CELL_SPRITE = "s_pb_empty_box";
 const PB_CIRCUIT_SPRITE = "s_pb_empty_circuit";
 // the tiles of each set, and what a popped tile leaves behind
-const PB_COLOUR_SPRITE = "s_pb_box_w";
+const PB_COLOR_SPRITE = "s_pb_box_w";
 const PB_GUY_SPRITE = "s_pb_box_guys";
 const PB_LETTER_SPRITE = "s_pb_box_let";
 const PB_NUMBER_SPRITE = "s_pb_box_num";
@@ -54,56 +54,56 @@ const PB_HELD_UPDATES = 4;
 // dropped held tiles start this far up from the bottom edge
 const PB_DROP_START = 0.8;
 
-// The colours of colour tiles, in the order more colours are added, and the letters' and numbers'
-// own colours. A letter in place in a spelled box shows brighter, one out of place dimmer, and the
+// The colors of color tiles, in the order more colors are added, and the letters' and numbers'
+// own colors. A letter in place in a spelled box shows brighter, one out of place dimmer, and the
 // answer shown on a loss in between.
-const PB_COLOURS = ["#ff0000", "#00ff00", "#0000ff", "#ff8000", "#ffff00", "#aa00ff", "#00ffd5", "#ff00aa"];
-const PB_LETTER_COLOURS = ["#f0c1c1", "#f0d5c1", "#f0eac1", "#e1f0c1", "#ccf0c1", "#c1f0cb", "#c1f0e0", "#c1ebf0", "#c1d6f0",
+const PB_COLORS = ["#ff0000", "#00ff00", "#0000ff", "#ff8000", "#ffff00", "#aa00ff", "#00ffd5", "#ff00aa"];
+const PB_LETTER_COLORS = ["#f0c1c1", "#f0d5c1", "#f0eac1", "#e1f0c1", "#ccf0c1", "#c1f0cb", "#c1f0e0", "#c1ebf0", "#c1d6f0",
 	"#c1c1f0", "#d6c1f0", "#ebc1f0", "#f0c1e0", "#f06463", "#f0a063", "#f0df63", "#c2f063", "#82f063", "#63f082", "#63f0c1",
 	"#63dff0", "#63a0f0", "#6463f0", "#a463f0", "#e363f0", "#f063be"];
-const PB_NUMBER_COLOURS = ["#f0c1c1", "#ecf0c1", "#c1f0ca", "#c1e3f0", "#d3c1f0", "#f06463", "#e3f063", "#63f07b", "#63c9f0", "#9663f0"];
-const PB_GUY_COLOUR = "#ffffff";
+const PB_NUMBER_COLORS = ["#f0c1c1", "#ecf0c1", "#c1f0ca", "#c1e3f0", "#d3c1f0", "#f06463", "#e3f063", "#63f07b", "#63c9f0", "#9663f0"];
+const PB_GUY_COLOR = "#ffffff";
 const PB_IN_PLACE_SHADE = 255 / 240;
 const PB_OUT_OF_PLACE_SHADE = 128 / 240;
 const PB_ANSWER_SHADE = 200 / 240;
 
 // the screen shade behind the box and over it while paused, and the paused question
-const PB_SHADE_COLOUR = "#000000";
+const PB_SHADE_COLOR = "#000000";
 const PB_SHADE_ALPHA = 0.5;
 const PB_QUIT_TEXT = "Quit?";
 const PB_QUIT_FONT = "ftSmall";
-const PB_QUIT_COLOUR = "#ffffff";
+const PB_QUIT_COLOR = "#ffffff";
 const PB_QUIT_ALPHA = 0.8;
-// the frames' colour: won, lost, the last seconds flashing, and playing
-const PB_FRAME_WIN_COLOUR = "#66ff66";
-const PB_FRAME_LOSE_COLOUR = "#ff0000";
-const PB_FRAME_FLASH_COLOUR = "#ff6666";
-const PB_FRAME_COLOUR = "#ffffff";
-// the time bar's colour above the first time, above the second, below it, and flashing; the flash
+// the frames' color: won, lost, the last seconds flashing, and playing
+const PB_FRAME_WIN_COLOR = "#66ff66";
+const PB_FRAME_LOSE_COLOR = "#ff0000";
+const PB_FRAME_FLASH_COLOR = "#ff6666";
+const PB_FRAME_COLOR = "#ffffff";
+// the time bar's color above the first time, above the second, below it, and flashing; the flash
 // starts below this many seconds
 const PB_TIME_HIGH = 30;
 const PB_TIME_LOW = 10;
-const PB_TIME_HIGH_COLOUR = "#00cc00";
-const PB_TIME_MID_COLOUR = "#cccc00";
-const PB_TIME_LOW_COLOUR = "#ff0000";
-const PB_TIME_FLASH_COLOUR = "#ff8888";
+const PB_TIME_HIGH_COLOR = "#00cc00";
+const PB_TIME_MID_COLOR = "#cccc00";
+const PB_TIME_LOW_COLOR = "#ff0000";
+const PB_TIME_FLASH_COLOR = "#ff8888";
 const PB_TIME_FLASH_BELOW = 5.5;
-const PB_SCORE_COLOUR = "#00aaff";
-// the empty cells' colour: lost, won and playing; on a loss each tile is left out one time in this many
-const PB_CELL_LOSE_COLOUR = "#ff0000";
-const PB_CELL_WIN_COLOUR = "#00ff00";
-const PB_CELL_COLOUR = "#444444";
+const PB_SCORE_COLOR = "#00aaff";
+// the empty cells' color: lost, won and playing; on a loss each tile is left out one time in this many
+const PB_CELL_LOSE_COLOR = "#ff0000";
+const PB_CELL_WIN_COLOR = "#00ff00";
+const PB_CELL_COLOR = "#444444";
 const PB_LOSE_FLICKER = 11;
 
 // The note a chain leaves at the cursor: how far above, how long before it fades and how long the
-// fade takes for a scoring chain and for a miss, how fast it floats up, and its colours.
+// fade takes for a scoring chain and for a miss, how fast it floats up, and its colors.
 const PB_NOTE_OFFY = -10;
 const PB_NOTE_FADE_START = 30;
 const PB_NOTE_HIT_FADE = 30;
 const PB_NOTE_MISS_FADE = 10;
 const PB_NOTE_RISE = -0.3;
-const PB_NOTE_HIT_COLOUR = "#66ff66";
-const PB_NOTE_MISS_COLOUR = "#ff3333";
+const PB_NOTE_HIT_COLOR = "#66ff66";
+const PB_NOTE_MISS_COLOR = "#ff3333";
 // a scoring chain's tiles flash this many updates before popping
 const PB_CHAIN_POP_WAIT = 10;
 // number chains: they score when they add up to a multiple of this, that sum divided by it
@@ -124,7 +124,7 @@ const PB_DEBUG_COL = 8;
 const PB_DEBUG_ROW = 12;
 
 // Each kind of box. Its tiles; its columns and rows, each a range picked from; how many kinds of
-// tile, a range, or for colour sorting a most, fewer when the box is small; the lowest kind; the
+// tile, a range, or for color sorting a most, fewer when the box is small; the lowest kind; the
 // share of rows filled from the top at the start; holes; how many full sets of kinds are shuffled
 // together so kinds come out evenly; the cursor's sprite, none to hide it, and where it starts; what
 // the buttons do; what wins; seconds on the clock; which way tiles fall, whether they stick to each
@@ -132,16 +132,16 @@ const PB_DEBUG_ROW = 12;
 // how many touching pop, after how many updates, and how they touch; whether tiles keep falling in
 // from the top; seconds a popped tile gives back; the score to reach; and the cell sprite.
 const PB_KINDS = {
-	"0": { tiles: "colours", cols: [3, 6], rows: [2, 5], mostKinds: 8, holes: 1, cursor: null, start: "corner",
+	"0": { tiles: "colors", cols: [3, 6], rows: [2, 5], mostKinds: 8, holes: 1, cursor: null, start: "corner",
 		rules: "slide", goal: "groups" },
-	"1": { tiles: "colours", cols: [3, 6], rows: [2, 5], mostKinds: 6, cursor: "s_pb_curs_11", start: "middle",
+	"1": { tiles: "colors", cols: [3, 6], rows: [2, 5], mostKinds: 6, cursor: "s_pb_curs_11", start: "middle",
 		rules: "turn", goal: "groups" },
 	"2": { tiles: "letters", cols: [3, 5], rows: [2, 2], kinds: [26, 26], cursor: "s_pb_curs_11", start: "middle",
 		rules: "turn", goal: "phrase" },
-	"3": { tiles: "colours", cols: [5, 7], rows: [8, 10], kinds: [3, 5], fill: 0.5, evenSets: 3,
+	"3": { tiles: "colors", cols: [5, 7], rows: [8, 10], kinds: [3, 5], fill: 0.5, evenSets: 3,
 		cursor: "s_pb_curs_btm_up", start: "bottom", rules: "shoot", goal: 40,
 		fall: 1, sticky: true, fallPops: true, popSize: 3 },
-	"3.1": { tiles: "colours", cols: [5, 7], rows: [8, 10], kinds: [6, 8], fill: 0.8, evenSets: 3,
+	"3.1": { tiles: "colors", cols: [5, 7], rows: [8, 10], kinds: [6, 8], fill: 0.8, evenSets: 3,
 		cursor: "s_pb_curs_btm_grab", start: "bottom", rules: "grab", goal: 40,
 		fall: -1, popSize: 3, popWait: 30 },
 	"4": { tiles: "guys", cols: [7, 9], rows: [7, 9], kinds: [8, 8], fill: 0, cursor: "s_pb_curs_12", start: "middle",
@@ -202,7 +202,7 @@ class oPuzBox extends oBaseObject {
 		game.controller.conOff = true;
 		this.room = game.curroom;
 		this.kind = Object.assign({}, PB_KIND_DEFAULTS, PB_KINDS[String(this.box_type)] || PB_KINDS["0"]);
-		const waits = [Sprites.ensure([PB_FRAME_SPRITE, PB_BAR_SPRITE, PB_CELL_SPRITE, PB_CIRCUIT_SPRITE, PB_COLOUR_SPRITE,
+		const waits = [Sprites.ensure([PB_FRAME_SPRITE, PB_BAR_SPRITE, PB_CELL_SPRITE, PB_CIRCUIT_SPRITE, PB_COLOR_SPRITE,
 			PB_GUY_SPRITE, PB_LETTER_SPRITE, PB_NUMBER_SPRITE, PB_POP_SPRITE, PB_CHAIN_SPRITE, "s_pb_curs_11", "s_pb_curs_12",
 			"s_pb_curs_btm_up", "s_pb_curs_btm_grab"])];
 		// the words are read once, the first time a box needs them, and kept for every box after
@@ -295,15 +295,15 @@ class oPuzBox extends oBaseObject {
 		return this.bag.splice(rng.irandom(this.bag.length - 1), 1)[0];
 	}
 
-	// A tile of a kind standing still in a cell, in its set's sprite and colour. A tile moves on its
+	// A tile of a kind standing still in a cell, in its set's sprite and color. A tile moves on its
 	// own from where it shows towards its cell; it is active from being moved by the player or a fall
 	// until the update after it lands; and while flashing it counts down to popping.
 	newTile(type, i, j) {
 		const sets = {
-			colours: [PB_COLOUR_SPRITE, PB_COLOURS[type], 0],
-			guys: [PB_GUY_SPRITE, PB_GUY_COLOUR, type],
-			letters: [PB_LETTER_SPRITE, PB_LETTER_COLOURS[type], type],
-			numbers: [PB_NUMBER_SPRITE, PB_NUMBER_COLOURS[type], type]
+			colors: [PB_COLOR_SPRITE, PB_COLORS[type], 0],
+			guys: [PB_GUY_SPRITE, PB_GUY_COLOR, type],
+			letters: [PB_LETTER_SPRITE, PB_LETTER_COLORS[type], type],
+			numbers: [PB_NUMBER_SPRITE, PB_NUMBER_COLORS[type], type]
 		};
 		const look = sets[this.kind.tiles];
 		return {
@@ -340,7 +340,7 @@ class oPuzBox extends oBaseObject {
 	}
 
 	// Pops a tile after a number of updates of flashing, or now when none: its cell empties, its pop
-	// picture is left in its colour, the score goes up and anything it does on popping is done.
+	// picture is left in its color, the score goes up and anything it does on popping is done.
 	startPop(t, wait, score, onPop) {
 		t.popWait = wait;
 		t.popScore = score;
@@ -389,10 +389,10 @@ class oPuzBox extends oBaseObject {
 		if (con.iBtnB) this.paused = !this.paused;
 		if (this.paused) return;
 
-		// Won or lost. Colour groups win when each colour is one touching group: the first tile found
-		// of a colour starts its group and spreads through every tile of that colour touching it, so
-		// any tile of that colour reached later is apart from it. A moving tile counts as apart. Tiles
-		// in their colour's only group are marked.
+		// Won or lost. Color groups win when each color is one touching group: the first tile found
+		// of a color starts its group and spreads through every tile of that color touching it, so
+		// any tile of that color reached later is apart from it. A moving tile counts as apart. Tiles
+		// in their color's only group are marked.
 		if (k.goal === "groups") {
 			const groups = {};
 			for (const col of board) for (const t of col) if (t !== null) { t.checked = false; t.win = false; }
@@ -448,7 +448,7 @@ class oPuzBox extends oBaseObject {
 					if (t === null) continue;
 					t.type = this.phrase.charCodeAt(j * cols + i) - 97;
 					t.frame = t.type;
-					t.color = PB_LETTER_COLOURS[t.type];
+					t.color = PB_LETTER_COLORS[t.type];
 					t.shade = PB_ANSWER_SHADE;
 				}
 			}
@@ -651,7 +651,7 @@ class oPuzBox extends oBaseObject {
 			if (points >= 0) {
 				game.popMessage(at, text + ": " + points + (bonus > 0 ? " +" + bonus : ""), 0, PB_NOTE_OFFY, {
 					fadestart: PB_NOTE_FADE_START, fadetime: PB_NOTE_HIT_FADE, floatspdx: 0, floatspdy: PB_NOTE_RISE,
-					drawbg: false, textcolor: PB_NOTE_HIT_COLOUR
+					drawbg: false, textcolor: PB_NOTE_HIT_COLOR
 				});
 				this.score += points + bonus;
 				this.timeLeft = Math.min(this.timeLeft + points + bonus, k.time);
@@ -659,7 +659,7 @@ class oPuzBox extends oBaseObject {
 			} else {
 				game.popMessage(at, text, 0, PB_NOTE_OFFY, {
 					fadestart: PB_NOTE_FADE_START, fadetime: PB_NOTE_MISS_FADE, floatspdx: 0, floatspdy: PB_NOTE_RISE,
-					drawbg: false, textcolor: PB_NOTE_MISS_COLOUR
+					drawbg: false, textcolor: PB_NOTE_MISS_COLOR
 				});
 			}
 		}
@@ -748,11 +748,11 @@ class oPuzBox extends oBaseObject {
 		const over = this.won || this.lost;
 
 		// the screen shaded, then the frames round the time bar, the score bar and the box
-		Draw.color = PB_SHADE_COLOUR;
+		Draw.color = PB_SHADE_COLOR;
 		Draw.alpha = PB_SHADE_ALPHA;
 		Draw.rectangle(sx, sy, sx + lyr.wd, sy + lyr.ht, false);
 		Draw.alpha = 1;
-		Draw.color = this.won ? PB_FRAME_WIN_COLOUR : (this.lost ? PB_FRAME_LOSE_COLOUR : (flash ? PB_FRAME_FLASH_COLOUR : PB_FRAME_COLOUR));
+		Draw.color = this.won ? PB_FRAME_WIN_COLOR : (this.lost ? PB_FRAME_LOSE_COLOR : (flash ? PB_FRAME_FLASH_COLOR : PB_FRAME_COLOR));
 		const barw = boxw - 6;
 		Draw.bgSquare(this.x, this.y - 3, barw, PB_TIMER_H + PB_TIMER_GAP + 4, PB_FRAME_SPRITE);
 		const scoreh = boxh - 6;
@@ -762,11 +762,11 @@ class oPuzBox extends oBaseObject {
 		Draw.bgSquare(this.x - 3, top - 3, boxw, boxh, PB_FRAME_SPRITE);
 
 		// the time bar, and the score bar filling up from the bottom
-		Draw.color = this.timeLeft > PB_TIME_HIGH ? PB_TIME_HIGH_COLOUR : (this.timeLeft > PB_TIME_LOW ? PB_TIME_MID_COLOUR : PB_TIME_LOW_COLOUR);
-		if (!this.won && flash) Draw.color = PB_TIME_FLASH_COLOUR;
+		Draw.color = this.timeLeft > PB_TIME_HIGH ? PB_TIME_HIGH_COLOR : (this.timeLeft > PB_TIME_LOW ? PB_TIME_MID_COLOR : PB_TIME_LOW_COLOR);
+		if (!this.won && flash) Draw.color = PB_TIME_FLASH_COLOR;
 		if (this.timeLeft > 0) Draw.bgSquare(this.x + 2, this.y - 1, Math.ceil(3 + (barw - 7) * (half / k.time)), PB_TIMER_H, PB_BAR_SPRITE);
 		if (scoring) {
-			Draw.color = PB_SCORE_COLOUR;
+			Draw.color = PB_SCORE_COLOR;
 			const filled = Math.min(Math.ceil(scorein * (this.score / k.goal)), scorein);
 			Draw.bgSquare(this.x - 2 + boxw, top + 2 + scorein - filled, PB_SCORE_W, filled, PB_BAR_SPRITE);
 		}
@@ -774,9 +774,9 @@ class oPuzBox extends oBaseObject {
 		// the empty cells, then the tiles, left out now and then once lost and blinking while they
 		// wait to pop; a spelled box's letters lighter or darker by whether they are in place
 		const cell = k.rules === "slide" ? PB_CIRCUIT_SPRITE : PB_CELL_SPRITE;
-		const cellColour = this.lost ? PB_CELL_LOSE_COLOUR : (this.won ? PB_CELL_WIN_COLOUR : PB_CELL_COLOUR);
+		const cellColor = this.lost ? PB_CELL_LOSE_COLOR : (this.won ? PB_CELL_WIN_COLOR : PB_CELL_COLOR);
 		for (let j = 0; j < rows; j++) {
-			for (let i = 0; i < cols; i++) Draw.spriteExt(cell, 0, this.x + i * PB_TILE, top + j * PB_TILE, 1, 1, 0, cellColour, 1);
+			for (let i = 0; i < cols; i++) Draw.spriteExt(cell, 0, this.x + i * PB_TILE, top + j * PB_TILE, 1, 1, 0, cellColor, 1);
 		}
 		const tiles = [];
 		for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if (this.board[i][j] !== null) tiles.push(this.board[i][j]);
@@ -784,13 +784,13 @@ class oPuzBox extends oBaseObject {
 		for (const t of tiles) {
 			if (this.lost && Math.floor(Math.random() * PB_LOSE_FLICKER) === 0) continue;
 			if (t.popWait > 0 && Math.floor(t.popWait / 3) % 2 !== 0) continue;
-			let colour = t.color;
+			let color = t.color;
 			if (t.shade !== 1) {
 				const v = parseInt(t.color.substring(1), 16);
 				const ch = (shift) => Math.min(255, Math.round(((v >> shift) & 255) * t.shade)).toString(16).padStart(2, "0");
-				colour = "#" + ch(16) + ch(8) + ch(0);
+				color = "#" + ch(16) + ch(8) + ch(0);
 			}
-			Draw.spriteExt(t.sprite, t.frame, this.x + t.mi * PB_TILE, top + t.mj * PB_TILE, 1, 1, 0, colour, 1);
+			Draw.spriteExt(t.sprite, t.frame, this.x + t.mi * PB_TILE, top + t.mj * PB_TILE, 1, 1, 0, color, 1);
 		}
 
 		// the chain being traced, the next tile to shoot and the cursor, while playing
@@ -827,12 +827,12 @@ class oPuzBox extends oBaseObject {
 
 		// paused: the screen shaded again and the question in its middle
 		if (this.paused) {
-			Draw.color = PB_SHADE_COLOUR;
+			Draw.color = PB_SHADE_COLOR;
 			Draw.alpha = PB_SHADE_ALPHA;
 			Draw.rectangle(sx, sy, sx + lyr.wd, sy + lyr.ht, false);
 			Draw.setFont(PB_QUIT_FONT);
 			Draw.halign = "center";
-			Draw.color = PB_QUIT_COLOUR;
+			Draw.color = PB_QUIT_COLOR;
 			Draw.alpha = PB_QUIT_ALPHA;
 			Draw.text(sx + lyr.wd / 2, sy + lyr.ht / 2, PB_QUIT_TEXT);
 			Draw.halign = "left";

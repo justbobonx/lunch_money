@@ -56,7 +56,7 @@ const SE_DRAG_FRAME_ALPHA = 0.45;
 // small margin kept round the frame in the preview, in frame pixels, plus checkerboard square size
 const SE_PREVIEW_PAD = 4;
 
-// overlay colours, strictly six-digit hex
+// overlay colors, strictly six-digit hex
 const SE_CHECKER_LIGHT = "#2a2a36";
 const SE_CHECKER_DARK = "#1e1e28";
 const SE_STRIP_GRID_COLOR = "#44ccff";

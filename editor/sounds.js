@@ -17,7 +17,7 @@ const ED_SOUNDS_PLAY_TEXT = "play";
 const ED_SOUNDS_STOP_TEXT = "stop";
 const ED_SOUNDS_TITLE = "sounds, F4 or ESC closes";
 const ED_SOUNDS_EMPTY_TEXT = "no sounds are loaded";
-// colours: the title, the folder headings, the sound names and the notes
+// colors: the title, the folder headings, the sound names and the notes
 const ED_SOUNDS_TITLE_COLOR = ED_PANEL_TITLE_COLOR;
 const ED_SOUNDS_FOLDER_COLOR = ED_PANEL_SECTION_COLOR;
 const ED_SOUNDS_NAME_COLOR = ED_PANEL_TEXT_COLOR;

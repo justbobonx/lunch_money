@@ -8,14 +8,14 @@ const LETTER_FIRST = 65;
 const LETTER_COUNT = 26;
 const LETTER_START = 65;
 
-// How it is drawn: the font and the colour and opacity of the letter.
+// How it is drawn: the font and the color and opacity of the letter.
 const LETTER_FONT = "ftTiny";
 const LETTER_COLOR = "#ffffff";
 const LETTER_ALPHA = 1;
 // The letter sits a pixel right of the middle of its area.
 const LETTER_OFFSET_X = 1;
 
-// The lines drawn while in view, a pixel wide: their colour and opacity.
+// The lines drawn while in view, a pixel wide: their color and opacity.
 const LETTER_LINE_COLOR = "#ffff00";
 const LETTER_LINE_ALPHA = 0.6;
 

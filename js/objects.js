@@ -11,7 +11,7 @@ const CHAR_INV_SIZE = 12;
 const CHAR_INV_ROWS = 3;
 // The thud of a player character landing picks its pitch between these.
 const CHAR_LAND_PITCH = [1.1, 1.2];
-// A player character's death sprays: the blood's colours, then for the float death, where the
+// A player character's death sprays: the blood's colors, then for the float death, where the
 // drops drift on slowly, rise a little, fade and stay a while, the speed range, the air drag, the
 // lift, the opacity range and its change, and the lifetime range in updates.
 const CHAR_BLOOD_COLORS = ["#ff0000", "#990000", "#cc0000"];
@@ -43,7 +43,7 @@ const QP_ICON_SIZE = 10;
 const QP_LIGHT_OFFSET = 7;
 const QP_POINTER_ABOVE = 12;
 // Its labels: the font, height of the name over the owner and of the drop question over that,
-// their colours, and the dark backing strip's colour, fade and top and bottom under the text spot.
+// their colors, and the dark backing strip's color, fade and top and bottom under the text spot.
 const QP_FONT = "ftTinyer";
 const QP_LABEL_ABOVE = 39;
 const QP_LABEL_STEP = 7;
@@ -74,7 +74,7 @@ const WANDER_WALK_MAX = 60;
 // Characters that act on their own: updates between looks for something to do when idle, the
 // shadow at their feet, how high above their feet they carry things, a scripted walk's speed, how
 // near counts as there, and the least it must close in by for the walk to count as getting closer,
-// and the debug line's colour to where they are heading.
+// and the debug line's color to where they are heading.
 const NPC_IDLE_CHECK_EVERY = 10;
 const NPC_SHADOW = "tem_shadow";
 const NPC_CARRY_RAISE = 2;

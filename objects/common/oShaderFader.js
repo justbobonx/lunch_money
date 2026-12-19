@@ -1,5 +1,5 @@
 // Eases the room's or the shader lab's shader list toward a target setup over a number of updates,
-// using the shared easer. Numbers ease smoothly, hex colours blend through hue, saturation and
+// using the shared easer. Numbers ease smoothly, hex colors blend through hue, saturation and
 // lightness, and switches flip at the start of the fade. A shader that is added or turned on enters
 // dry and fades its wet amount up to its target; a shader that is removed or turned off stays in
 // while its wet amount fades down to dry, then drops or turns off at the end.
@@ -15,7 +15,7 @@ class oShaderFader extends oBaseObject {
 		this.onDone = null;
 		this.easer = null;
 		this.live = null;
-		// top-level numeric and colour values to animate: { key, kind, start, end }
+		// top-level numeric and color values to animate: { key, kind, start, end }
 		this.topEntries = [];
 		// per-shader animations into the live shader list: { entry, mix, params }
 		this.shaderAnims = [];

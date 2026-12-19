@@ -9,7 +9,7 @@ const ED_HELP_PAD = 6;
 const ED_HELP_COL_GAP = 16;
 const ED_HELP_KEY_GAP = 6;
 const ED_HELP_GROUP_GAP = 8;
-// colours: the area headings, the keys and what they do
+// colors: the area headings, the keys and what they do
 const ED_HELP_HEAD_COLOR = "#ffff33";
 const ED_HELP_KEY_COLOR = "#ccccdd";
 const ED_HELP_TEXT_COLOR = "#8888a0";
