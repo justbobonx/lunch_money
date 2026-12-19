@@ -9,7 +9,7 @@
 // the graphics card in one draw whenever the texture or the blend changes, or the list fills.
 // Tints and outlines are worked out by the card for every pixel, so nothing is copied or kept.
 // A layer only gets its own offscreen target when it has a mask. The room draws into an offscreen
-// picture at a whole multiple of the room view. Still at that multiple, the tint and colouring
+// picture at a whole multiple of the room view. Still at that multiple, the tint and coloring
 // and then the old screen look run on it, each when switched on, and one last pass shrinks it onto
 // the page, at the page's real screen pixels. The GUI layer, the screens and the overlay draw into
 // another offscreen picture at the same multiple, shrunk onto the page over the room without
@@ -44,11 +44,11 @@ const GUI_H = 360;
 // overlay grid's width, so a shake looks the same size whatever the room view is
 const SHAKE_PIXELS = 1;
 
-// what the screen clears to with no room, or a room without a backdrop colour; the original
-// cleared to black under every room, never using the saved colours
+// what the screen clears to with no room, or a room without a backdrop color; the original
+// cleared to black under every room, never using the saved colors
 const SCREEN_CLEAR_COLOR = "#000000";
 
-// the blend colour that leaves a picture as it is
+// the blend color that leaves a picture as it is
 const NO_TINT = "#ffffff";
 
 // the dark the spotlight lays around its circle
@@ -84,10 +84,10 @@ const INVIEW_PULSE_SPEED = 2;
 // drawn, so an outline, a position rounded to whole pixels or the part pixel of a stretch is never cut
 const CULL_MARGIN = 4;
 
-// sprites missing from the converted set are a faint box of their guessed size in their blend colour
+// sprites missing from the converted set are a faint box of their guessed size in their blend color
 const MISSING_PICTURE_ALPHA = 0.35;
 
-// colours of the debug overlay
+// colors of the debug overlay
 const STATS_COLOR = "#ffffff";
 const STATS_ALPHA = 0.8;
 const STATS_ALPHA_OFF = 0.3;
@@ -111,7 +111,7 @@ const INSPECT_FIELDS = ["triggerScript", "trigOffScript", "lookScript", "enter_s
 const INSPECT_VALUE_MAX = 40;
 
 // The debug key help, in the middle of the overlay: its font, line spacing, padding and the gap
-// between its columns in overlay pixels, its colours, and its backing's fade.
+// between its columns in overlay pixels, its colors, and its backing's fade.
 const HELP_FONT = "ftSmall";
 const HELP_LINE = 10;
 const HELP_PAD = 6;
@@ -131,7 +131,7 @@ const GL_CONTEXT = { alpha: false, antialias: false, depth: false, stencil: fals
 
 // how many pictures one draw can hold; corners are counted in sixteen bits, four to a picture
 const QUAD_CAPACITY = 16384;
-// each corner: its spot and its picture spot as four floats, its colour as four bytes, its kind as
+// each corner: its spot and its picture spot as four floats, its color as four bytes, its kind as
 // one byte with three spare, and for an outline the frame's box in the picture as four whole
 // numbers and the outline's width in picture pixels as two, all in sixteen bits, so every corner
 // lines up on four bytes
@@ -145,11 +145,11 @@ const BLEND_OVER = 0;
 const BLEND_KEEP_COVERED = 1;
 const BLEND_CUT = 2;
 
-// the kind byte: a picture multiplied by its colour, or only an outline round its shape in the colour
+// the kind byte: a picture multiplied by its color, or only an outline round its shape in the color
 const MODE_PICTURE = 0;
 const MODE_OUTLINE = 255;
 
-// white and fully opaque, as a corner colour
+// white and fully opaque, as a corner color
 const OPAQUE_WHITE = 0xffffffff;
 
 // Where the graphics card stands: not asked for yet, drawing, lost by the browser until it gives
@@ -167,9 +167,9 @@ const CARD_FAILED_FONT = "16px monospace";
 // how many straight sides the spotlight's circle is cut with
 const CIRCLE_SEGMENTS = 96;
 
-// Pictures and shapes. Colours come already multiplied by their fade, as the textures are, so
+// Pictures and shapes. Colors come already multiplied by their fade, as the textures are, so
 // everything blends the same way.
-// An outline is drawn on a box grown by its width all round. A pixel gets the outline colour when
+// An outline is drawn on a box grown by its width all round. A pixel gets the outline color when
 // it is not part of the shape and the shape is one outline width away to its left, right, top or
 // bottom. Anything outside the frame's own box in the picture counts as empty, as the picture may
 // hold other frames beside it.
@@ -255,7 +255,7 @@ class lpSprite {
 		this.exoffx = 0;
 		this.exoffy = 0;
 
-		// stretch, turn counterclockwise in degrees, blend colour and opacity
+		// stretch, turn counterclockwise in degrees, blend color and opacity
 		this.x_sc = 1;
 		this.y_sc = 1;
 		this.ang = 0;
@@ -396,7 +396,7 @@ const Draw = {
 	batchTex: null,
 	batchBlend: BLEND_OVER,
 	flushQueued: false,
-	// a texture for each picture drawn, a plain white one for shapes, and colours read so far
+	// a texture for each picture drawn, a plain white one for shapes, and colors read so far
 	textures: new WeakMap(),
 	// every texture and offscreen target made, held loosely, so a card given back after it was lost
 	// can make each again in place for whatever still holds it
@@ -566,7 +566,7 @@ const Draw = {
 		this.blends[BLEND_KEEP_COVERED] = [gl.ZERO, gl.SRC_ALPHA];
 		this.blends[BLEND_CUT] = [gl.ZERO, gl.ONE_MINUS_SRC_ALPHA];
 		gl.enable(gl.BLEND);
-		// pictures arrive multiplied by their own see through amount, as colours are
+		// pictures arrive multiplied by their own see through amount, as colors are
 		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
 		const tex = this.newTexture();
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
@@ -715,7 +715,7 @@ const Draw = {
 		this.vertWords[at + 5] = mode;
 	},
 
-	// A part of a texture onto a box, both given from their top left corner, in a colour and kind.
+	// A part of a texture onto a box, both given from their top left corner, in a color and kind.
 	quad(t, sx, sy, sw, sh, dx, dy, dw, dh, color, mode, blend) {
 		if (!this.use(t, blend)) return;
 		this.quadCorners(t, sx, sy, sw, sh, dx, dy, dw, dh, color, mode);
@@ -754,7 +754,7 @@ const Draw = {
 		this.corner(3, dx, dy + dh, u0, v1, color, mode);
 	},
 
-	// Any four sided shape in one colour, corners in order around it.
+	// Any four sided shape in one color, corners in order around it.
 	shape(x0, y0, x1, y1, x2, y2, x3, y3, color, blend) {
 		if (!this.use(this.white, blend)) return;
 		this.corner(0, x0, y0, 0, 0, color, MODE_PICTURE);
@@ -917,12 +917,12 @@ const Draw = {
 		this.matrix(this.screenScale, 0, 0, this.screenScale, 0, 0);
 	},
 
-	// A colour written as a hash and three or six hex digits, as red, green and blue from 0 to 255.
+	// A color written as a hash and three or six hex digits, as red, green and blue from 0 to 255.
 	colorOf(c) {
 		let rgb = this.colors.get(c);
 		if (rgb === undefined) {
 			const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c);
-			if (m === null) throw new Error("colour not understood: " + c);
+			if (m === null) throw new Error("color not understood: " + c);
 			let hex = m[1];
 			if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
 			const n = parseInt(hex, 16);
@@ -932,7 +932,7 @@ const Draw = {
 		return rgb;
 	},
 
-	// A colour and fade as one corner colour, multiplied by the fade. A fade outside nothing to
+	// A color and fade as one corner color, multiplied by the fade. A fade outside nothing to
 	// full is held to it.
 	rgba(c, alpha) {
 		const rgb = this.colorOf(c);
@@ -940,7 +940,7 @@ const Draw = {
 		return (Math.round(rgb[0] * a) | (Math.round(rgb[1] * a) << 8) | (Math.round(rgb[2] * a) << 16) | (Math.round(a * 255) << 24)) >>> 0;
 	},
 
-	// A blend colour and fade; no colour leaves the picture as it is, as the 2D drawing does.
+	// A blend color and fade; no color leaves the picture as it is, as the 2D drawing does.
 	tint(c, alpha) {
 		return this.rgba(c ? c : NO_TINT, alpha);
 	},
@@ -1068,9 +1068,9 @@ const Draw = {
 	// ------------------------------------------------------------ sprites
 
 	// The engine's sprite draw: a frame placed by its origin at a spot in the current target,
-	// stretched, turned counterclockwise in degrees, multiplied by a colour and faded.
+	// stretched, turned counterclockwise in degrees, multiplied by a color and faded.
 	// Frame numbers wrap around the frame count both ways.
-	// Given an outline colour it draws only a rim round the frame's shape in that colour, one room
+	// Given an outline color it draws only a rim round the frame's shape in that color, one room
 	// pixel wide whatever the stretch, for drawing under the frame itself.
 	spriteRaw(name, subimg, x, y, xscale, yscale, rot, col, alpha, outline) {
 		const rec = Sprites.peek(name);
@@ -1120,7 +1120,7 @@ const Draw = {
 			xscale, yscale, rot, col, alpha);
 	},
 
-	// Guess: the plain sprite draw takes the current draw colour and fade, the aim dots rely on that.
+	// Guess: the plain sprite draw takes the current draw color and fade, the aim dots rely on that.
 	sprite(name, subimg, x, y) {
 		this.spriteRaw(name, subimg, Math.floor(x) - Math.floor(this.curdrawoffx), Math.floor(y) - Math.floor(this.curdrawoffy),
 			1, 1, 0, this.color, this.alpha);
@@ -1144,7 +1144,7 @@ const Draw = {
 	},
 
 
-	// one frame stretched to a size, ignoring its origin, in the current draw colour and fade
+	// one frame stretched to a size, ignoring its origin, in the current draw color and fade
 	spriteStretched(name, subimg, x, y, width, height) {
 		const rec = Sprites.peek(name);
 		if (!rec) return;
@@ -1298,7 +1298,7 @@ const Draw = {
 
 	// A box of any size built from a small sprite: its corners stay as they are, the single pixel
 	// row and column through its middle stretch to fill the edges and the inside. In the draw
-	// colour and fade, at a room position. A box smaller than the sprite draws nothing.
+	// color and fade, at a room position. A box smaller than the sprite draws nothing.
 	// Its edges first move to whole layer pixels, so a height that is not whole cannot leave a
 	// gap between the middle and the bottom. The far corner takes whatever of the picture is left
 	// after the near corner and the middle row or column, so an even-sized picture is used in full.
@@ -1339,7 +1339,7 @@ const Draw = {
 		this.spritePartExt(sprite, 0, cornw, cornh, 1, 1, x0 + cornw, y0 + cornh, midw, midh, cc, ca);
 	},
 
-	// A box between two corners, both included, in the draw colour and fade.
+	// A box between two corners, both included, in the draw color and fade.
 	rectangle(x1, y1, x2, y2, outline) {
 		const l = Math.floor(x1) - Math.floor(this.curdrawoffx);
 		const t = Math.floor(y1) - Math.floor(this.curdrawoffy);
@@ -1434,7 +1434,7 @@ const Draw = {
 	// The engine's full text draw in target pixels: lines a given distance apart, or the font's
 	// own line height when that is minus one, wrapped at a width unless it is minus one,
 	// stretched and turned about the spot, lined up by the current alignment,
-	// in the draw colour and fade.
+	// in the draw color and fade.
 	// Guess: centred lines start half their width to the left, rounded down, and the same up and down.
 	textRaw(x, y, text, sep, width, xscale, yscale, angle) {
 		const font = this.currentFont();
@@ -1460,7 +1460,7 @@ const Draw = {
 		}
 	},
 
-	// One line of a font's letters from a spot in the current placing, in a corner colour.
+	// One line of a font's letters from a spot in the current placing, in a corner color.
 	glyphRun(font, line, x, y, color) {
 		const t = this.texture(font.image);
 		let cx = x;
@@ -1543,7 +1543,7 @@ const Draw = {
 		this.setTarget(this.scene);
 		this.targetScale = this.screenScale;
 		this.matrix(this.screenScale, 0, 0, this.screenScale, 0, 0);
-		// the room's backdrop colour behind everything, black with no room
+		// the room's backdrop color behind everything, black with no room
 		this.fill(0, 0, viewW, viewH, this.rgba(rm && rm.bd_color ? rm.bd_color : SCREEN_CLEAR_COLOR, 1));
 		if (!rm || rm.layers === null) {
 			this.present(false);

@@ -22,7 +22,7 @@
 const SCALE_SNAP = 0.001;
 
 // Scanlines darken the bottom part of every game pixel row, like an old screen, over the room and
-// the dialog popups but under the GUI layer and the overlay. Their colour, how dark, and how much of each row they take.
+// the dialog popups but under the GUI layer and the overlay. Their color, how dark, and how much of each row they take.
 const SCANLINE_COLOR = "#000000";
 const SCANLINE_ALPHA = 0.4;
 const SCANLINE_SHARE = 0.5;
@@ -35,11 +35,11 @@ const GUI_H = 360;
 // overlay grid's width, so a shake looks the same size whatever the room view is
 const SHAKE_PIXELS = 1;
 
-// what the screen clears to with no room, or a room without a backdrop colour; the original
-// cleared to black under every room, never using the saved colours
+// what the screen clears to with no room, or a room without a backdrop color; the original
+// cleared to black under every room, never using the saved colors
 const SCREEN_CLEAR_COLOR = "#000000";
 
-// the blend colour that leaves a picture as it is
+// the blend color that leaves a picture as it is
 const NO_TINT = "#ffffff";
 
 // the dark the spotlight lays around its circle
@@ -74,10 +74,10 @@ const INVIEW_PULSE_SPEED = 2;
 // drawn, so an outline, a position rounded to whole pixels or the part pixel of a stretch is never cut
 const CULL_MARGIN = 4;
 
-// sprites missing from the converted set are a faint box of their guessed size in their blend colour
+// sprites missing from the converted set are a faint box of their guessed size in their blend color
 const MISSING_PICTURE_ALPHA = 0.35;
 
-// colours of the debug overlay
+// colors of the debug overlay
 const STATS_COLOR = "#ffffff";
 const STATS_ALPHA = 0.8;
 const STATS_ALPHA_OFF = 0.3;
@@ -101,7 +101,7 @@ const INSPECT_FIELDS = ["triggerScript", "trigOffScript", "lookScript", "enter_s
 const INSPECT_VALUE_MAX = 40;
 
 // The debug key help, in the middle of the overlay: its font, line spacing, padding and the gap
-// between its columns in overlay pixels, its colours, and its backing's fade.
+// between its columns in overlay pixels, its colors, and its backing's fade.
 const HELP_FONT = "ftSmall";
 const HELP_LINE = 10;
 const HELP_PAD = 6;
@@ -145,7 +145,7 @@ class lpSprite {
 		this.exoffx = 0;
 		this.exoffy = 0;
 
-		// stretch, turn counterclockwise in degrees, blend colour and opacity
+		// stretch, turn counterclockwise in degrees, blend color and opacity
 		this.x_sc = 1;
 		this.y_sc = 1;
 		this.ang = 0;
@@ -355,7 +355,7 @@ const Draw = {
 		return null;
 	},
 
-	// A part of a picture multiplied by a blend colour, made once and kept.
+	// A part of a picture multiplied by a blend color, made once and kept.
 	// White needs no copy, so it gives null, and so does a place with no canvas to make one on.
 	tinted(key, image, sx, sy, w, h, color) {
 		if (!color || color.toLowerCase() === NO_TINT || !image) return null;
@@ -386,9 +386,9 @@ const Draw = {
 	// ------------------------------------------------------------ sprites
 
 	// The engine's sprite draw: a frame placed by its origin at a spot in the current target,
-	// stretched, turned counterclockwise in degrees, multiplied by a colour and faded.
+	// stretched, turned counterclockwise in degrees, multiplied by a color and faded.
 	// Frame numbers wrap around the frame count both ways.
-	// Given an outline colour it draws only the frame's shape in that solid colour, one pixel out on
+	// Given an outline color it draws only the frame's shape in that solid color, one pixel out on
 	// every side, for drawing under the frame itself.
 	spriteRaw(name, subimg, x, y, xscale, yscale, rot, col, alpha, outline) {
 		const rec = Sprites.peek(name);
@@ -463,7 +463,7 @@ const Draw = {
 			xscale, yscale, rot, col, alpha);
 	},
 
-	// Guess: the plain sprite draw takes the current draw colour and fade, the aim dots rely on that.
+	// Guess: the plain sprite draw takes the current draw color and fade, the aim dots rely on that.
 	sprite(name, subimg, x, y) {
 		this.spriteRaw(name, subimg, Math.floor(x) - Math.floor(this.curdrawoffx), Math.floor(y) - Math.floor(this.curdrawoffy),
 			1, 1, 0, this.color, this.alpha);
@@ -491,7 +491,7 @@ const Draw = {
 		ctx.globalAlpha = 1;
 	},
 
-	// one frame stretched to a size, ignoring its origin, in the current draw colour and fade
+	// one frame stretched to a size, ignoring its origin, in the current draw color and fade
 	spriteStretched(name, subimg, x, y, width, height) {
 		const rec = Sprites.peek(name);
 		if (!rec) return;
@@ -723,7 +723,7 @@ const Draw = {
 
 	// A box of any size built from a small sprite: its corners stay as they are, the single pixel
 	// row and column through its middle stretch to fill the edges and the inside. In the draw
-	// colour and fade, at a room position. A box smaller than the sprite draws nothing.
+	// color and fade, at a room position. A box smaller than the sprite draws nothing.
 	// Its edges first move to whole layer pixels, so a height that is not whole cannot leave a
 	// gap between the middle and the bottom. The far corner takes whatever of the picture is left
 	// after the near corner and the middle row or column, so an even-sized picture is used in full.
@@ -764,7 +764,7 @@ const Draw = {
 		this.spritePartExt(sprite, 0, cornw, cornh, 1, 1, x0 + cornw, y0 + cornh, midw, midh, cc, ca);
 	},
 
-	// A box between two corners, both included, in the draw colour and fade.
+	// A box between two corners, both included, in the draw color and fade.
 	rectangle(x1, y1, x2, y2, outline) {
 		const l = Math.floor(x1) - Math.floor(this.curdrawoffx);
 		const t = Math.floor(y1) - Math.floor(this.curdrawoffy);
@@ -866,7 +866,7 @@ const Draw = {
 	// The engine's full text draw in target pixels: lines a given distance apart, or the font's
 	// own line height when that is minus one, wrapped at a width unless it is minus one,
 	// stretched and turned about the spot, lined up by the current alignment,
-	// in the draw colour and fade.
+	// in the draw color and fade.
 	// Guess: centred lines start half their width to the left, rounded down, and the same up and down.
 	textRaw(x, y, text, sep, width, xscale, yscale, angle) {
 		const font = this.currentFont();
@@ -966,7 +966,7 @@ const Draw = {
 		ctx.setTransform(this.screenScale, 0, 0, this.screenScale, 0, 0);
 		ctx.globalAlpha = 1;
 		ctx.globalCompositeOperation = "source-over";
-		// the room's backdrop colour behind everything, black with no room
+		// the room's backdrop color behind everything, black with no room
 		ctx.fillStyle = rm && rm.bd_color ? rm.bd_color : SCREEN_CLEAR_COLOR;
 		ctx.fillRect(0, 0, viewW, viewH);
 		if (!rm || rm.layers === null) return;

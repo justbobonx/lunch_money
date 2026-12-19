@@ -10,13 +10,13 @@ const SHADER_TARGET_LAB = "lab";
 // how much of a shader's effect shows against its input by default, out of a hundred
 const SHADER_DEFAULT_MIX = 100;
 
-// The colour the scanlines and dots mix toward where the wave falls away from full.
+// The color the scanlines and dots mix toward where the wave falls away from full.
 const CRT_SCAN_GAP_COLOR = "#000000";
 
 // The tint filter turns each pixel into a luminance from the red, green and blue weights, changes
 // that luminance by how it differs from its neighbours when the edge strength is above zero, and
-// colours it with the overall tint. When band tinting is on, shadows, midtones and highlights can
-// each use their own tint instead, by their amount. Each tint has a gain that multiplies its
+// colors it with the overall tint. When band tinting is on, shadows, midtones and highlights each
+// multiply that overall tint by their own tint, by their amount. Each tint has a gain that multiplies its
 // luminance. Then brightness is added, and the dry/wet mix blends the result with the input.
 const TINT_LUM_R = 0.299;
 const TINT_LUM_G = 0.587;
@@ -42,15 +42,15 @@ const TINT_STEPS = 32;
 const TINT_EDGE = 0;
 // how far away, in game pixels, the neighbours for the edge contrast are
 const TINT_EDGE_WIDTH = 1;
-// brightness added to the tinted colour, from minus one to one
+// brightness added to the tinted color, from minus one to one
 const TINT_BRIGHTNESS = 0;
-// whether the tints multiply the colour as drawn instead of colouring its luminance
+// whether the tints multiply the color as drawn instead of coloring its luminance
 const TINT_KEEP_COLORS = false;
 
 // The smoothing looks at a grid of twenty five places around each pixel, spread by the radius,
-// and each place votes for its own colour with a weight that falls off with its distance from the
-// middle. Places whose colours are within the tolerance pool their votes, and the colour with the
-// most votes is written out as it was sampled, so no new colours are made.
+// and each place votes for its own color with a weight that falls off with its distance from the
+// middle. Places whose colors are within the tolerance pool their votes, and the color with the
+// most votes is written out as it was sampled, so no new colors are made.
 const SMOOTH_RADIUS = 1;
 const SMOOTH_SHARPNESS = 1.5;
 const SMOOTH_TOLERANCE = 0;
@@ -81,7 +81,7 @@ const PRESENT_VERTEX_SHADER = [
 	"}"
 ].join("\n");
 
-// The tint and colouring pass, run at the whole multiple the room was drawn at.
+// The tint and coloring pass, run at the whole multiple the room was drawn at.
 const TINT_FRAGMENT_SHADER = [
 	"#version 300 es",
 	"precision highp float;",
@@ -131,7 +131,8 @@ const TINT_FRAGMENT_SHADER = [
 	"		lum += uTintEdge * (lum - around);",
 	"	}",
 	"	lum = clamp(lum, 0.0, 1.0);",
-	"	if (uTintSteps < 32.0) lum = floor(lum * (uTintSteps - 1.0) + 0.5) / (uTintSteps - 1.0);",
+	"	// split the brightness range into equal bands so the darkest and lightest bands are as wide as the middle ones",
+	"	if (uTintSteps < 32.0) lum = min(floor(lum * uTintSteps), uTintSteps - 1.0) / (uTintSteps - 1.0);",
 	"	vec3 base = vec3(lum);",
 	"	if (uTintKeep > 0.5) {",
 	"		float srcLum = tintLuma(src);",
@@ -140,9 +141,10 @@ const TINT_FRAGMENT_SHADER = [
 	"	vec3 overall = base * uTintColor * uTintGain;",
 	"	vec3 tinted = overall;",
 	"	if (uTintBands > 0.5) {",
-	"		vec3 shadow = mix(overall, base * uTintShadow * uTintShadowGain, uTintShadowAmount);",
-	"		vec3 mid = mix(overall, base * uTintMid * uTintMidGain, uTintMidAmount);",
-	"		vec3 high = mix(overall, base * uTintHigh * uTintHighGain, uTintHighAmount);",
+	"		// each band multiplies the overall tint, so the overall tint stays the base the bands work from",
+	"		vec3 shadow = overall * mix(vec3(1.0), uTintShadow * uTintShadowGain, uTintShadowAmount);",
+	"		vec3 mid = overall * mix(vec3(1.0), uTintMid * uTintMidGain, uTintMidAmount);",
+	"		vec3 high = overall * mix(vec3(1.0), uTintHigh * uTintHighGain, uTintHighAmount);",
 	"		if (lum < uTintMidPos) tinted = mix(shadow, mid, lum / uTintMidPos);",
 	"		else tinted = mix(mid, high, (lum - uTintMidPos) / (1.0 - uTintMidPos));",
 	"	}",
@@ -251,12 +253,12 @@ const CRT_FRAGMENT_SHADER = [
 	"float waveSpan(float a, float b, float ratio, float depth) {",
 	"	return sign(b) * waveArea(abs(b), ratio, depth) - sign(a) * waveArea(abs(a), ratio, depth);",
 	"}",
-	// the colour of the picture at a spot given in pixels of the picture, held at the edge
+	// the color of the picture at a spot given in pixels of the picture, held at the edge
 	"vec3 sceneAt(vec2 at, ivec2 size) {",
 	"	ivec2 p = clamp(ivec2(floor(at)), ivec2(0), size - 1);",
 	"	return texelFetch(uScene, p, 0).rgb;",
 	"}",
-	// the wave-shaped colour at a spot given in game pixels, across from the left and down from the top,
+	// the wave-shaped color at a spot given in game pixels, across from the left and down from the top,
 	// read from the picture at that very spot, so the part pixel moves of smooth layers stay
 	"vec3 shapedAt(float gx, float gy, ivec2 size) {",
 	"	int cr = int(floor(gy));",
@@ -267,7 +269,7 @@ const CRT_FRAGMENT_SHADER = [
 	"	float wy = waveAt(abs(fy - 0.5), uRatio, uDepth);",
 	"	return mix(uGapColor, sceneAt(vec2(gx * uSceneScale, float(size.y) - gy * uSceneScale), size), wx * wy);",
 	"}",
-	// the wave-shaped colour at a spot, read from the picture smoothly between its pixels, so a
+	// the wave-shaped color at a spot, read from the picture smoothly between its pixels, so a
 	// sampled place between pixels changes smoothly
 	"vec3 smoothShapedAt(float gx, float gy, ivec2 size) {",
 	"	int cr = int(floor(gy));",
@@ -279,8 +281,8 @@ const CRT_FRAGMENT_SHADER = [
 	"	vec2 uv = vec2(gx * uSceneScale / float(size.x), 1.0 - gy * uSceneScale / float(size.y));",
 	"	return mix(uGapColor, texture(uScene, uv).rgb, wx * wy);",
 	"}",
-	// Blends the shaped colour here toward the shaped colours found along one direction, out to the
-	// reach, with nearer places counting more. Brighter colours found there count by the light
+	// Blends the shaped color here toward the shaped colors found along one direction, out to the
+	// reach, with nearer places counting more. Brighter colors found there count by the light
 	// setting and darker ones by the dark setting, and the share is held to full.
 	"vec3 bleedFrom(vec3 own, float gx, float gy, float dx, float dy, float reach, ivec2 size) {",
 	"	vec3 sum = vec3(0.0);",
@@ -310,7 +312,7 @@ const CRT_FRAGMENT_SHADER = [
 	"	float inPix = (gl_FragCoord.x - float(colIdx) * uCol) / uCol;",
 	"	float px = 1.0 / uCol;",
 	"	ivec2 size = textureSize(uScene, 0);",
-	// how far, in game pixels, the bleed looks at the shaped colours around this spot
+	// how far, in game pixels, the bleed looks at the shaped colors around this spot
 	"	float reach = uBleed * " + CRT_SCAN_BLEED_REACH.toFixed(2) + ";",
 	// Each row (and column, in dot mode) the page pixel touches darkens its pixel by the wave
 	// averaged over the overlap.
@@ -338,7 +340,7 @@ const CRT_FRAGMENT_SHADER = [
 	"			beam += lit * (covX * covY);",
 	"		}",
 	"	}",
-	// the bleed starts from the wave-shaped colour and looks at the wave-shaped colours around it
+	// the bleed starts from the wave-shaped color and looks at the wave-shaped colors around it
 	"	if (reach > 0.0) {",
 	"		float gx = float(colIdx) + inPix;",
 	"		float gy = float(rowIdx) + inRow;",
@@ -349,10 +351,10 @@ const CRT_FRAGMENT_SHADER = [
 	"			beam = bleedFrom(beam, gx, gy, 0.0, 1.0, reach, size);",
 	"		}",
 	"	}",
-	// The streak smears toward the wave-shaped colours along the row on both sides, from the
-	// farthest place to the nearest. Each place blends toward its colour by the streak strength
+	// The streak smears toward the wave-shaped colors along the row on both sides, from the
+	// farthest place to the nearest. Each place blends toward its color by the streak strength
 	// times its share of the length, which is full one pixel away and one step at the farthest
-	// place. A sampled place counts only when it is brighter than the colour here. When both
+	// place. A sampled place counts only when it is brighter than the color here. When both
 	// sides at the same distance are brighter, the blend goes toward their average.
 	"	if (uStreakLength > 0.0 && uStreakBrightness > 0.0) {",
 	"		float gx = float(colIdx) + inPix;",
@@ -371,7 +373,7 @@ const CRT_FRAGMENT_SHADER = [
 	"		}",
 	"	}",
 	"	vec3 lit = beam;",
-	// the scanline light is already in the lit colour, so the row factor is one
+	// the scanline light is already in the lit color, so the row factor is one
 	"	vec3 row = vec3(1.0);",
 	"	vec3 glow = vec3(1.0);",
 	"	if (uPhosphor > 0.5) {",
@@ -494,7 +496,7 @@ registerShaderType({
 		{ key: "edge", label: "edge strength", kind: "slider", min: 0, max: 200, step: 1 },
 		{ key: "edge_width", label: "edge width", kind: "slider", min: 1, max: 8, step: 1 },
 		{ key: "steps", label: "band steps", kind: "slider", min: 2, max: 32, step: 1, offAtMax: "off" },
-		{ key: "keep_colors", label: "keep colours", kind: "tick" },
+		{ key: "keep_colors", label: "keep colors", kind: "tick" },
 		{ key: "color", label: "overall tint", kind: "color" },
 		{ key: "gain", label: "overall gain", kind: "slider", min: 0, max: 2, step: 0.01 },
 		{ key: "brightness", label: "brightness", kind: "slider", min: -1, max: 1, step: 0.01 },
@@ -589,7 +591,7 @@ registerShaderType({
 		phosphor_boost: CRT_PHOSPHOR_BOOST
 	},
 	rows: [
-		{ key: "gap_color", label: "gap colour", kind: "color" },
+		{ key: "gap_color", label: "gap color", kind: "color" },
 		{ key: "ratio", label: "thickness", kind: "slider", min: 0, max: 100, step: 1 },
 		{ key: "depth", label: "depth", kind: "slider", min: 0, max: 200, step: 1 },
 		{ key: "dots", label: "dots", kind: "tick" },
