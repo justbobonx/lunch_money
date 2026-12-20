@@ -30,7 +30,7 @@ const SP_MAX_SPRITE_COLORS = 63;
 const SP_CHECKER_CELLS = 1;
 const SP_CHECKER_LIGHT = "#2a2a36";
 const SP_CHECKER_DARK = "#1e1e28";
-const SP_GRID_COLOR = "#3a3a4e";
+const SP_GRID_COLOR = "#000000";
 const SP_GRID_MIN_ZOOM = 4;
 
 // pixel editor zoom limits, and the middle-button double-click time that fits the view again
@@ -45,6 +45,18 @@ const SP_CURSOR_COLOR = "#ffff33";
 const SP_CURSOR_DARK = "#000000";
 const SP_ERASE_PREVIEW_BORDER = "#aaaacc";
 const SP_LINE_SNAP = 0.5;
+
+// Mouse cursors for the tools, drawn as small pixel pictures with a dark outline and an off-white inside.
+// Each one has its picture and the spot in it that points: the pencil tip, the tip of the drop pouring from the bucket,
+// the tip of the dropper, the tip of the select arrow, and the middle of the move cross.
+// The browser cursor is hidden over the pixel canvas, and these pictures are drawn there in its place,
+// so a change shows as soon as a modifier key is pressed or released.
+const SP_CURSOR_PENCIL = { src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH6gwUBSM1j1HOJAAAAIVJREFUSMftlbEKwCAMRFX6IdkFZ/9/6lzontFZcE6nlFRKO3hDC96mw0u8yMW5v8sjYUQkymVmbKdEJK0WabWIKYSH90UCypaYMn6AvS16thb5Efi+rZc7fQUzn9yAgqssHDZQ2M+Z8Amf8I/CH7MopjyeLW8LY1TLXdeQVLT7wHaLAqsOsBhMeHegHysAAAAASUVORK5CYII=", x: 2, y: 22 };
+const SP_CURSOR_FILL = { src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAABmJLR0QA9QDyAOhhBqmmAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH6gwUBTIZ7lCB1wAAANVJREFUSMftlbEOAyEIQMH0Q9hNnP3/6eZLbvdP7HI2aAHFpkmHMt7pewqoAF8O9E4gIvVfKeUzARHVcf51HgAAEFMWReiFj8DrPDpG+94kYQc+iLpd8TFLAgk+kywLLLgm4bVQa3B3yhQu5R4A0CyyBR9XZ7V/kzx24Nau7nG1LR49aYkpL6WMtSoGrWhWQWfBxwXp+MeUPfk2Iyx2hiv4vGBcXLgj4fmf7sArGeFLV8WqRIJ3AqtDZhIN/joHQxdVaaB1ZWvwt4MmvUizR0cD/+N34gkNlYbXxigx+AAAAABJRU5ErkJggg==", x: 4, y: 17 };
+const SP_CURSOR_PICK = { src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH6gwUBSwn+3CjowAAAK1JREFUSMftlbEKwzAMRE/+Eu2Fzv3/KXMg+42dA52dJQaj2m1jy6RDDgxGGD1LOmNgsMQGVDWmPUlxBeTJvSBSSr7MEwDgdn90Q4INpOSmMrgBktLtd8VhM8jb1dKqjy6y7WqBhIprikmWeSpW2SxVja/1+bb+ChK+HSApxlGH7CtHKikNHYCQ7AfkDstBv0C656Kqsee1X5AxEPevsQYJXoDag5QRlXj+6edrAyRDwp6ik1N8AAAAAElFTkSuQmCC", x: 21, y: 20 };
+const SP_CURSOR_ARROW = { src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAApklEQVR4nN3TMQuDMBAF4GfoD3l7IHP+/+QsuN/YudA5nSyJ1SZN7ij4QDBB7rucCpIJhnEAYIk4AFiX2Qxx240V4vKFBeL2G9rIB6CNHAKayCmghXwFNJAqMIo0ASPIrfaAD7FYk0wiMnUDPkSsy1zs/VJwn2JEPkSIyJR3rfaSt+K9hU5DMh11SDI9H/f3NfQVmXTeEo1TNP8HvamOJu/6b6O8dl6f3GOWdHppywAAAABJRU5ErkJggg==", x: 0, y: 0 };
+const SP_CURSOR_MOVE = { src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH6gwUBgA4TQ97oQAAANpJREFUSMfNVbEOhDAIBeOHsDfp3P+fnE3cGZ1NnHvL0XBerdjqnUwmre8V3gMAnhREFIko3ga+LnNcl/l6Eg1+lgQt4NM4ZM+cD8DMWE1ARPIZAQCEyPnw8T8z72J0xiphTfa3iKyy/s6g1R1v8KhJuq2YjSRiiETS55xiISndmcYBnA8RABBLNmwN54PZRdWBIkzG49nUT97BpL7YcK+2FptqDBG5U52IltY/qoi8XLo7acDMreDpoXp09MZZVDzTgNu5dOgiaZxCU/13XN++cJ6xMn+y9GvjBVizvO3YsqbLAAAAAElFTkSuQmCC", x: 12, y: 12 };
+const SP_CURSOR_SIZE = 24;
 const SP_DASH_STEP_MS = 160;
 
 // default four-by-eight palette: top-left is fixed erase, followed by black, white and classic colors
@@ -147,6 +159,17 @@ const SpritePaint = {
 	panY: 0,
 	showGrid: true,
 	panDrag: null,
+
+	// modifier keys held down, which change the cursor over the pixel canvas
+	modShift: false,
+	modCtrl: false,
+	modAlt: false,
+
+	// the cursor picture drawn over the pixel canvas, and where the mouse is
+	cursorEl: null,
+	cursorInside: false,
+	cursorX: 0,
+	cursorY: 0,
 	lastMiddleDown: 0,
 
 	// palette and active left/right colors
@@ -183,6 +206,8 @@ const SpritePaint = {
 		this.bindEvents();
 		this.renderPalette();
 		this.syncToolUi();
+		this.createToolCursor();
+		this.updateToolCursor();
 		this.syncBrushUi();
 		this.syncActionButtons();
 	},
@@ -297,7 +322,17 @@ const SpritePaint = {
 		this.el.canvas.addEventListener("mousedown", (e) => this.onMouseDown(e));
 		window.addEventListener("mousemove", (e) => this.onMouseMove(e));
 		window.addEventListener("mouseup", (e) => this.onMouseUp(e));
+		window.addEventListener("keydown", (e) => this.onModifierKeys(e));
+		window.addEventListener("keyup", (e) => this.onModifierKeys(e));
+		window.addEventListener("blur", () => {
+			this.modShift = false;
+			this.modCtrl = false;
+			this.modAlt = false;
+			if (!this.panDrag) this.updateToolCursor();
+		});
 		this.el.canvas.addEventListener("mouseleave", () => {
+			this.cursorInside = false;
+			this.updateToolCursor();
 			if (this.drag) return;
 			this.hoverPixel = null;
 			this.updateHoverReadout();
@@ -368,7 +403,77 @@ const SpritePaint = {
 		if (this.drag && this.drag.kind === "movePixel") this.commitMovePixel();
 		this.tool = tool;
 		this.syncToolUi();
+		this.updateToolCursor();
 		this.draw();
+	},
+
+	// Remember which modifier keys are held, so the cursor can show the action they give.
+	onModifierKeys(e) {
+		const shift = e.shiftKey;
+		const ctrl = e.ctrlKey || e.metaKey;
+		const alt = e.altKey;
+		if (shift === this.modShift && ctrl === this.modCtrl && alt === this.modAlt) return;
+		this.modShift = shift;
+		this.modCtrl = ctrl;
+		this.modAlt = alt;
+		if (!this.panDrag) this.updateToolCursor();
+	},
+
+	// Make the picture that stands in for the browser cursor over the pixel canvas.
+	// It ignores the mouse, so clicks and movement still reach the canvas underneath.
+	createToolCursor() {
+		const img = document.createElement("img");
+		img.alt = "";
+		img.draggable = false;
+		img.style.position = "fixed";
+		img.style.left = "0";
+		img.style.top = "0";
+		img.style.width = SP_CURSOR_SIZE + "px";
+		img.style.height = SP_CURSOR_SIZE + "px";
+		img.style.pointerEvents = "none";
+		img.style.zIndex = "1000";
+		img.style.imageRendering = "pixelated";
+		img.style.display = "none";
+		document.body.appendChild(img);
+		this.cursorEl = img;
+		this.el.canvas.style.cursor = "none";
+	},
+
+	// Remember where the mouse is, and whether it is over the pixel canvas.
+	// Anything covering the canvas, such as an open dialog, means the mouse is not over the canvas.
+	trackCursor(e) {
+		this.cursorX = e.clientX;
+		this.cursorY = e.clientY;
+		this.cursorInside = document.elementFromPoint(e.clientX, e.clientY) === this.el.canvas;
+		this.updateToolCursor();
+	},
+
+	// The cursor over the pixel canvas follows the tool: a pencil, a paint bucket for fill,
+	// a dropper for pick, the four arrow cross for move, and the arrow for select.
+	// Held modifier keys take over while they are down, matching the action they give on click:
+	// Shift, including Ctrl with Shift, shows the select arrow, Ctrl shows the dropper, and Alt shows the paint bucket.
+	// While panning with the middle button, the browser's grabbing hand is shown instead.
+	updateToolCursor() {
+		if (!this.cursorEl) return;
+		if (this.panDrag) {
+			this.cursorEl.style.display = "none";
+			this.el.canvas.style.cursor = "grabbing";
+			return;
+		}
+		this.el.canvas.style.cursor = "none";
+		let cursor = SP_CURSOR_ARROW;
+		if (this.tool === SP_TOOL_PENCIL) cursor = SP_CURSOR_PENCIL;
+		else if (this.tool === SP_TOOL_FILL) cursor = SP_CURSOR_FILL;
+		else if (this.tool === SP_TOOL_PICK) cursor = SP_CURSOR_PICK;
+		else if (this.tool === SP_TOOL_MOVE) cursor = SP_CURSOR_MOVE;
+		if (this.modCtrl && this.modShift) cursor = SP_CURSOR_ARROW;
+		else if (this.modShift && !this.modCtrl && !this.modAlt) cursor = SP_CURSOR_ARROW;
+		else if (this.modCtrl && !this.modShift && !this.modAlt) cursor = SP_CURSOR_PICK;
+		else if (this.modAlt && !this.modCtrl && !this.modShift) cursor = SP_CURSOR_FILL;
+		if (this.cursorEl.getAttribute("src") !== cursor.src) this.cursorEl.setAttribute("src", cursor.src);
+		this.cursorEl.style.left = (this.cursorX - cursor.x) + "px";
+		this.cursorEl.style.top = (this.cursorY - cursor.y) + "px";
+		this.cursorEl.style.display = this.cursorInside ? "block" : "none";
 	},
 
 	syncToolUi() {
@@ -933,7 +1038,7 @@ const SpritePaint = {
 		this.lastMiddleDown = now;
 		const p = this.stagePos(e);
 		this.panDrag = { startX: p.x, startY: p.y, panX: this.panX, panY: this.panY };
-		this.el.canvas.style.cursor = "grabbing";
+		this.updateToolCursor();
 	},
 
 	onMouseDown(e) {
@@ -1176,6 +1281,8 @@ const SpritePaint = {
 	},
 
 	onMouseMove(e) {
+		this.onModifierKeys(e);
+		this.trackCursor(e);
 		if (!this.host.stripCtx) return;
 		if (this.panDrag) {
 			const p = this.stagePos(e);
@@ -1250,7 +1357,7 @@ const SpritePaint = {
 	onMouseUp() {
 		if (this.panDrag) {
 			this.panDrag = null;
-			this.el.canvas.style.cursor = "crosshair";
+			this.updateToolCursor();
 		}
 		if (!this.drag) return;
 		const drag = this.drag;
@@ -1602,7 +1709,8 @@ const SpritePaint = {
 		ctx.save();
 		ctx.translate(ox, oy);
 
-		// faint pixel grid when zoomed in enough and the grid is switched on
+		// black pixel grid, as spacing between pixels, when zoomed in enough and the grid is switched on.
+		// The lines stop at the edges of the frame.
 		if (this.showGrid && z >= SP_GRID_MIN_ZOOM) {
 			ctx.strokeStyle = SP_GRID_COLOR;
 			ctx.lineWidth = 1;
@@ -1610,12 +1718,12 @@ const SpritePaint = {
 			for (let x = 1; x < rect.fw; x++) {
 				const sx = x * z + SP_LINE_SNAP;
 				ctx.moveTo(sx, 0);
-				ctx.lineTo(sx, ch);
+				ctx.lineTo(sx, rect.fh * z);
 			}
 			for (let y = 1; y < rect.fh; y++) {
 				const sy = y * z + SP_LINE_SNAP;
 				ctx.moveTo(0, sy);
-				ctx.lineTo(cw, sy);
+				ctx.lineTo(rect.fw * z, sy);
 			}
 			ctx.stroke();
 		}
