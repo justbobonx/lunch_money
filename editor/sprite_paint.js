@@ -25,6 +25,10 @@ const SP_BRUSH_MAX = 64;
 const SP_UNDO_LIMIT = 50;
 const SP_MAX_SPRITE_COLORS = 63;
 
+// alpha values: none is fully transparent, full is fully opaque
+const SP_ALPHA_NONE = 0;
+const SP_ALPHA_FULL = 255;
+
 // canvas rendering constants, colors strictly six-digit hex
 // checker square size in sprite pixels, so the checker scales with the zoom
 const SP_CHECKER_CELLS = 1;
@@ -134,6 +138,66 @@ function spColorToRgba(col) {
 	const a = spClampByte(col.a);
 	if (a === 0) return { r: 0, g: 0, b: 0, a: 0 };
 	return { r: rgb.r, g: rgb.g, b: rgb.b, a: a };
+}
+
+// Draws a swatch color. A partly transparent color gets a diagonal split from the top-right corner
+// to the bottom-left corner: the upper-left triangle shows the color with its alpha over the
+// checkerboard behind the swatch, and the bottom-right triangle shows it fully opaque.
+function spApplySwatchColor(el, col) {
+	const a = spClampByte(col.a);
+	if (a > SP_ALPHA_NONE && a < SP_ALPHA_FULL) {
+		const faded = spColorToCss({ hex: col.hex, a: a });
+		const solid = spColorToCss({ hex: col.hex, a: SP_ALPHA_FULL });
+		// Two triangles stretched to the swatch keep the split on the line from the top-right corner
+		// to the bottom-left corner, even when the swatch is not square or is not shown yet.
+		const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'>"
+			+ "<polygon points='0,0 1,0 0,1' fill='" + faded + "'/>"
+			+ "<polygon points='1,0 1,1 0,1' fill='" + solid + "'/></svg>";
+		el.style.background = "url(\"data:image/svg+xml," + encodeURIComponent(svg) + "\") center / 100% 100% no-repeat";
+		return;
+	}
+	el.style.background = spColorToCss(col);
+}
+
+// Writes a paint color over one pixel using standard source-over blending, reading the pixel
+// underneath from the given base pixels so repeated passes of one stroke start from the same color.
+// A fully opaque color replaces the pixel, and a fully transparent paint color erases it.
+function spBlendPaint(dst, p, rgba, base, bp) {
+	if (rgba.a >= SP_ALPHA_FULL) {
+		dst[p] = rgba.r;
+		dst[p + 1] = rgba.g;
+		dst[p + 2] = rgba.b;
+		dst[p + 3] = SP_ALPHA_FULL;
+		return;
+	}
+	if (rgba.a <= SP_ALPHA_NONE) {
+		dst[p] = 0;
+		dst[p + 1] = 0;
+		dst[p + 2] = 0;
+		dst[p + 3] = SP_ALPHA_NONE;
+		return;
+	}
+	spBlendOver(dst, p, rgba.r, rgba.g, rgba.b, rgba.a, base, bp);
+}
+
+// Lays a source color with its own alpha over the base pixel. The result alpha adds the part of the
+// base alpha the source lets through, and the result color is the weighted mix of both.
+function spBlendOver(dst, p, sr, sg, sb, saByte, base, bp) {
+	const sa = saByte / SP_ALPHA_FULL;
+	const da = base[bp + 3] / SP_ALPHA_FULL;
+	const keep = da * (1 - sa);
+	const outA = sa + keep;
+	if (outA <= 0) {
+		dst[p] = 0;
+		dst[p + 1] = 0;
+		dst[p + 2] = 0;
+		dst[p + 3] = SP_ALPHA_NONE;
+		return;
+	}
+	dst[p] = Math.round((sr * sa + base[bp] * keep) / outA);
+	dst[p + 1] = Math.round((sg * sa + base[bp + 1] * keep) / outA);
+	dst[p + 2] = Math.round((sb * sa + base[bp + 2] * keep) / outA);
+	dst[p + 3] = Math.round(outA * SP_ALPHA_FULL);
 }
 
 function spColorsEqual(a, b) {
@@ -849,7 +913,9 @@ const SpritePaint = {
 		return [];
 	},
 
-	stampAt(imgData, w, h, px, py, rgba, offsets) {
+	// The stroke remembers which pixels it already painted, so each pixel is blended only once
+	// per stroke, starting from the frame pixels as they were before the stroke.
+	stampAt(imgData, w, h, px, py, rgba, offsets, stroke) {
 		if (this.brushShape === SP_SHAPE_STAMP) {
 			const clip = this.clipboard;
 			if (!clip) return;
@@ -865,11 +931,20 @@ const SpritePaint = {
 					if (clip.mask[ci] === 0) continue;
 					const ci4 = ci * 4;
 					if (clip.data[ci4 + 3] === 0) continue;
-					const ti4 = (ty * w + tx) * 4;
-					imgData.data[ti4] = clip.data[ci4];
-					imgData.data[ti4 + 1] = clip.data[ci4 + 1];
-					imgData.data[ti4 + 2] = clip.data[ci4 + 2];
-					imgData.data[ti4 + 3] = clip.data[ci4 + 3];
+					const ti = ty * w + tx;
+					if (stroke.painted[ti] !== 0) continue;
+					stroke.painted[ti] = 1;
+					const ti4 = ti * 4;
+					const ca = clip.data[ci4 + 3];
+					if (ca >= SP_ALPHA_FULL) {
+						imgData.data[ti4] = clip.data[ci4];
+						imgData.data[ti4 + 1] = clip.data[ci4 + 1];
+						imgData.data[ti4 + 2] = clip.data[ci4 + 2];
+						imgData.data[ti4 + 3] = clip.data[ci4 + 3];
+					} else {
+						// a partly transparent copied pixel blends over the pixel underneath
+						spBlendOver(imgData.data, ti4, clip.data[ci4], clip.data[ci4 + 1], clip.data[ci4 + 2], ca, stroke.base, ti4);
+					}
 				}
 			}
 			return;
@@ -878,15 +953,15 @@ const SpritePaint = {
 			const tx = px + dx;
 			const ty = py + dy;
 			if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
-			const p = (ty * w + tx) * 4;
-			imgData.data[p] = rgba.r;
-			imgData.data[p + 1] = rgba.g;
-			imgData.data[p + 2] = rgba.b;
-			imgData.data[p + 3] = rgba.a;
+			const ti = ty * w + tx;
+			if (stroke.painted[ti] !== 0) continue;
+			stroke.painted[ti] = 1;
+			const p = ti * 4;
+			spBlendPaint(imgData.data, p, rgba, stroke.base, p);
 		}
 	},
 
-	paintLine(imgData, w, h, x0, y0, x1, y1, rgba, offsets) {
+	paintLine(imgData, w, h, x0, y0, x1, y1, rgba, offsets, stroke) {
 		let cx = x0;
 		let cy = y0;
 		const dx = Math.abs(x1 - x0);
@@ -895,7 +970,7 @@ const SpritePaint = {
 		const sy = y0 < y1 ? 1 : -1;
 		let err = dx - dy;
 		while (true) {
-			this.stampAt(imgData, w, h, cx, cy, rgba, offsets);
+			this.stampAt(imgData, w, h, cx, cy, rgba, offsets, stroke);
 			if (cx === x1 && cy === y1) break;
 			const e2 = err * 2;
 			if (e2 > -dy) { err -= dy; cx += sx; }
@@ -915,10 +990,7 @@ const SpritePaint = {
 			for (let i = 0; i < this.selMask.length; i++) {
 				if (this.selMask[i] === 0) continue;
 				const p = i * 4;
-				after.data[p] = rgba.r;
-				after.data[p + 1] = rgba.g;
-				after.data[p + 2] = rgba.b;
-				after.data[p + 3] = rgba.a;
+				spBlendPaint(after.data, p, rgba, before.data, p);
 			}
 			this.writeFrameImageData(rect, after);
 			this.pushUndo(rect, before, after);
@@ -931,7 +1003,10 @@ const SpritePaint = {
 		const sg = after.data[start + 1];
 		const sb = after.data[start + 2];
 		const sa = after.data[start + 3];
-		if (sr === rgba.r && sg === rgba.g && sb === rgba.b && sa === rgba.a) return;
+		// a partly transparent fill still changes a pixel that already has the same color,
+		// so only an opaque fill or erase that matches the clicked pixel stops here
+		const partial = rgba.a > SP_ALPHA_NONE && rgba.a < SP_ALPHA_FULL;
+		if (!partial && sr === rgba.r && sg === rgba.g && sb === rgba.b && sa === rgba.a) return;
 
 		const visited = new Uint8Array(rect.w * rect.h);
 		const stack = [py * rect.w + px];
@@ -939,10 +1014,7 @@ const SpritePaint = {
 		while (stack.length > 0) {
 			const idx = stack.pop();
 			const p = idx * 4;
-			after.data[p] = rgba.r;
-			after.data[p + 1] = rgba.g;
-			after.data[p + 2] = rgba.b;
-			after.data[p + 3] = rgba.a;
+			spBlendPaint(after.data, p, rgba, before.data, p);
 			const x = idx % rect.w;
 			const y = (idx - x) / rect.w;
 			const neighbors = [];
@@ -1123,7 +1195,8 @@ const SpritePaint = {
 		const work = new ImageData(new Uint8ClampedArray(before.data), rect.w, rect.h);
 		const rgba = spColorToRgba(col);
 		const offsets = this.brushOffsets();
-		this.stampAt(work, rect.w, rect.h, pix.x, pix.y, rgba, offsets);
+		const stroke = { base: before.data, painted: new Uint8Array(rect.w * rect.h) };
+		this.stampAt(work, rect.w, rect.h, pix.x, pix.y, rgba, offsets, stroke);
 		this.writeFrameImageData(rect, work);
 		this.drag = {
 			kind: "paint",
@@ -1132,6 +1205,7 @@ const SpritePaint = {
 			work: work,
 			rgba: rgba,
 			offsets: offsets,
+			stroke: stroke,
 			lastX: pix.x,
 			lastY: pix.y
 		};
@@ -1315,7 +1389,8 @@ const SpritePaint = {
 						pix.x,
 						pix.y,
 						this.drag.rgba,
-						this.drag.offsets
+						this.drag.offsets,
+						this.drag.stroke
 					);
 					this.drag.lastX = pix.x;
 					this.drag.lastY = pix.y;
@@ -1442,9 +1517,9 @@ const SpritePaint = {
 	// Shows the active left and right colors and highlights the matching swatches in place,
 	// leaving the swatch buttons themselves alone so a double-click still reaches them.
 	syncActiveColors() {
-		this.el.leftSwatch.style.background = spColorToCss(this.leftColor);
+		spApplySwatchColor(this.el.leftSwatch, this.leftColor);
 		this.el.leftSwatch.classList.toggle("is-erase", this.leftColor.a === 0);
-		this.el.rightSwatch.style.background = spColorToCss(this.rightColor);
+		spApplySwatchColor(this.el.rightSwatch, this.rightColor);
 		this.el.rightSwatch.classList.toggle("is-erase", this.rightColor.a === 0);
 		this.el.leftInfo.textContent = this.leftColor.a === 0
 			? "L: erase"
@@ -1474,7 +1549,7 @@ const SpritePaint = {
 
 			const fill = document.createElement("span");
 			fill.className = "sp-swatch-fill";
-			fill.style.background = spColorToCss(c);
+			spApplySwatchColor(fill, c);
 			cell.appendChild(fill);
 
 			cell.addEventListener("mousedown", (e) => {
@@ -1532,12 +1607,15 @@ const SpritePaint = {
 		const rawHex = this.el.colorHex.value.trim();
 		const hex = /^#[0-9a-fA-F]{6}$/.test(rawHex) ? rawHex.toLowerCase() : this.el.colorPicker.value.toLowerCase();
 		const a = spClampByte(this.el.colorAlpha.value);
-		this.el.colorPreview.style.background = spColorToCss({ hex: hex, a: a });
+		spApplySwatchColor(this.el.colorPreview, { hex: hex, a: a });
 	},
 
 	commitColorDialog() {
 		const idx = this.editingSwatchIndex;
-		if (idx <= 0 || idx >= this.palette.length) {
+		const editingActive = this.editingTarget === "left" || this.editingTarget === "right";
+		// editing an active color directly uses no palette index, so the swatch range check
+		// only applies to palette swatches, and keeps the fixed erase swatch uneditable
+		if (!editingActive && (idx <= 0 || idx >= this.palette.length)) {
 			this.el.colorDialog.close();
 			return;
 		}
@@ -1562,7 +1640,7 @@ const SpritePaint = {
 		if (this.rightIndex === idx) this.rightColor = { hex: hex, a: a };
 		this.savePalette();
 		const cell = this.el.paletteGrid.children[idx];
-		cell.querySelector(".sp-swatch-fill").style.background = spColorToCss(this.palette[idx]);
+		spApplySwatchColor(cell.querySelector(".sp-swatch-fill"), this.palette[idx]);
 		cell.title = hex + " (alpha " + a + ") — left/right click to assign, double-click to edit";
 		this.syncActiveColors();
 		this.el.colorDialog.close();

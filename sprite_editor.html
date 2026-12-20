@@ -109,21 +109,25 @@
 	.sp-active-colors { display: flex; flex-direction: column; gap: 4px; }
 	.sp-active-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #ccccdd; }
 	.sp-checker-box { width: 22px; height: 22px; border: 1px solid #666688; flex-shrink: 0;
-		background-image: linear-gradient(45deg, #333344 25%, transparent 25%), linear-gradient(-45deg, #333344 25%, transparent 25%),
-			linear-gradient(45deg, transparent 75%, #333344 75%), linear-gradient(-45deg, transparent 75%, #333344 75%);
-		background-size: 8px 8px; background-position: 0 0, 0 4px, 4px -4px, -4px 0; background-color: #1c1c26; position: relative; overflow: hidden; }
+		background-image: linear-gradient(45deg, #bbbbbb 25%, transparent 25%), linear-gradient(-45deg, #bbbbbb 25%, transparent 25%),
+			linear-gradient(45deg, transparent 75%, #bbbbbb 75%), linear-gradient(-45deg, transparent 75%, #bbbbbb 75%);
+		background-size: 8px 8px; background-position: 0 0, 0 4px, 4px -4px, -4px 0; background-color: #333333; position: relative; overflow: hidden; }
 	.sp-checker-box > span { display: block; width: 100%; height: 100%; }
-	.sp-checker-box > span.is-erase::after { content: ""; position: absolute; inset: 0;
-		background: linear-gradient(135deg, transparent 44%, #ff5555 45%, #ff5555 55%, transparent 56%); }
+	.sp-checker-box:has(> span.is-erase) {
+		background-image: linear-gradient(45deg, #2a2a36 25%, transparent 25%), linear-gradient(-45deg, #2a2a36 25%, transparent 25%),
+			linear-gradient(45deg, transparent 75%, #2a2a36 75%), linear-gradient(-45deg, transparent 75%, #2a2a36 75%);
+		background-color: #1e1e28; }
 
 	.sp-palette-grid { display: grid; grid-template-columns: repeat(4, 18px); gap: 1px; justify-content: start; overflow-y: auto; align-content: start; padding-right: 2px; flex: 1; min-height: 0; }
 	.sp-swatch { padding: 0; width: 18px; height: 18px; border: 1px solid #44445a; position: relative; overflow: hidden;
-		background-image: linear-gradient(45deg, #333344 25%, transparent 25%), linear-gradient(-45deg, #333344 25%, transparent 25%),
-			linear-gradient(45deg, transparent 75%, #333344 75%), linear-gradient(-45deg, transparent 75%, #333344 75%);
-		background-size: 8px 8px; background-position: 0 0, 0 4px, 4px -4px, -4px 0; background-color: #1c1c26; }
+		background-image: linear-gradient(45deg, #bbbbbb 25%, transparent 25%), linear-gradient(-45deg, #bbbbbb 25%, transparent 25%),
+			linear-gradient(45deg, transparent 75%, #bbbbbb 75%), linear-gradient(-45deg, transparent 75%, #bbbbbb 75%);
+		background-size: 8px 8px; background-position: 0 0, 0 4px, 4px -4px, -4px 0; background-color: #333333; }
 	.sp-swatch-fill { display: block; width: 100%; height: 100%; }
-	.sp-swatch.is-erase::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-		background: linear-gradient(135deg, transparent 44%, #ff5555 45%, #ff5555 55%, transparent 56%); }
+	.sp-swatch.is-erase {
+		background-image: linear-gradient(45deg, #2a2a36 25%, transparent 25%), linear-gradient(-45deg, #2a2a36 25%, transparent 25%),
+			linear-gradient(45deg, transparent 75%, #2a2a36 75%), linear-gradient(-45deg, transparent 75%, #2a2a36 75%);
+		background-color: #1e1e28; }
 	.sp-swatch.is-left { border-color: #ffff33; box-shadow: inset 0 0 0 1px #ffff33; }
 	.sp-swatch.is-right { border-color: #33ffff; box-shadow: inset 0 0 0 1px #33ffff; }
 	.sp-swatch.is-left.is-right { border-color: #ffffff; box-shadow: inset 0 0 0 1px #ffff33; }
