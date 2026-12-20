@@ -55,6 +55,14 @@ const SMOOTH_RADIUS = 1;
 const SMOOTH_SHARPNESS = 1.5;
 const SMOOTH_TOLERANCE = 0;
 
+// The wavy effect moves each game pixel row left and right by a sine wave, and the wave moves on
+// over time. Wave size is how far a row moves sideways, in game pixels. Wave length is the
+// distance down the screen from one wave to the next, in game pixels. Wave speed is how many
+// full waves pass each second.
+const WAVY_SIZE = 1;
+const WAVY_LENGTH = 16;
+const WAVY_SPEED = 0.5;
+
 // Old screen scanline, dot, bleed, streak and phosphor defaults.
 const CRT_SCAN_RATIO = 50;
 const CRT_SCAN_DEPTH = 50;
@@ -200,6 +208,44 @@ const SMOOTH_FRAGMENT_SHADER = [
 	"	}",
 	"	vec4 center = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);",
 	"	outColor = vec4(mix(center.rgb, bestCol, uMix), center.a);",
+	"}"
+].join("\n");
+
+// The wavy underwater effect, run at the whole multiple the room was drawn at.
+const WAVY_FRAGMENT_SHADER = [
+	"#version 300 es",
+	"precision highp float;",
+	"uniform sampler2D uScene;",
+	"uniform float uSceneScale;",
+	"uniform float uWavySize;",
+	"uniform float uWavyLength;",
+	"uniform float uWavySpeed;",
+	"uniform float uWavyTime;",
+	"uniform float uWavyCameraY;",
+	"uniform float uMix;",
+	"out vec4 outColor;",
+	// the color at a whole pixel, held at the edge of the picture
+	"vec4 wavyPixel(ivec2 p, ivec2 size) {",
+	"	return texelFetch(uScene, clamp(p, ivec2(0), size - 1), 0);",
+	"}",
+	"void main() {",
+	"	ivec2 size = textureSize(uScene, 0);",
+	"	ivec2 at = ivec2(gl_FragCoord.xy);",
+	"	// one offset for each game pixel row, so every upscaled pixel in that row moves together",
+	"	float row = floor(gl_FragCoord.y / uSceneScale);",
+	"	// rows count up from the bottom and the camera's vertical position counts down, so take the",
+	"	// camera position away from the row to keep the waves fixed to the room as the camera moves",
+	"	float phase = 6.2831853 * ((row - uWavyCameraY) / uWavyLength + uWavyTime * uWavySpeed);",
+	"	float offset = uWavySize * sin(phase) * uSceneScale;",
+	"	// the sideways offset stays a fraction of a pixel, so blend the two pixels it falls between",
+	"	float sx = gl_FragCoord.x - 0.5 + offset;",
+	"	int x0 = int(floor(sx));",
+	"	float fx = sx - float(x0);",
+	"	vec4 left = wavyPixel(ivec2(x0, at.y), size);",
+	"	vec4 right = wavyPixel(ivec2(x0 + 1, at.y), size);",
+	"	vec4 waved = mix(left, right, fx);",
+	"	vec4 src = texelFetch(uScene, at, 0);",
+	"	outColor = mix(src, waved, uMix);",
 	"}"
 ].join("\n");
 
@@ -561,6 +607,33 @@ registerShaderType({
 		gl.uniform1f(at.uSmoothRadius, p.radius);
 		gl.uniform1f(at.uSmoothSharpness, p.sharpness);
 		gl.uniform1f(at.uSmoothTolerance, p.tolerance);
+	}
+});
+
+registerShaderType({
+	type: "wavy",
+	label: "wavy",
+	fragment: WAVY_FRAGMENT_SHADER,
+	uniforms: ["uWavySize", "uWavyLength", "uWavySpeed", "uWavyTime", "uWavyCameraY"],
+	defaults: {
+		size: WAVY_SIZE,
+		length: WAVY_LENGTH,
+		speed: WAVY_SPEED
+	},
+	rows: [
+		{ key: "size", label: "wave size", kind: "slider", min: 0, max: 8, step: 0.1 },
+		{ key: "length", label: "wave length", kind: "slider", min: 1, max: 64, step: 1 },
+		{ key: "speed", label: "wave speed", kind: "slider", min: 0, max: 4, step: 0.05 }
+	],
+	bind(gl, at, entry) {
+		const p = entry.params;
+		gl.uniform1f(at.uWavySize, p.size);
+		gl.uniform1f(at.uWavyLength, p.length);
+		gl.uniform1f(at.uWavySpeed, p.speed);
+		const now = (typeof performance !== "undefined") ? performance.now() : Date.now();
+		gl.uniform1f(at.uWavyTime, now / 1000);
+		// the whole pixel vertical position the room layers are drawn from
+		gl.uniform1f(at.uWavyCameraY, game.cam.scroy);
 	}
 });
 
@@ -1307,6 +1380,26 @@ if (Draw.gl !== undefined) {
 					e.stopPropagation();
 					onReset();
 				});
+				// the wheel over the slider bar moves it by one step, up adding and down taking away,
+				// and does not scroll the lab
+				input.addEventListener("wheel", (e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					const dir = -Math.sign(e.deltaY !== 0 ? e.deltaY : e.deltaX);
+					if (dir === 0) return;
+					const step = row.step;
+					const min = row.min;
+					const max = row.max;
+					const cur = parseFloat(input.value);
+					// land on the slider's own steps, counted from its minimum
+					const stepsFromMin = Math.round((cur - min) / step) + dir;
+					let next = min + stepsFromMin * step;
+					next = Math.min(max, Math.max(min, next));
+					next = parseFloat(shaderDisplayValue(next, step));
+					if (next === cur) return;
+					input.value = String(next);
+					onChange(next);
+				}, { passive: false });
 			} else if (row.kind === "tick") {
 				input.type = "checkbox";
 				input.addEventListener("change", () => onChange(input.checked));

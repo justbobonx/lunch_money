@@ -1231,33 +1231,47 @@ class World {
 		}
 
 		// Layers regrouped by area: in each area, the layers before its sorted layer, the sorted one,
-		// then the ones after. Only one layer per area should sort. Layers in no area go last.
+		// then the ones after. Only one layer per area should sort. Layers in no area that come before
+		// the first layer in an area stay first, under everything, so they can be global layers
+		// underneath. Layers in no area after that go last, on top, in their file order, including
+		// any left between areas.
 		if (Object.keys(rm.layer_groups).length > 0) {
 			const sorted = [];
-			const sti = [0, 0, 0];
+			// the end of each band: layers in no area before the first area, layers before each
+			// area's sorted layer, the sorted layers, and layers after each area's sorted layer
+			const sti = [0, 0, 0, 0];
+			let seenArea = false;
 			for (const lyr of layers) {
+				// Guess: a layer naming an area the room lacks is kept with the layers in no area.
+				const inArea = lyr.group !== undefined && rm.layer_groups[lyr.group] !== undefined;
 				if (lyr.group !== undefined) {
-					const lgroup = rm.layer_groups[lyr.group];
-					lyr.lgroup = lgroup;
-					// Guess: a layer naming an area the room lacks is kept with the layers in no area.
-					if (lgroup === undefined) {
-						sorted.push(lyr);
-					} else if (!lgroup.foundz) {
+					lyr.lgroup = rm.layer_groups[lyr.group];
+				}
+				if (inArea) {
+					seenArea = true;
+					const lgroup = lyr.lgroup;
+					if (!lgroup.foundz) {
 						if (lyr.zsort) {
+							sorted.splice(sti[2], 0, lyr);
+							sti[2]++;
+							sti[3]++;
+							lgroup.foundz = 1;
+						} else {
 							sorted.splice(sti[1], 0, lyr);
 							sti[1]++;
 							sti[2]++;
-							lgroup.foundz = 1;
-						} else {
-							sorted.splice(sti[0], 0, lyr);
-							sti[0]++;
-							sti[1]++;
-							sti[2]++;
+							sti[3]++;
 						}
 					} else {
-						sorted.splice(sti[2], 0, lyr);
-						sti[2]++;
+						sorted.splice(sti[3], 0, lyr);
+						sti[3]++;
 					}
+				} else if (!seenArea) {
+					sorted.splice(sti[0], 0, lyr);
+					sti[0]++;
+					sti[1]++;
+					sti[2]++;
+					sti[3]++;
 				} else {
 					sorted.push(lyr);
 				}
