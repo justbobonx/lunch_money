@@ -35,6 +35,8 @@ const SP_GRID_MIN_ZOOM = 4;
 
 // pixel editor zoom limits, and the middle-button double-click time that fits the view again
 const SP_ZOOM_MAX = 64;
+// Each wheel notch multiplies or divides the zoom by this factor, so every notch changes the size by about the same proportion.
+const SP_ZOOM_FACTOR = 1.25;
 const SP_MIDDLE_DOUBLE_MS = 400;
 const SP_VIEW_BACK = "#14141c";
 const SP_FRAME_BORDER_COLOR = "#666688";
@@ -1015,7 +1017,13 @@ const SpritePaint = {
 		if (!this.host || !this.host.image) return;
 		e.preventDefault();
 		if (e.deltaY === 0) return;
-		const next = Math.max(1, Math.min(SP_ZOOM_MAX, this.zoom + (e.deltaY < 0 ? 1 : -1)));
+		// The zoom stays a whole number so sprite pixels stay crisp. At low zoom, rounding can leave
+		// the zoom unchanged, so it moves by at least one in the direction of the wheel.
+		const zoomIn = e.deltaY < 0;
+		let next = Math.round(zoomIn ? this.zoom * SP_ZOOM_FACTOR : this.zoom / SP_ZOOM_FACTOR);
+		if (zoomIn && next <= this.zoom) next = this.zoom + 1;
+		if (!zoomIn && next >= this.zoom) next = this.zoom - 1;
+		next = Math.max(1, Math.min(SP_ZOOM_MAX, next));
 		if (next === this.zoom) return;
 		const p = this.stagePos(e);
 		const sx = (p.x - this.panX) / this.zoom;
