@@ -24,6 +24,14 @@ const LINK_HERE = "here";
 const LINK_BYE = "bye";
 const LINK_SAVED = "saved";
 const LINK_JUMP = "jump";
+// Shader Lab asking whether an editor is there, an editor telling its room and whether it has
+// unsaved changes, an editor saying it closed, Shader Lab sending a room's shaders for the editor to
+// save, and the editor's answer to that
+const LINK_EDITOR_WHO = "editor who";
+const LINK_EDITOR_HERE = "editor here";
+const LINK_EDITOR_BYE = "editor bye";
+const LINK_SHADERS = "shaders";
+const LINK_SHADERS_ACK = "shaders ack";
 // The names a player tab picks from; once every one is taken, the same names with a number after
 // them, from two up, the lowest number with one free.
 const LINK_NAMES = ["Bob", "Sam", "Ted", "Max", "Joe", "Gus", "Hank", "Carl"];
@@ -60,6 +68,10 @@ const PlayerLink = {
 	name: "",
 	// the room last told, so a change of room is told once
 	lastRoomi: -1,
+	// the editor last heard from: its room and whether it has unsaved changes, or nothing when none
+	editor: null,
+	// Shader Lab's wait for the editor's answer to a save: the room sent and what to tell when answered
+	shaderSave: null,
 
 	// Opens the channel, asks the other tabs their names, then takes the one asked for when it is
 	// free or else picks one, unless the browser has no such channel.
@@ -75,12 +87,30 @@ const PlayerLink = {
 		this.channel.onmessage = (e) => {
 			const m = e.data;
 			if (m === null || typeof m !== "object") return;
+			if (m.kind === LINK_EDITOR_HERE) {
+				this.editor = { room: typeof m.room === "string" ? m.room : "", dirty: m.dirty !== false };
+				this.showEditor();
+				return;
+			}
+			if (m.kind === LINK_EDITOR_BYE) {
+				this.editor = null;
+				this.showEditor();
+				return;
+			}
 			if (this.name === "") {
 				if (m.kind === LINK_HERE && typeof m.name === "string") taken.push(m.name);
 				return;
 			}
 			if (m.kind === LINK_WHO) {
 				this.here();
+				return;
+			}
+			if (m.kind === LINK_SHADERS_ACK) {
+				const w = this.shaderSave;
+				if (w !== null && m.room === w.room) {
+					this.shaderSave = null;
+					w.done(m.ok === true, typeof m.reason === "string" ? m.reason : "");
+				}
 				return;
 			}
 			if (m.kind !== LINK_SAVED) return;
@@ -112,6 +142,7 @@ const PlayerLink = {
 			}, (err) => console.warn("room " + game.rooms[rmi].name + " sprites failed to load", err));
 		};
 		this.channel.postMessage({ kind: LINK_WHO });
+		this.channel.postMessage({ kind: LINK_EDITOR_WHO, name: "" });
 		// the room is told on the next update once named
 		setTimeout(() => {
 			this.name = typeof wanted === "string" && wanted !== "" && !taken.includes(wanted) ? wanted : linkPickName(taken);
@@ -143,6 +174,33 @@ const PlayerLink = {
 		window.open("", LINK_EDITOR_WINDOW);
 	},
 
+	// Brings Shader Lab's link text up to date with the editor last heard from.
+	showEditor() {
+		if (typeof ShaderPopup !== "undefined" && ShaderPopup.el !== null) ShaderPopup.refreshLink();
+	},
+
+	// Asks the editor to tell its room and whether it has unsaved changes, as when Shader Lab opens.
+	askEditor() {
+		if (this.channel !== null) this.channel.postMessage({ kind: LINK_EDITOR_WHO, name: this.name });
+	},
+
+	// Sends a room's shaders to the editor to save, and tells how it went once the editor answers or
+	// the wait runs out.
+	saveShaders(room, shaders, waitMs, done) {
+		if (this.channel === null) {
+			done(false, "no link");
+			return;
+		}
+		this.shaderSave = { room: room, done: done };
+		this.channel.postMessage({ kind: LINK_SHADERS, name: this.name, room: room, shaders: shaders });
+		setTimeout(() => {
+			const w = this.shaderSave;
+			if (w === null || w.done !== done) return;
+			this.shaderSave = null;
+			done(false, "no answer");
+		}, waitMs);
+	},
+
 	// Tells the editor this tab's name and room.
 	here() {
 		this.channel.postMessage({ kind: LINK_HERE, name: this.name, room: game.curroom !== null ? game.curroom.name : "" });
@@ -154,5 +212,6 @@ const PlayerLink = {
 		this.lastRoomi = game.curroomi;
 		document.title = this.name + (game.curroom !== null ? LINK_TITLE_GAP + game.curroom.name : "");
 		this.here();
+		this.showEditor();
 	}
 };

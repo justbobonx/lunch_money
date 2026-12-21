@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <title>Lunch Money</title>
 <style>
 	html, body { margin: 0; height: 100%; background: #000000; overflow: hidden; }
@@ -11,9 +12,9 @@
 </head>
 <body>
 <canvas id="view" width="640" height="360"></canvas>
-<script src="js/utils.js"></script>
-<script src="js/easer.js"></script>
-<script src="js/sprites.js"></script>
+<script src="js/utils.js?v=0.0.1"></script>
+<script src="js/easer.js?v=0.0.1"></script>
+<script src="js/sprites.js?v=0.0.1"></script>
 <script>
 	// The renderer is picked before the scripts after it load, from the switch the renderer debug key
 	// keeps under this name, so the 2D one runs unless the WebGL one was chosen. Written into the page
@@ -21,26 +22,26 @@
 	(function () {
 		let webgl = false;
 		try { webgl = localStorage.getItem("lunch_money_webgl") === "1"; } catch (e) { /* nothing kept */ }
-		document.write('<script src="js/' + (webgl ? "draw_wgl.js" : "draw.js") + '"><\/script>');
+		document.write('<script src="js/' + (webgl ? "draw_wgl.js" : "draw.js") + '?v=0.0.1"><\/script>');
 	})();
 </script>
-<script src="js/collision.js"></script>
-<script src="js/objects_movers.js"></script>
-<script src="js/objects.js"></script>
-<script src="js/objects_core.js"></script>
-<script src="js/input.js"></script>
-<script src="js/sound.js"></script>
-<script src="js/char_side.js"></script>
-<script src="js/char_topd.js"></script>
-<script src="js/camera.js"></script>
-<script src="js/weather.js"></script>
-<script src="js/shaders.js"></script>
-<script src="js/world_state.js"></script>
-<script src="js/world.js"></script>
-<script src="js/scripty.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/link.js"></script>
-<script src="js/game.js"></script>
+<script src="js/collision.js?v=0.0.1"></script>
+<script src="js/objects_movers.js?v=0.0.1"></script>
+<script src="js/objects.js?v=0.0.1"></script>
+<script src="js/objects_core.js?v=0.0.1"></script>
+<script src="js/input.js?v=0.0.1"></script>
+<script src="js/sound.js?v=0.0.1"></script>
+<script src="js/char_side.js?v=0.0.1"></script>
+<script src="js/char_topd.js?v=0.0.1"></script>
+<script src="js/camera.js?v=0.0.1"></script>
+<script src="js/weather.js?v=0.0.1"></script>
+<script src="js/shaders.js?v=0.0.1"></script>
+<script src="js/world_state.js?v=0.0.1"></script>
+<script src="js/world.js?v=0.0.1"></script>
+<script src="js/scripty.js?v=0.0.1"></script>
+<script src="js/ui.js?v=0.0.1"></script>
+<script src="js/link.js?v=0.0.1"></script>
+<script src="js/game.js?v=0.0.1"></script>
 <script>
 	// the shell fits the canvas to the window and keeps it fitted
 	Shell.start(document.getElementById("view"));

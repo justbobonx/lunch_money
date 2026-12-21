@@ -98,6 +98,10 @@ const EdRoom = {
 		lyr.wd = m.wd !== undefined ? m.wd : DEFAULT_LAYER_W;
 		lyr.ht = lyr.wd * 9 / 16;
 		lyr.gui = m.gui !== undefined ? m.gui : 0;
+		// the layer's setup block as its raw text, with whether the panel wrote that block and it
+		// waits to be laid out in its place
+		lyr.lyr_init = m.lyr_init;
+		lyr.initFresh = false;
 		lyr.host = lyr;
 		// the layer list row, as the original's text field for the layer
 		lyr.txt = { shown: true, y: 0, pretext: "", text: lyr.name, disabled: !lyr.visible, lastpress: 0 };

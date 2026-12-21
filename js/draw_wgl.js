@@ -372,6 +372,11 @@ const Draw = {
 	// turns writing into and reading from, so any pass can be put in or left out of the chain
 	postA: null,
 	postB: null,
+	// a picture at the same whole multiple a layer with its own shaders draws into alone, kept
+	// apart from the room's frame and the in between pictures the passes take turns with
+	layerPost: null,
+	// the layer being drawn alone into that picture, or nothing while layers draw onto the room
+	layerAlone: null,
 	main: null,
 	target: null,
 	// the programs, with where their settings go
@@ -465,7 +470,8 @@ const Draw = {
 		this.over = this.surface(this.over, this.viewW() * this.screenScale, this.viewH() * this.screenScale);
 		this.postA = this.surface(this.postA, this.viewW() * this.screenScale, this.viewH() * this.screenScale);
 		this.postB = this.surface(this.postB, this.viewW() * this.screenScale, this.viewH() * this.screenScale);
-		for (const t of [this.scene, this.over, this.postA, this.postB]) {
+		this.layerPost = this.surface(this.layerPost, this.viewW() * this.screenScale, this.viewH() * this.screenScale);
+		for (const t of [this.scene, this.over, this.postA, this.postB, this.layerPost]) {
 			gl.bindTexture(gl.TEXTURE_2D, t.tex);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -825,7 +831,7 @@ const Draw = {
 		const gl = this.gl;
 		const program = this.program(PRESENT_VERTEX_SHADER, def.fragment, []);
 		const at = {};
-		for (const name of ["uSceneScale", "uWidth", "uHeight", "uMix"]) {
+		for (const name of ["uSceneScale", "uWidth", "uHeight", "uMix", "uLayerPass"]) {
 			at[name] = gl.getUniformLocation(program, name);
 		}
 		if (Array.isArray(def.uniforms)) {
@@ -838,8 +844,9 @@ const Draw = {
 		return rec;
 	},
 
-	// Runs one registered shader pass from one full-multiple picture into another of the same size.
-	runShaderPass(from, to, entry, def) {
+	// Runs one registered shader pass from one full-multiple picture into another of the same size,
+	// telling the shader whether it runs on one layer alone.
+	runShaderPass(from, to, entry, def, layerPass) {
 		const rec = this.shaderProgramFor(entry.type);
 		if (rec === null) return false;
 		const gl = this.gl;
@@ -851,6 +858,7 @@ const Draw = {
 		if (at.uWidth !== null) gl.uniform1f(at.uWidth, to.width);
 		if (at.uHeight !== null) gl.uniform1f(at.uHeight, to.height);
 		if (at.uMix !== null) gl.uniform1f(at.uMix, entry.mix / 100);
+		if (at.uLayerPass !== null) gl.uniform1f(at.uLayerPass, layerPass ? 1 : 0);
 		if (typeof def.bind === "function") def.bind(gl, at, entry, this);
 		gl.bindVertexArray(this.noCorners);
 		gl.bindTexture(gl.TEXTURE_2D, from.tex);
@@ -860,25 +868,91 @@ const Draw = {
 		return true;
 	},
 
-	// The room's offscreen frame onto the page. When screen effects are asked for and on, every
-	// active shader in the list runs in order at the whole multiple, taking turns between the two
-	// in between pictures. What comes out last is shrunk onto the page. What is drawn over the
-	// room goes into the other offscreen frame after this.
-	present(runShaders) {
-		const sh = this.shader;
-		let from = this.scene;
+	// Runs the active shaders of one setup in order on a picture at the whole multiple, taking
+	// turns between the two in between pictures, and gives back the picture holding the result.
+	// When a stack choice is given, only the shaders on that side of it run.
+	runShaderChain(start, sh, stack) {
+		let from = start;
 		let next = this.postA;
-		if (runShaders && sh && sh.screen_on && Array.isArray(sh.shaders) && typeof SHADER_TYPES !== "undefined") {
+		if (sh && sh.screen_on && Array.isArray(sh.shaders) && typeof SHADER_TYPES !== "undefined") {
 			for (const entry of sh.shaders) {
 				if (!entry || !entry.on || entry.mix <= 0) continue;
+				if (stack !== null && (entry.stack === true) !== stack) continue;
 				const def = SHADER_TYPES[entry.type];
 				if (def === undefined) continue;
-				if (this.runShaderPass(from, next, entry, def)) {
+				if (this.runShaderPass(from, next, entry, def, stack === false)) {
 					from = next;
 					next = next === this.postA ? this.postB : this.postA;
 				}
 			}
 		}
+		return from;
+	},
+
+	// Whether a layer's shader setup has any active shader, on the layer alone or on the stack.
+	layerShadersActive(cfg, stack) {
+		if (!cfg || !cfg.screen_on || !Array.isArray(cfg.shaders) || typeof SHADER_TYPES === "undefined") return false;
+		return cfg.shaders.some((entry) => entry && entry.on && entry.mix > 0 && (entry.stack === true) === stack
+			&& SHADER_TYPES[entry.type] !== undefined);
+	},
+
+	// The shader setup a layer draws with: the lab's while it overrides the room, otherwise the
+	// layer's own from its setup block.
+	layerShaderCfg(lyr) {
+		if (Draw.shaderLayerLive !== undefined) return Draw.shaderLayerLive(lyr);
+		return lyr.shaderCfg;
+	},
+
+	// Before a layer draws: when it has active shaders of its own, it draws alone into its own
+	// see through picture, so those shaders only touch that layer.
+	beginLayerShaders(lyr) {
+		this.layerAlone = null;
+		if (this.main !== this.scene) return;
+		if (!this.layerShadersActive(this.layerShaderCfg(lyr), false)) return;
+		this.layerAlone = lyr;
+		this.main = this.layerPost;
+		this.setTarget(this.layerPost);
+		this.clearTarget();
+	},
+
+	// After a layer drew: its own shaders run on its picture alone, keeping its see through parts,
+	// and the result is laid over the room. Then its stack shaders run on the room, before the
+	// next layer draws on top, leaving the result in the room's frame.
+	endLayerShaders(lyr) {
+		const cfg = this.layerShaderCfg(lyr);
+		if (this.layerAlone === lyr) {
+			this.flush();
+			const done = this.runShaderChain(this.layerPost, cfg, false);
+			this.main = this.scene;
+			this.setTarget(this.scene);
+			this.targetScale = this.screenScale;
+			this.matrix(this.screenScale, 0, 0, this.screenScale, 0, 0);
+			this.drawSurface(done, 0, 0, this.viewW(), this.viewH(), BLEND_OVER);
+			this.layerAlone = null;
+		}
+		if (this.main !== this.scene || !this.layerShadersActive(cfg, true)) return;
+		this.flush();
+		const done = this.runShaderChain(this.scene, cfg, true);
+		if (done !== this.scene) {
+			this.setTarget(this.scene);
+			this.flush();
+			const gl = this.gl;
+			gl.disable(gl.BLEND);
+			this.matrix(1, 0, 0, 1, 0, 0);
+			this.drawSurface(done, 0, 0, done.width, done.height, BLEND_OVER);
+			gl.enable(gl.BLEND);
+		}
+		this.setTarget(this.scene);
+		this.targetScale = this.screenScale;
+		this.matrix(this.screenScale, 0, 0, this.screenScale, 0, 0);
+	},
+
+	// The room's offscreen frame onto the page. When screen effects are asked for and on, every
+	// active shader in the list runs in order at the whole multiple, taking turns between the two
+	// in between pictures. What comes out last is shrunk onto the page. What is drawn over the
+	// room goes into the other offscreen frame after this.
+	present(runShaders) {
+		const from = runShaders ? this.runShaderChain(this.scene, this.shader, null) : this.scene;
 		this.blit(from, false);
 		this.main = this.screen;
 	},
@@ -1586,6 +1660,7 @@ const Draw = {
 				this.startOver();
 			}
 			if (lyr.disabled) continue;
+			this.beginLayerShaders(lyr);
 
 			let lyrw = lyr.wd;
 			let lyrh = lyr.ht;
@@ -1762,6 +1837,7 @@ const Draw = {
 					this.strokeBox(s.l - Math.floor(this.curdrawoffx) + 0.5, s.t - Math.floor(this.curdrawoffy) + 0.5, s.r - s.l, s.b - s.t, color);
 				}
 			}
+			this.endLayerShaders(lyr);
 		}
 		// a room whose layers never reached the GUI layer still goes onto the page, without scanlines as
 		// the 2D one shows it

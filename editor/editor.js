@@ -480,6 +480,7 @@ const Editor = {
 		EdView.draw();
 		EdGui.draw();
 		EdView.drawMouse();
+		EdLink.update();
 		if (this.showAsPlayer) {
 			EdHelp.show(false);
 			EdSounds.show(false);

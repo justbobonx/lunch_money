@@ -102,6 +102,16 @@ const STATIC_SHADES = 0;
 const STATIC_SPEED = 30;
 const STATIC_SIZE = 1;
 const STATIC_FOLLOW_CAM = false;
+// When lightness or saturation is on, the noise replaces that part of each pixel's color instead
+// of laying a gray shade over it. With both off, the plain gray overlay is used.
+const STATIC_USE_L = false;
+const STATIC_USE_S = false;
+// Optional flicker on top of dry/wet: max random boost out of a hundred (0 is off), average game
+// frames between hits, and how many game frames each hit lasts.
+const STATIC_FLICKER = 0;
+const STATIC_FLICKER_RATE = 30;
+const STATIC_FLICKER_MIN_FRAMES = 1;
+const STATIC_FLICKER_MAX_FRAMES = 3;
 // The tick wraps well inside whole floating point numbers so the noise seed never loses precision.
 const STATIC_TICK_WRAP = 1000000;
 
@@ -137,6 +147,8 @@ const TINT_FRAGMENT_SHADER = [
 	"uniform float uTintBrightness;",
 	"uniform float uTintKeep;",
 	"uniform float uMix;",
+	// one when the pass runs on one layer alone, whose see through parts must stay see through
+	"uniform float uLayerPass;",
 	"out vec4 outColor;",
 	"vec3 nearPixel(ivec2 at, int dx, int dy, ivec2 size) {",
 	"	ivec2 p = clamp(at + ivec2(dx, dy), ivec2(0), size - 1);",
@@ -186,8 +198,18 @@ const TINT_FRAGMENT_SHADER = [
 	"	ivec2 size = textureSize(uScene, 0);",
 	"	ivec2 at = ivec2(gl_FragCoord.xy);",
 	"	vec4 c = texelFetch(uScene, at, 0);",
+	// on one layer alone the colors are stored multiplied by their see through amount, so tint the
+	// plain color and multiply it back, and leave fully see through pixels as they are
+	"	if (uLayerPass > 0.5) {",
+	"		if (c.a <= 0.0) {",
+	"			outColor = vec4(0.0);",
+	"			return;",
+	"		}",
+	"		outColor = vec4(tintPixel(c.rgb / c.a, at, size) * c.a, c.a);",
+	"		return;",
+	"	}",
 	"	outColor = vec4(tintPixel(c.rgb, at, size), c.a);",
-	"}"
+	"}",
 ].join("\n");
 
 // The smoothing pass, run at the whole multiple the room was drawn at.
@@ -298,6 +320,13 @@ const CRT_FRAGMENT_SHADER = [
 	"uniform float uPhosphorLow;",
 	"uniform float uBoost;",
 	"uniform float uMix;",
+	// one when the pass runs on one layer alone, whose see through parts must stay see through
+	"uniform float uLayerPass;",
+	// the color of the gaps: the chosen gap color, or nothing on one layer alone, where the gaps
+	// turn see through instead
+	"vec3 gapColor() {",
+	"	return uLayerPass > 0.5 ? vec3(0.0) : uGapColor;",
+	"}",
 	"out vec4 outColor;",
 	"const vec3 lumaW = vec3(0.299, 0.587, 0.114);",
 	// the wave's height a given distance from its cell's middle: full on the flat top, then half a
@@ -336,7 +365,7 @@ const CRT_FRAGMENT_SHADER = [
 	"	float wx = 1.0;",
 	"	if (uDots > 0.5) wx = waveAt(abs(fx - 0.5), uRatioX, uDepthX);",
 	"	float wy = waveAt(abs(fy - 0.5), uRatio, uDepth);",
-	"	return mix(uGapColor, sceneAt(vec2(gx * uSceneScale, float(size.y) - gy * uSceneScale), size), wx * wy);",
+	"	return mix(gapColor(), sceneAt(vec2(gx * uSceneScale, float(size.y) - gy * uSceneScale), size), wx * wy);",
 	"}",
 	// the wave-shaped color at a spot, read from the picture smoothly between its pixels, so a
 	// sampled place between pixels changes smoothly
@@ -348,7 +377,7 @@ const CRT_FRAGMENT_SHADER = [
 	"	if (uDots > 0.5) wx = waveAt(abs(fx - 0.5), uRatioX, uDepthX);",
 	"	float wy = waveAt(abs(fy - 0.5), uRatio, uDepth);",
 	"	vec2 uv = vec2(gx * uSceneScale / float(size.x), 1.0 - gy * uSceneScale / float(size.y));",
-	"	return mix(uGapColor, texture(uScene, uv).rgb, wx * wy);",
+	"	return mix(gapColor(), texture(uScene, uv).rgb, wx * wy);",
 	"}",
 	// Blends the shaped color here toward the shaped colors found along one direction, out to the
 	// reach, with nearer places counting more. Brighter colors found there count by the light
@@ -386,6 +415,8 @@ const CRT_FRAGMENT_SHADER = [
 	// Each row (and column, in dot mode) the page pixel touches darkens its pixel by the wave
 	// averaged over the overlap.
 	"	vec3 beam = vec3(0.0);",
+	// how much of this pixel the scanline waves light, for turning the gaps see through on one layer
+	"	float cover = 0.0;",
 	"	int reachRows = int(ceil(0.5 * py + 0.5));",
 	"	int reachCols = uDots > 0.5 ? int(ceil(0.5 * px + 0.5)) : 0;",
 	"	for (int k = -reachRows; k <= reachRows; k++) {",
@@ -405,8 +436,9 @@ const CRT_FRAGMENT_SHADER = [
 	"				avgWaveX = waveSpan(ax, bx, uRatioX, uDepthX) / (bx - ax);",
 	"			}",
 	"			vec3 mid = sceneAt(gl_FragCoord.xy + vec2(float(j), -float(k)) * uSceneScale, size);",
-	"			vec3 lit = mix(uGapColor, mid, avgWaveX * avgWaveY);",
+	"			vec3 lit = mix(gapColor(), mid, avgWaveX * avgWaveY);",
 	"			beam += lit * (covX * covY);",
+	"			cover += avgWaveX * avgWaveY * covX * covY;",
 	"		}",
 	"	}",
 	// the bleed starts from the wave-shaped color and looks at the wave-shaped colors around it
@@ -451,6 +483,16 @@ const CRT_FRAGMENT_SHADER = [
 	"		glow = uPhosphorLow + vec3(equal(vec3(column), vec3(0.0, 1.0, 2.0))) * (1.0 - uPhosphorLow);",
 	"		glow *= 1.0 + uBoost * (3.0 / (1.0 + 2.0 * uPhosphorLow) - 1.0);",
 	"	}",
+	// on one layer alone the dark bands between scanlines fade both color and see through amount
+	// toward nothing, so what is behind the layer shows there
+	"	if (uLayerPass > 0.5) {",
+	"		if (c.a <= 0.0) {",
+	"			outColor = vec4(0.0);",
+	"			return;",
+	"		}",
+	"		outColor = vec4(mix(c.rgb, lit * glow * row, uMix), mix(c.a, c.a * cover, uMix));",
+	"		return;",
+	"	}",
 	// the see through amount comes along, so what is drawn over the room can be laid on top
 	"	outColor = vec4(mix(c.rgb, lit * glow * row, uMix), c.a);",
 	"}"
@@ -482,6 +524,8 @@ const SLATS_FRAGMENT_SHADER = [
 	"uniform float uCutoff;",
 	"uniform float uArc;",
 	"uniform float uMix;",
+	// one when the pass runs on one layer alone, whose see through parts must stay see through
+	"uniform float uLayerPass;",
 	"out vec4 outColor;",
 	"const int searchMax = " + SLATS_SEARCH_MAX + ";",
 	// the distance between two colors in red, green and blue
@@ -535,6 +579,15 @@ const SLATS_FRAGMENT_SHADER = [
 	"		}",
 	"	}",
 	"	}",
+	// on one layer alone the gaps fade toward fully see through, so what is behind the layer shows
+	"	if (uLayerPass > 0.5) {",
+	"		if (c.a <= 0.0) {",
+	"			outColor = vec4(0.0);",
+	"			return;",
+	"		}",
+	"		outColor = gap ? c * (1.0 - uMix) : c;",
+	"		return;",
+	"	}",
 	"	vec3 lit = gap ? uGapColor : c.rgb;",
 	// the see through amount comes along, so what is drawn over the room can be laid on top
 	"	outColor = vec4(mix(c.rgb, lit, uMix), c.a);",
@@ -557,8 +610,43 @@ const STATIC_FRAGMENT_SHADER = [
 	"uniform float uTick;",
 	"uniform float uCamX;",
 	"uniform float uCamY;",
+	"uniform float uBoost;",
 	"uniform float uMix;",
+	// one when the pass runs on one layer alone, whose see through parts must stay see through
+	"uniform float uLayerPass;",
+	"uniform float uUseL;",
+	"uniform float uUseS;",
 	"out vec4 outColor;",
+	// splits a color into hue, saturation and lightness, each from zero to one
+	"vec3 rgbToHsl(vec3 c) {",
+	"	float hi = max(max(c.r, c.g), c.b);",
+	"	float lo = min(min(c.r, c.g), c.b);",
+	"	float l = (hi + lo) * 0.5;",
+	"	float d = hi - lo;",
+	"	if (d <= 0.0) return vec3(0.0, 0.0, l);",
+	"	float sat = l > 0.5 ? d / (2.0 - hi - lo) : d / (hi + lo);",
+	"	float h;",
+	"	if (hi == c.r) h = (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0);",
+	"	else if (hi == c.g) h = (c.b - c.r) / d + 2.0;",
+	"	else h = (c.r - c.g) / d + 4.0;",
+	"	return vec3(h / 6.0, sat, l);",
+	"}",
+	// gives one channel's share from a hue and the two lightness bounds
+	"float hueChannel(float p, float q, float t) {",
+	"	if (t < 0.0) t += 1.0;",
+	"	if (t > 1.0) t -= 1.0;",
+	"	if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;",
+	"	if (t < 0.5) return q;",
+	"	if (t < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - t) * 6.0;",
+	"	return p;",
+	"}",
+	// turns hue, saturation and lightness back into red, green and blue
+	"vec3 hslToRgb(vec3 hsl) {",
+	"	if (hsl.y <= 0.0) return vec3(hsl.z);",
+	"	float q = hsl.z < 0.5 ? hsl.z * (1.0 + hsl.y) : hsl.z + hsl.y - hsl.z * hsl.y;",
+	"	float p = 2.0 * hsl.z - q;",
+	"	return vec3(hueChannel(p, q, hsl.x + 1.0 / 3.0), hueChannel(p, q, hsl.x), hueChannel(p, q, hsl.x - 1.0 / 3.0));",
+	"}",
 	// an integer hash so every cell and tick is evenly spread without floating point striping
 	"float hashCell(uvec3 p) {",
 	"	uint h = p.x * 374761393u + p.y * 668265263u + p.z * 2147483647u;",
@@ -568,17 +656,43 @@ const STATIC_FRAGMENT_SHADER = [
 	"}",
 	"void main() {",
 	"	vec4 c = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);",
+	// on one layer alone fully see through pixels stay so, and the static works on the plain color,
+	// multiplied back by the see through amount, so it only shows on the layer's own pictures
+	"	bool alone = uLayerPass > 0.5;",
+	"	if (alone) {",
+	"		if (c.a <= 0.0) {",
+	"			outColor = vec4(0.0);",
+	"			return;",
+	"		}",
+	"		c.rgb /= c.a;",
+	"	}",
 	"	float perX = uWidth / uViewW;",
 	"	float perY = uHeight / uViewH;",
 	"	uint cx = uint(int(floor((gl_FragCoord.x / perX + uCamX) / uSize)));",
 	"	uint cy = uint(int(floor(((uHeight - gl_FragCoord.y) / perY + uCamY) / uSize)));",
+	"	float amt = clamp(uMix + uBoost, 0.0, 1.0);",
 	"	float v = hashCell(uvec3(cx, cy, uint(uTick)));",
 	"	if (uShades < 100.0) {",
 	"		float levels = 2.0 + uShades;",
 	"		v = min(floor(v * levels), levels - 1.0) / (levels - 1.0);",
 	"	}",
 	// the see through amount comes along, so what is drawn over the room can be laid on top
-	"	outColor = vec4(mix(c.rgb, vec3(v), uMix), c.a);",
+	"	if (uUseL < 0.5 && uUseS < 0.5) {",
+	"		outColor = vec4(mix(c.rgb, vec3(v), amt) * (alone ? c.a : 1.0), c.a);",
+	"		return;",
+	"	}",
+	// with lightness or saturation on, a second roll salted away from the first gives saturation
+	// its own noise, and both rolls are banded the same way
+	"	float vS = hashCell(uvec3(cx ^ 0x9E3779B9u, cy ^ 0x85EBCA6Bu, uint(uTick) ^ 0xC2B2AE35u));",
+	"	if (uShades < 100.0) {",
+	"		float levels = 2.0 + uShades;",
+	"		vS = min(floor(vS * levels), levels - 1.0) / (levels - 1.0);",
+	"	}",
+	"	vec3 hsl = rgbToHsl(c.rgb);",
+	"	if (uUseL > 0.5) hsl.z = mix(hsl.z, mix(0.0, 0.5 + 0.5 * hsl.z, v), amt);",
+	// a pixel with no color has no hue, so it keeps no saturation and stays gray
+	"	if (uUseS > 0.5 && hsl.y > 0.0) hsl.y = mix(hsl.y, mix(hsl.y * 0.5, 1.0, vS), amt);",
+	"	outColor = vec4(hslToRgb(hsl) * (alone ? c.a : 1.0), c.a);",
 	"}"
 ].join("\n");
 
@@ -882,30 +996,71 @@ registerShaderType({
 	}
 });
 
+// Per-shader flicker schedule kept outside the saved settings so it never ends up in presets.
+const staticFlickerState = new Map();
+function staticFlickerBoost(entry) {
+	const p = entry.params;
+	if (p.flicker <= 0) {
+		staticFlickerState.delete(entry.id);
+		return 0;
+	}
+	const f = game.frames;
+	let st = staticFlickerState.get(entry.id);
+	const maxWait = Math.max(1, Math.round(p.flicker_rate * 1.5));
+	if (st === undefined || f < st.lastFrame || st.nextAt - f > maxWait) {
+		const wait = Math.max(1, Math.round(p.flicker_rate * (0.5 + Math.random())));
+		st = { lastFrame: f, nextAt: f + wait, endAt: -1, boost: 0 };
+		staticFlickerState.set(entry.id, st);
+	}
+	st.lastFrame = f;
+	if (f >= st.nextAt) {
+		const dur = STATIC_FLICKER_MIN_FRAMES
+			+ Math.floor(Math.random() * (STATIC_FLICKER_MAX_FRAMES - STATIC_FLICKER_MIN_FRAMES + 1));
+		st.boost = Math.random() * (p.flicker / 100);
+		st.endAt = f + dur;
+		const wait = Math.max(1, Math.round(p.flicker_rate * (0.5 + Math.random())));
+		st.nextAt = st.endAt + wait;
+	}
+	return f < st.endAt ? st.boost : 0;
+}
+
 registerShaderType({
 	type: "static",
 	label: "static",
 	fragment: STATIC_FRAGMENT_SHADER,
-	uniforms: ["uShades", "uSize", "uTick", "uCamX", "uCamY", "uViewW", "uViewH"],
+	uniforms: ["uShades", "uSize", "uTick", "uCamX", "uCamY", "uBoost", "uViewW", "uViewH", "uUseL", "uUseS"],
 	defaults: {
 		shades: STATIC_SHADES,
 		speed: STATIC_SPEED,
 		size: STATIC_SIZE,
+		flicker: STATIC_FLICKER,
+		flicker_rate: STATIC_FLICKER_RATE,
+		use_l: STATIC_USE_L,
+		use_s: STATIC_USE_S,
 		follow_cam: STATIC_FOLLOW_CAM
 	},
 	rows: [
 		{ key: "shades", label: "shades", kind: "slider", min: 0, max: 100, step: 1 },
 		{ key: "speed", label: "speed", kind: "slider", min: 1, max: 60, step: 1 },
 		{ key: "size", label: "size", kind: "slider", min: 1, max: 8, step: 1 },
+		{ key: "flicker", label: "flicker", kind: "slider", min: 0, max: 100, step: 1 },
+		{ key: "flicker_rate", label: "flicker rate", kind: "slider", min: 2, max: 120, step: 1 },
+		{ kind: "ticks", ticks: [
+			{ key: "use_l", label: "L" },
+			{ key: "use_s", label: "S" }
+		] },
 		{ key: "follow_cam", label: "follow cam", kind: "tick" }
 	],
 	bind(gl, at, entry, draw) {
 		const p = entry.params;
+		gl.uniform1f(at.uUseL, p.use_l ? 1 : 0);
+		gl.uniform1f(at.uUseS, p.use_s ? 1 : 0);
 		gl.uniform1f(at.uShades, p.shades);
 		gl.uniform1f(at.uSize, p.size);
 		gl.uniform1f(at.uTick, Math.floor(game.frames * p.speed / GAME_FPS) % STATIC_TICK_WRAP);
 		gl.uniform1f(at.uCamX, p.follow_cam ? game.cam.scrox : 0);
 		gl.uniform1f(at.uCamY, p.follow_cam ? game.cam.scroy : 0);
+		gl.uniform1f(at.uBoost, staticFlickerBoost(entry));
 		gl.uniform1f(at.uViewW, draw.viewW());
 		gl.uniform1f(at.uViewH, draw.viewH());
 	}
@@ -919,9 +1074,22 @@ const SHADER_OVERRIDE_AT_START = false;
 const SHADER_PRESETS_KEY = "lunch_money_shader_presets";
 const SHADER_COLLAPSED_KEY = "lunch_money_shader_collapsed";
 const SHADER_SLOTS_KEY = "lunch_money_shader_slots";
-const SHADER_SLOT_COUNT = 5;
-// slot index used when the room shader itself is active (slot 0)
-const SHADER_SLOT_ROOM = -1;
+const SHADER_SLOT_COUNT = 4;
+// where the Shader Lab window was left: its spot, whether it was open, and whether it was minimized
+const SHADER_WINDOW_KEY = "lunch_money_shader_window";
+// pointer travel before a press on the header turns into a window drag instead of a click
+const SHADER_WINDOW_DRAG_THRESHOLD_PX = 4;
+// the gap from the window edge the Shader Lab starts at before it has been moved
+const SHADER_WINDOW_START_GAP_PX = 12;
+// slot index of the current slot, the selected target's own live shaders
+const SHADER_SLOT_CURRENT = -1;
+// the Shader Lab target that is the room's final shaders; any other target is a layer's name
+const SHADER_TARGET_FINAL = "";
+const SHADER_TARGET_FINAL_LABEL = "Final";
+// grey for a layer with no shaders in the target picker
+// light grey for patch slots that hold nothing yet
+const SHADER_POPUP_SLOT_EMPTY_COLOR = "#9fb3a8";
+const SHADER_POPUP_EMPTY_COLOR = "#6f8a7a";
 const SHADER_SLOT_DEFAULT_TIME = 60;
 const SCREEN_ON = true;
 
@@ -948,10 +1116,28 @@ const SHADER_POPUP_EDGE_COLOR = "#5cff9a";
 const SHADER_POPUP_SHADOW_COLOR = "#1d6b3c";
 const SHADER_POPUP_TEXT_COLOR = "#d8ffe6";
 const SHADER_POPUP_HEADING_COLOR = "#ffcc33";
+const SHADER_POPUP_ARROW_COLOR = "#ffffff";
 const SHADER_POPUP_VALUE_COLOR = "#ff9933";
 const SHADER_POPUP_BUTTON_BACK_COLOR = "#1d2a3a";
 const SHADER_POPUP_DRAG_BACK_COLOR = "#1b2b3e";
 const SHADER_POPUP_TITLE = "* SHADER LAB *";
+// the editor link shown in the header: green when an editor has this room open and saved, yellow
+// when an editor is open on another room or with unsaved changes, red when no editor is open
+const SHADER_LINK_READY_COLOR = "#55ee55";
+const SHADER_LINK_BLOCKED_COLOR = "#ffcc33";
+const SHADER_LINK_NONE_COLOR = "#ff5555";
+const SHADER_LINK_READY_TEXT = "linked";
+const SHADER_LINK_BLOCKED_TEXT = "linked";
+const SHADER_LINK_NONE_TEXT = "no editor";
+const SHADER_LINK_READY_TITLE = "An editor has this room open and saved, so Save room can save here";
+const SHADER_LINK_OTHER_ROOM_TITLE = "The editor has another room open, so saving is off";
+const SHADER_LINK_DIRTY_TITLE = "The editor has unsaved changes, so saving is off until it is saved";
+const SHADER_LINK_NONE_TITLE = "No editor is open, so saving is off";
+// how long Save room waits for the editor's answer, and how long its result stays on the button, in ms
+const SHADER_SAVE_WAIT_MS = 1500;
+const SHADER_SAVE_RESULT_MS = 1500;
+const SHADER_SAVE_ROOM_TEXT = "Save room";
+const SHADER_SAVE_ROOM_DONE_TEXT = "Saved!";
 const SHADER_POPUP_COPIED_MS = 1200;
 const SHADER_POPUP_PASTED_MS = 1200;
 const SHADER_PRESET_BROWSER_MARK = " (browser)";
@@ -983,6 +1169,8 @@ function shaderNormalizeEntry(raw, used) {
 	const mix = typeof raw.mix === "number" && isFinite(raw.mix)
 		? Math.max(0, Math.min(100, raw.mix))
 		: SHADER_DEFAULT_MIX;
+	// on a layer, whether the shader runs on everything drawn up to that layer instead of the layer alone
+	const stack = raw.stack === true;
 	const params = Object.assign({}, def.defaults);
 	if (raw.params && typeof raw.params === "object") {
 		for (const key of Object.keys(def.defaults)) {
@@ -993,7 +1181,7 @@ function shaderNormalizeEntry(raw, used) {
 			if (params.shadow_amount > 0 || params.mid_amount > 0 || params.high_amount > 0) params.bands = true;
 		}
 	}
-	return { id: id, type: raw.type, on: on, mix: mix, params: params };
+	return { id: id, type: raw.type, on: on, mix: mix, stack: stack, params: params };
 }
 
 function shaderCloneEntry(entry) {
@@ -1002,6 +1190,7 @@ function shaderCloneEntry(entry) {
 		type: entry.type,
 		on: entry.on,
 		mix: entry.mix,
+		stack: entry.stack === true,
 		params: Object.assign({}, entry.params)
 	};
 }
@@ -1087,6 +1276,7 @@ function shaderCompactEntry(entry) {
 	const out = { id: entry.id, type: entry.type };
 	if (!entry.on) out.on = false;
 	if (entry.mix !== SHADER_DEFAULT_MIX) out.mix = Number(entry.mix.toFixed(2));
+	if (entry.stack) out.stack = true;
 	if (def !== undefined) {
 		const params = {};
 		let count = 0;
@@ -1105,10 +1295,24 @@ function shaderCompactConfig(cfg, forRoom) {
 	const out = {};
 	for (const key of Object.keys(SHADER_DEFAULTS)) {
 		if (key === "shaders") continue;
-		if (forRoom && key === "screen_on") continue;
+		// a room keeps its shaders when they are turned off, so a copy for a room says so when off
+		if (forRoom && key === "screen_on" && (cfg.screen_on || !Array.isArray(cfg.shaders) || cfg.shaders.length === 0)) continue;
 		if (cfg[key] !== SHADER_DEFAULTS[key]) out[key] = cfg[key];
 	}
 	out.shaders = Array.isArray(cfg.shaders) ? cfg.shaders.map(shaderCompactEntry) : [];
+	return out;
+}
+
+// A layer's shader setup from its parsed setup block: its shader list, off when the block turns
+// it off. A layer with no shader list in its block starts off with an empty list.
+function layerShaderConfig(init) {
+	if (init === null || typeof init !== "object" || init.shaders === undefined) return shaderRoomNoneConfig();
+	const spec = init.shaders;
+	let out = null;
+	if (Array.isArray(spec)) out = shaderConfigFrom(spec);
+	else if (spec !== null && typeof spec === "object") out = shaderConfigFrom(spec);
+	if (out === null) return shaderRoomNoneConfig();
+	if (typeof init.screen_on === "boolean") out.screen_on = init.screen_on;
 	return out;
 }
 
@@ -1134,9 +1338,25 @@ function shaderDisplayValue(v, step) {
 	return String(Number(v.toFixed(places)));
 }
 
+// The final shaders drawn on the finished room: the room's own unless the lab overrides it, then
+// the lab's shown set while the lab edits the final shaders, or the lab's copy of them otherwise.
+Draw.shaderFinalLive = function () {
+	if (!Draw.shaderOverride) return Draw.shaderRoom;
+	if (Draw.shaderLabTarget === SHADER_TARGET_FINAL || Draw.shaderLabTarget === undefined) return Draw.shaderLab;
+	return Draw.shaderLabFinal !== null && Draw.shaderLabFinal !== undefined ? Draw.shaderLabFinal : Draw.shaderRoom;
+};
+
+// The shaders a layer draws with, chosen the same way as the final shaders.
+Draw.shaderLayerLive = function (lyr) {
+	if (!Draw.shaderOverride || Draw.shaderLabLayers === undefined) return lyr.shaderCfg;
+	if (Draw.shaderLabTarget === lyr.name) return Draw.shaderLab;
+	const own = Draw.shaderLabLayers[lyr.name];
+	return own !== undefined ? own : lyr.shaderCfg;
+};
+
 // Puts the active shader setup to work on the card and refreshes the lab when it is open.
 function shaderApply() {
-	Draw.shader = Draw.shaderOverride ? Draw.shaderLab : Draw.shaderRoom;
+	Draw.shader = Draw.shaderFinalLive();
 	if (Draw.card === CARD_LIVE) {
 		Draw.gl.useProgram(Draw.batchProgram);
 		Draw.gl.uniform1f(Draw.batchSolid, Draw.shader.outline_solid);
@@ -1179,15 +1399,19 @@ if (Draw.gl !== undefined) {
 		controls: {},
 		sections: [],
 		collapsed: {},
-		// five stored fade slots, the chosen slot index, and the fade duration in updates
+		// four stored patch slots, the chosen slot index, and the fade duration in updates
 		slots: [],
-		roomSlot: null,
 		slotIndex: 0,
 		slotTime: SHADER_SLOT_DEFAULT_TIME,
 		slotRadios: [],
 		slotLabels: [],
 		slotTimeInput: null,
-		fadingToRoom: false,
+		targetSelect: null,
+		targetSig: "",
+		linkEl: null,
+		saveRoomButton: null,
+		saveRoomBusy: false,
+		saveRoomTimer: 0,
 		renaming: false,
 		conwasoff: false,
 		uiconwasoff: false,
@@ -1201,7 +1425,13 @@ if (Draw.gl !== undefined) {
 			if (this.el === null) this.build();
 			this.open = true;
 			this.el.style.display = "block";
+			this.minimized = false;
+			this.el.classList.remove("minimized");
+			this.loadCurrent();
+			if (typeof PlayerLink !== "undefined") PlayerLink.askEditor();
 			this.refresh();
+			this.clampWindow();
+			this.keepWindow();
 			Input.deaf = true;
 			Input.down = {};
 			this.conwasoff = game.controller.conOff;
@@ -1214,6 +1444,7 @@ if (Draw.gl !== undefined) {
 		close() {
 			this.open = false;
 			this.el.style.display = "none";
+			this.keepWindow();
 			if (document.activeElement && this.el.contains(document.activeElement)) document.activeElement.blur();
 			Input.deaf = false;
 			game.controller.conOff = this.conwasoff;
@@ -1221,35 +1452,193 @@ if (Draw.gl !== undefined) {
 			Debug.showCursor();
 		},
 
+		// Shrinks the lab to its header bar, giving the game its controls back, or brings the whole
+		// panel back and takes the controls again.
+		setMinimized(on) {
+			this.minimized = on;
+			this.el.classList.toggle("minimized", on);
+			if (on) {
+				if (document.activeElement && this.el.contains(document.activeElement)) document.activeElement.blur();
+				Input.deaf = false;
+				game.controller.conOff = this.conwasoff;
+				game.uiController.conOff = this.uiconwasoff;
+			} else {
+				this.refresh();
+				Input.deaf = true;
+				Input.down = {};
+				this.conwasoff = game.controller.conOff;
+				game.controller.conOff = true;
+				this.uiconwasoff = game.uiController.conOff;
+				game.uiController.conOff = true;
+			}
+			Debug.showCursor();
+			this.clampWindow();
+			this.keepWindow();
+		},
+
+		// Keeps the header inside the window, so it can always be reached.
+		clampWindow() {
+			if (this.spot === null || !this.open) return;
+			const left = Math.max(0, Math.min(this.spot.left, window.innerWidth - this.el.offsetWidth));
+			const top = Math.max(0, Math.min(this.spot.top, window.innerHeight - this.titleEl.offsetHeight));
+			this.spot = { left: left, top: top };
+			this.el.style.left = left + "px";
+			this.el.style.top = top + "px";
+			this.el.style.right = "auto";
+		},
+
+		keepWindow() {
+			try {
+				localStorage.setItem(SHADER_WINDOW_KEY, JSON.stringify({
+					left: this.spot !== null ? this.spot.left : null,
+					top: this.spot !== null ? this.spot.top : null,
+					open: this.open,
+					minimized: this.minimized
+				}));
+			} catch (e) { /* nothing kept */ }
+		},
+
+		// Makes the header drag the lab, restores it from minimized when clicked without a drag, and
+		// minimizes the lab when a press lands outside it. Also brings back the spot and state kept
+		// from before a reload.
+		makeWindowControls(el, title) {
+			this.titleEl = title;
+			this.spot = null;
+			this.minimized = false;
+			this.headerDrag = null;
+			title.style.cursor = "move";
+			title.addEventListener("pointerdown", (e) => {
+				if (e.button !== 0) return;
+				const r = el.getBoundingClientRect();
+				this.headerDrag = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
+				title.setPointerCapture(e.pointerId);
+				e.preventDefault();
+			});
+			title.addEventListener("pointermove", (e) => {
+				const d = this.headerDrag;
+				if (d === null) return;
+				if (!d.moved && Math.abs(e.clientX - d.x) < SHADER_WINDOW_DRAG_THRESHOLD_PX
+					&& Math.abs(e.clientY - d.y) < SHADER_WINDOW_DRAG_THRESHOLD_PX) return;
+				d.moved = true;
+				this.spot = { left: e.clientX - d.dx, top: e.clientY - d.dy };
+				this.clampWindow();
+			});
+			const endDrag = (e) => {
+				const d = this.headerDrag;
+				if (d === null) return;
+				this.headerDrag = null;
+				if (title.hasPointerCapture(e.pointerId)) title.releasePointerCapture(e.pointerId);
+				if (d.moved) this.keepWindow();
+				else if (this.minimized) this.setMinimized(false);
+			};
+			title.addEventListener("pointerup", endDrag);
+			title.addEventListener("pointercancel", endDrag);
+			window.addEventListener("pointerdown", (e) => {
+				if (!this.open || this.minimized || el.contains(e.target)) return;
+				this.setMinimized(true);
+			}, true);
+			window.addEventListener("resize", () => {
+				if (this.spot !== null) {
+					this.clampWindow();
+					this.keepWindow();
+				}
+			});
+
+			let kept = null;
+			try { kept = JSON.parse(localStorage.getItem(SHADER_WINDOW_KEY)); } catch (e) { /* nothing kept */ }
+			if (kept === null || typeof kept !== "object") return;
+			if (typeof kept.left === "number" && typeof kept.top === "number") this.spot = { left: kept.left, top: kept.top };
+			if (kept.open === true) {
+				this.show();
+				if (kept.minimized === true) this.setMinimized(true);
+			}
+			this.clampWindow();
+		},
+
+		// Builds the lab at startup when it was left open, once the page and the game are ready.
+		restoreWindow() {
+			if (this.el === null) this.build();
+		},
+
 		keepLab() {
 			try { localStorage.setItem(SHADER_SETTINGS_KEY, JSON.stringify(Draw.shaderLab)); } catch (e) { /* nothing kept */ }
 		},
 
+		// Keeps the shown set where the chosen slot says: in the selected target's own shaders while
+		// the current slot is chosen, or in the chosen numbered slot.
 		keepSlotFromLab() {
 			if (this.slots.length !== SHADER_SLOT_COUNT) this.loadSlots();
+			if (this.slotIndex === SHADER_SLOT_CURRENT) {
+				this.setTargetOwn(shaderCloneConfig(Draw.shaderLab));
+				return;
+			}
 			if (this.slotIndex < 0 || this.slotIndex >= SHADER_SLOT_COUNT) return;
 			this.slots[this.slotIndex] = shaderCloneConfig(Draw.shaderLab);
 			this.keepSlots();
 		},
 
 		stopLabFade() {
-			this.fadingToRoom = false;
 			if (typeof game !== "undefined" && game.shaders !== undefined) game.shaders.stopLabFades();
 		},
 
-		roomSnapshot() {
-			return shaderCloneConfig(Draw.shaderRoomHas ? Draw.shaderRoom : shaderDefaultConfig());
+		// The room's layers in the order the room file lists them, without the shared system layers.
+		roomLayers() {
+			if (typeof game === "undefined" || game.curroom === null || !Array.isArray(game.curroom.layerOrder)) return [];
+			return game.curroom.layerOrder;
+		},
+
+		// The selected target's layer, or nothing for the final shaders or a layer no longer in the room.
+		targetLayer() {
+			if (Draw.shaderLabTarget === SHADER_TARGET_FINAL) return null;
+			return this.roomLayers().find((lyr) => lyr.name === Draw.shaderLabTarget) || null;
+		},
+
+		// The selected target's own shaders, from the lab's copy when it has one, otherwise from the room.
+		targetOwn() {
+			if (Draw.shaderLabTarget === SHADER_TARGET_FINAL) {
+				if (Draw.shaderLabFinal !== null) return Draw.shaderLabFinal;
+				return Draw.shaderRoomHas ? Draw.shaderRoom : shaderRoomNoneConfig();
+			}
+			const own = Draw.shaderLabLayers[Draw.shaderLabTarget];
+			if (own !== undefined) return own;
+			const lyr = this.targetLayer();
+			return lyr !== null && lyr.shaderCfg !== undefined ? lyr.shaderCfg : shaderRoomNoneConfig();
+		},
+
+		setTargetOwn(cfg) {
+			if (Draw.shaderLabTarget === SHADER_TARGET_FINAL) Draw.shaderLabFinal = cfg;
+			else Draw.shaderLabLayers[Draw.shaderLabTarget] = cfg;
+		},
+
+		// While the current slot is chosen, loads the selected target's own shaders into the shown set,
+		// so the lab shows and edits what that target has now.
+		loadCurrent() {
+			if (this.slotIndex !== SHADER_SLOT_CURRENT) return;
+			Draw.shaderLab = shaderCloneConfig(this.targetOwn());
+		},
+
+		// A new room starts the lab on the final shaders with the current slot chosen, and drops the
+		// lab's copies of the last room's targets.
+		roomChanged() {
+			this.stopLabFade();
+			Draw.shaderLabTarget = SHADER_TARGET_FINAL;
+			Draw.shaderLabLayers = {};
+			Draw.shaderLabFinal = null;
+			this.slotIndex = SHADER_SLOT_CURRENT;
+			Draw.shaderLab = shaderCloneConfig(this.targetOwn());
+			this.targetSig = "";
+			shaderApply();
+			if (this.el !== null) this.refresh();
 		},
 
 		loadSlots() {
 			this.slots = [];
 			for (let i = 0; i < SHADER_SLOT_COUNT; i++) this.slots.push(null);
-			this.slotIndex = 0;
+			this.slotIndex = SHADER_SLOT_CURRENT;
 			this.slotTime = SHADER_SLOT_DEFAULT_TIME;
 			let kept = null;
 			try { kept = JSON.parse(localStorage.getItem(SHADER_SLOTS_KEY)); } catch (e) { /* nothing kept */ }
 			if (kept !== null && typeof kept === "object") {
-				if (typeof kept.active === "number" && kept.active >= 0 && kept.active < SHADER_SLOT_COUNT) this.slotIndex = Math.floor(kept.active);
 				if (typeof kept.time === "number" && kept.time >= 0) this.slotTime = Math.floor(kept.time);
 				if (Array.isArray(kept.slots)) {
 					for (let i = 0; i < SHADER_SLOT_COUNT && i < kept.slots.length; i++) {
@@ -1257,72 +1646,200 @@ if (Draw.gl !== undefined) {
 					}
 				}
 			}
-			if (this.slotIndex >= 0 && this.slots[this.slotIndex] === null) this.slots[this.slotIndex] = shaderCloneConfig(Draw.shaderLab);
 		},
 
 		keepSlots() {
 			try {
 				localStorage.setItem(SHADER_SLOTS_KEY, JSON.stringify({
-					active: this.slotIndex,
 					time: this.slotTime,
 					slots: this.slots
 				}));
 			} catch (e) { /* nothing kept */ }
 		},
 
+		// the number keys: 0 picks the current slot, 1 to 5 the numbered slots
 		pickSlotKey(slotNum) {
-			if (slotNum === 0) {
-				this.selectRoomSlot();
-				return;
-			}
-			const idx = slotNum - 1;
-			if (idx >= 0 && idx < SHADER_SLOT_COUNT) this.selectSlot(idx);
+			this.clickSlot(slotNum - 1, false);
 		},
 
-		selectRoomSlot() {
-			if (this.slots.length !== SHADER_SLOT_COUNT) this.loadSlots();
-			this.slotIndex = SHADER_SLOT_ROOM;
-			if (!Draw.shaderOverride) {
-				this.fadingToRoom = false;
-				this.refreshSlots();
-				return;
-			}
-			const target = this.roomSnapshot();
-			this.roomSlot = shaderCloneConfig(target);
-			this.stopLabFade();
-			if (this.slotTime <= 0 || typeof game === "undefined" || game.shaders === undefined) {
-				this.setOverride(false);
-				this.refreshSlots();
-				return;
-			}
-			this.fadingToRoom = true;
-			game.shaders.fadeLab(target, this.slotTime, undefined, () => {
-				if (!this.fadingToRoom) return;
-				this.fadingToRoom = false;
-				this.setOverride(false);
-			});
-			this.refreshSlots();
+		// What a slot holds: the current slot holds the selected target's own shaders.
+		slotConfig(index) {
+			return index === SHADER_SLOT_CURRENT ? this.targetOwn() : this.slots[index];
 		},
 
-		selectSlot(index) {
+		// A click picks a slot and fades the selected target to what it holds. A click on an empty
+		// numbered slot copies the chosen slot into it instead. A shift click copies the chosen slot
+		// into the clicked one, and into the target's own shaders when that is the current slot.
+		clickSlot(index, shift) {
 			if (this.slots.length !== SHADER_SLOT_COUNT) this.loadSlots();
-			this.fadingToRoom = false;
-			if (!Draw.shaderOverride) {
-				const snap = this.roomSnapshot();
-				this.roomSlot = shaderCloneConfig(snap);
-				Draw.shaderLab = shaderCloneConfig(snap);
-				this.setOverride(true);
-			}
-			this.slotIndex = index;
-			const target = this.slots[index];
-			if (target === null) {
+			if (shift) {
+				const from = this.slotConfig(this.slotIndex);
+				if (from === null || index === this.slotIndex) return;
 				this.stopLabFade();
+				if (index === SHADER_SLOT_CURRENT) {
+					this.setTargetOwn(shaderCloneConfig(from));
+					Draw.shaderLab = shaderCloneConfig(from);
+					this.keepLab();
+					shaderApply();
+				} else {
+					this.slots[index] = shaderCloneConfig(from);
+					this.keepSlots();
+				}
+				// the clicked slot becomes the chosen one, showing what was copied into it
+				this.slotIndex = index;
+				this.refresh();
+				return;
+			}
+			if (index === this.slotIndex) return;
+			if (index !== SHADER_SLOT_CURRENT && this.slots[index] === null) {
 				this.slots[index] = shaderCloneConfig(Draw.shaderLab);
-			} else if (typeof game !== "undefined" && game.shaders !== undefined) {
+				this.slotIndex = index;
+				this.keepSlots();
+				this.refreshSlots();
+				return;
+			}
+			const target = shaderCloneConfig(this.slotConfig(index));
+			this.stopLabFade();
+			this.slotIndex = index;
+			if (!Draw.shaderOverride) {
+				Draw.shaderLab = shaderCloneConfig(Draw.shaderFinalLive());
+				if (Draw.shaderLabTarget !== SHADER_TARGET_FINAL) Draw.shaderLab = shaderCloneConfig(this.targetOwn());
+				Draw.shaderOverride = true;
+				try { localStorage.setItem(SHADER_OVERRIDE_KEY, "1"); } catch (e) { /* nothing kept */ }
+			}
+			if (this.slotTime <= 0 || typeof game === "undefined" || game.shaders === undefined) {
+				Draw.shaderLab = target;
+				this.keepLab();
+				shaderApply();
+			} else {
 				game.shaders.fadeLab(target, this.slotTime);
 			}
 			this.keepSlots();
+			this.refresh();
+		},
+
+		clearSlot(index) {
+			if (index === SHADER_SLOT_CURRENT || this.slots[index] === null) return;
+			this.slots[index] = null;
+			if (this.slotIndex === index) this.slotIndex = SHADER_SLOT_CURRENT;
+			this.keepSlots();
 			this.refreshSlots();
+		},
+
+		// Picks the target the lab edits, loading its own shaders into the current slot.
+		pickTarget(name) {
+			if (name === Draw.shaderLabTarget) return;
+			this.stopLabFade();
+			Draw.shaderLabTarget = name;
+			this.slotIndex = SHADER_SLOT_CURRENT;
+			Draw.shaderLab = shaderCloneConfig(this.targetOwn());
+			this.keepLab();
+			shaderApply();
+			this.refresh();
+		},
+
+		// Fills the target picker with the final shaders first, then the room's layers in file order,
+		// greying layers whose shader list is empty.
+		refreshTargets() {
+			const sel = this.targetSelect;
+			if (sel === null) return;
+			const layers = this.roomLayers();
+			if (Draw.shaderLabTarget !== SHADER_TARGET_FINAL && !layers.some((lyr) => lyr.name === Draw.shaderLabTarget)) {
+				this.pickTarget(SHADER_TARGET_FINAL);
+			}
+			const finalOwn = Draw.shaderLabFinal !== null ? Draw.shaderLabFinal
+				: (Draw.shaderRoomHas ? Draw.shaderRoom : shaderRoomNoneConfig());
+			const finalEmpty = finalOwn.shaders.length === 0;
+			const sig = Draw.shaderLabTarget + "|" + (finalEmpty ? "0" : "1") + "|" + layers.map((lyr) => {
+				const own = Draw.shaderLabLayers[lyr.name] !== undefined ? Draw.shaderLabLayers[lyr.name] : lyr.shaderCfg;
+				return lyr.name + ":" + (own !== undefined && own.shaders.length > 0 ? 1 : 0);
+			}).join("|");
+			if (sig === this.targetSig) return;
+			this.targetSig = sig;
+			sel.textContent = "";
+			const fin = document.createElement("option");
+			fin.value = SHADER_TARGET_FINAL;
+			fin.textContent = SHADER_TARGET_FINAL_LABEL;
+			fin.style.color = finalEmpty ? SHADER_POPUP_EMPTY_COLOR : SHADER_POPUP_TEXT_COLOR;
+			sel.appendChild(fin);
+			for (const lyr of layers) {
+				const own = Draw.shaderLabLayers[lyr.name] !== undefined ? Draw.shaderLabLayers[lyr.name] : lyr.shaderCfg;
+				const o = document.createElement("option");
+				o.value = lyr.name;
+				o.textContent = lyr.name;
+				// each option sets its own color, since options take the closed picker's color otherwise
+				o.style.color = own === undefined || own.shaders.length === 0 ? SHADER_POPUP_EMPTY_COLOR : SHADER_POPUP_TEXT_COLOR;
+				sel.appendChild(o);
+			}
+			sel.value = Draw.shaderLabTarget;
+			// the closed picker takes the grey of its chosen option when that target has no shaders
+			const chosen = sel.options[sel.selectedIndex];
+			sel.style.color = chosen !== undefined && chosen.style.color !== "" ? chosen.style.color : "";
+		},
+
+		// Whether the editor link lets Save room save: an editor has this room open and saved.
+		linkReady() {
+			if (typeof PlayerLink === "undefined" || PlayerLink.editor === null || game.curroom === null) return false;
+			const ed = PlayerLink.editor;
+			return ed.room === game.curroom.name && !ed.dirty;
+		},
+
+		// Colors the header's link text for the editor's state, and turns Save room on only when ready.
+		refreshLink() {
+			if (this.linkEl === null) return;
+			const ed = typeof PlayerLink !== "undefined" ? PlayerLink.editor : null;
+			if (ed === null) {
+				this.linkEl.style.color = SHADER_LINK_NONE_COLOR;
+				this.linkEl.textContent = SHADER_LINK_NONE_TEXT;
+				this.linkEl.title = SHADER_LINK_NONE_TITLE;
+			} else if (this.linkReady()) {
+				this.linkEl.style.color = SHADER_LINK_READY_COLOR;
+				this.linkEl.textContent = SHADER_LINK_READY_TEXT;
+				this.linkEl.title = SHADER_LINK_READY_TITLE;
+			} else {
+				this.linkEl.style.color = SHADER_LINK_BLOCKED_COLOR;
+				this.linkEl.textContent = SHADER_LINK_BLOCKED_TEXT;
+				this.linkEl.title = game.curroom === null || ed.room !== game.curroom.name ? SHADER_LINK_OTHER_ROOM_TITLE : SHADER_LINK_DIRTY_TITLE;
+			}
+			if (this.saveRoomButton !== null && !this.saveRoomBusy) this.saveRoomButton.disabled = !this.linkReady();
+		},
+
+		// A shader setup as Copy room writes it: the list alone, or the setup with its other settings
+		// when any differ from the defaults, saying when it is turned off.
+		roomPayload(cfg) {
+			const compact = shaderCompactConfig(cfg, true);
+			const keys = Object.keys(compact);
+			return keys.length === 1 && keys[0] === "shaders" ? compact.shaders : compact;
+		},
+
+		// The final shaders and every layer's shaders as the lab holds them now, each nothing when its
+		// list is empty.
+		roomShaders() {
+			const payloadOf = (cfg) => (cfg.shaders.length === 0 ? null : this.roomPayload(cfg));
+			const finalOwn = Draw.shaderLabFinal !== null ? Draw.shaderLabFinal
+				: (Draw.shaderRoomHas ? Draw.shaderRoom : shaderRoomNoneConfig());
+			const layers = {};
+			for (const lyr of this.roomLayers()) {
+				const own = Draw.shaderLabLayers[lyr.name] !== undefined ? Draw.shaderLabLayers[lyr.name] : lyr.shaderCfg;
+				layers[lyr.name] = payloadOf(own !== undefined ? own : shaderRoomNoneConfig());
+			}
+			return { final: payloadOf(finalOwn), layers: layers };
+		},
+
+		// Sends the room's shaders to the editor to save to its file, and shows the result on the button.
+		saveRoom(button) {
+			if (this.saveRoomBusy || !this.linkReady() || typeof PlayerLink === "undefined") return;
+			this.saveRoomBusy = true;
+			button.disabled = true;
+			PlayerLink.saveShaders(game.curroom.name, this.roomShaders(), SHADER_SAVE_WAIT_MS, (ok, reason) => {
+				button.textContent = ok ? SHADER_SAVE_ROOM_DONE_TEXT : (reason !== "" ? reason : "not saved");
+				clearTimeout(this.saveRoomTimer);
+				this.saveRoomTimer = setTimeout(() => {
+					this.saveRoomBusy = false;
+					button.textContent = SHADER_SAVE_ROOM_TEXT;
+					this.refreshLink();
+				}, SHADER_SAVE_RESULT_MS);
+			});
 		},
 
 		pasteSlot(button) {
@@ -1342,10 +1859,11 @@ if (Draw.gl !== undefined) {
 		},
 
 		refreshSlots() {
-			const onRoom = !Draw.shaderOverride || this.slotIndex === SHADER_SLOT_ROOM;
 			for (let i = 0; i < this.slotRadios.length; i++) {
-				this.slotRadios[i].checked = !onRoom && i === this.slotIndex;
-				this.slotLabels[i].className = this.slots[i] !== null ? "slotlabel filled" : "slotlabel";
+				const index = i - 1;
+				this.slotRadios[i].checked = index === this.slotIndex;
+				const filled = index === SHADER_SLOT_CURRENT || this.slots[index] !== null;
+				this.slotLabels[i].className = filled ? "slotlabel filled" : "slotlabel";
 			}
 			if (this.slotTimeInput !== null && document.activeElement !== this.slotTimeInput) {
 				this.slotTimeInput.value = String(this.slotTime);
@@ -1402,7 +1920,7 @@ if (Draw.gl !== undefined) {
 			const entry = Draw.shaderLab.shaders.find((s) => s.id === id);
 			if (!entry) return;
 			this.stopLabFade();
-			if (field === "on" || field === "mix") entry[field] = value;
+			if (field === "on" || field === "mix" || field === "stack") entry[field] = value;
 			else entry.params[field] = value;
 			this.keepLab();
 			this.keepSlotFromLab();
@@ -1416,7 +1934,7 @@ if (Draw.gl !== undefined) {
 			this.stopLabFade();
 			for (const key of Object.keys(values)) {
 				if (values[key] === undefined) continue;
-				if (key === "on" || key === "mix") entry[key] = values[key];
+				if (key === "on" || key === "mix" || key === "stack") entry[key] = values[key];
 				else entry.params[key] = values[key];
 			}
 			this.keepLab();
@@ -1444,9 +1962,16 @@ if (Draw.gl !== undefined) {
 
 		reset() {
 			this.stopLabFade();
-			Draw.shaderLab = shaderCloneConfig(Draw.shaderRoomHas ? Draw.shaderRoom : shaderDefaultConfig());
+			// the selected target goes back to what the room gives it
+			if (Draw.shaderLabTarget === SHADER_TARGET_FINAL) {
+				Draw.shaderLabFinal = null;
+				Draw.shaderLab = shaderCloneConfig(Draw.shaderRoomHas ? Draw.shaderRoom : shaderDefaultConfig());
+			} else {
+				delete Draw.shaderLabLayers[Draw.shaderLabTarget];
+				Draw.shaderLab = shaderCloneConfig(this.targetOwn());
+			}
+			this.slotIndex = SHADER_SLOT_CURRENT;
 			this.keepLab();
-			this.keepSlotFromLab();
 			this.presetSelect.value = "";
 			shaderApply();
 			this.refresh();
@@ -1556,8 +2081,19 @@ if (Draw.gl !== undefined) {
 			try { localStorage.setItem(SHADER_COLLAPSED_KEY, JSON.stringify(this.collapsed)); } catch (e) { /* nothing kept */ }
 		},
 
-		collapse(name) {
-			this.collapsed[name] = !this.collapsed[name];
+		collapse(name, solo) {
+			if (solo) {
+				for (const entry of Draw.shaderLab.shaders) this.collapsed["shader:" + entry.id] = true;
+				let parentGroup = null;
+				for (const sec of this.sections) {
+					this.collapsed[sec.name] = true;
+					if (sec.name === name) parentGroup = sec.group;
+				}
+				if (parentGroup !== null) this.collapsed[parentGroup] = false;
+				this.collapsed[name] = false;
+			} else {
+				this.collapsed[name] = !this.collapsed[name];
+			}
 			this.keepCollapsed();
 			this.showSections();
 			this.refreshStack();
@@ -1731,7 +2267,7 @@ if (Draw.gl !== undefined) {
 				const headEl = document.createElement("div");
 				headEl.className = "heading shader-head";
 				const arrow = document.createElement("span");
-				arrow.className = "shader-arrow";
+				arrow.className = "shader-arrow collapse-arrow";
 				const titleSpan = document.createElement("span");
 				titleSpan.className = "shader-title";
 				titleSpan.textContent = entry.id;
@@ -1748,6 +2284,16 @@ if (Draw.gl !== undefined) {
 				tick.addEventListener("click", (e) => e.stopPropagation());
 				tick.addEventListener("change", () => this.changeShaderField(entry.id, "on", tick.checked));
 
+				const stackTick = document.createElement("input");
+				stackTick.type = "checkbox";
+				stackTick.className = "headtick";
+				stackTick.title = "stack: run on everything drawn up to this layer";
+				stackTick.addEventListener("click", (e) => e.stopPropagation());
+				stackTick.addEventListener("change", () => this.changeShaderField(entry.id, "stack", stackTick.checked));
+				const stackLabel = document.createElement("span");
+				stackLabel.className = "stacklabel";
+				stackLabel.textContent = "stack";
+
 				const delBtn = document.createElement("button");
 				delBtn.className = "delbtn";
 				delBtn.textContent = "x";
@@ -1762,10 +2308,12 @@ if (Draw.gl !== undefined) {
 				headLeft.appendChild(arrow);
 				headLeft.appendChild(titleSpan);
 				headLeft.appendChild(tick);
+				headLeft.appendChild(stackLabel);
+				headLeft.appendChild(stackTick);
 
 				headEl.appendChild(headLeft);
 				headEl.appendChild(delBtn);
-				headEl.addEventListener("click", () => this.collapse("shader:" + entry.id));
+				headEl.addEventListener("click", (e) => this.collapse("shader:" + entry.id, e.shiftKey));
 				this.attachHeaderDrag(cardEl, headEl, entry);
 				cardEl.appendChild(headEl);
 
@@ -1793,11 +2341,30 @@ if (Draw.gl !== undefined) {
 							container.appendChild(line);
 							continue;
 						}
+						// several checkboxes side by side on one line, each with its own short label
+						if (row.kind === "ticks") {
+							const line = document.createElement("div");
+							line.className = "line tickline";
+							for (const t of row.ticks) {
+								const label = document.createElement("span");
+								label.textContent = t.label;
+								const input = document.createElement("input");
+								input.type = "checkbox";
+								input.addEventListener("change", () => this.changeShaderField(entry.id, t.key, input.checked));
+								line.appendChild(label);
+								line.appendChild(input);
+								ctrls[t.key] = { line: line, input: input, value: null, row: { kind: "tick", key: t.key } };
+							}
+							container.appendChild(line);
+							continue;
+						}
 						if (row.kind === "sub") {
 							const subHead = document.createElement("div");
 							subHead.className = "sub-heading";
 							const subArrow = document.createElement("span");
+							subArrow.className = "collapse-arrow";
 							subHead.appendChild(subArrow);
+							subHead.appendChild(document.createTextNode(row.label));
 							subHead.addEventListener("click", () => {
 								const cur = Draw.shaderLab.shaders.find((s) => s.id === entry.id);
 								if (cur) this.changeShaderField(entry.id, row.key, !cur.params[row.key]);
@@ -1836,6 +2403,8 @@ if (Draw.gl !== undefined) {
 					type: entry.type,
 					arrow: arrow,
 					tick: tick,
+					stackTick: stackTick,
+					stackLabel: stackLabel,
 					body: bodyEl,
 					mixCtrl: mixCtrl,
 					ctrls: ctrls,
@@ -1853,14 +2422,18 @@ if (Draw.gl !== undefined) {
 				const card = this.stackCards[i];
 				const entry = list[i];
 				const shut = !!this.collapsed["shader:" + entry.id];
-				card.arrow.textContent = shut ? "> " : "v ";
+				card.arrow.textContent = shut ? ">  " : "v  ";
 				card.tick.checked = entry.on;
+				const onFinal = Draw.shaderLabTarget === SHADER_TARGET_FINAL;
+				card.stackTick.checked = onFinal || entry.stack === true;
+				card.stackTick.disabled = onFinal;
+				card.stackLabel.style.color = onFinal ? SHADER_POPUP_EMPTY_COLOR : "";
 				card.body.style.display = shut ? "none" : "block";
 				card.mixCtrl.input.value = entry.mix;
 				card.mixCtrl.value.textContent = shaderDisplayValue(entry.mix, 1);
 				for (const sub of card.subs) {
 					const active = !!entry.params[sub.key];
-					sub.arrow.textContent = (active ? "v " : "> ") + sub.label;
+					sub.arrow.textContent = active ? "v  " : ">  ";
 					sub.body.style.display = active ? "block" : "none";
 				}
 				for (const key of Object.keys(card.ctrls)) {
@@ -1877,6 +2450,8 @@ if (Draw.gl !== undefined) {
 		},
 
 		refresh() {
+			this.refreshTargets();
+			this.refreshLink();
 			this.overrideInput.checked = Draw.shaderOverride;
 			this.screenInput.checked = Draw.shaderLab.screen_on;
 			this.deleteButton.disabled = !this.presetSelect.value.startsWith(SHADER_PRESET_BROWSER_PREFIX);
@@ -1900,7 +2475,7 @@ if (Draw.gl !== undefined) {
 				const shut = !!this.collapsed[sec.name];
 				const inShutGroup = sec.group !== null && !!this.collapsed[sec.group];
 				sec.heading.style.display = inShutGroup ? "none" : "";
-				sec.arrow.textContent = (shut ? "> " : "v ") + sec.name;
+				sec.arrow.textContent = shut ? ">  " : "v  ";
 				for (const item of sec.rows) {
 					const shown = !shut && !inShutGroup;
 					item.el.style.display = shown ? "grid" : "none";
@@ -1917,16 +2492,20 @@ if (Draw.gl !== undefined) {
 				+ " border: 3px solid " + SHADER_POPUP_EDGE_COLOR + "; box-shadow: 0 0 0 3px " + SHADER_POPUP_SHADOW_COLOR + ", 6px 6px 0 3px " + SHADER_POPUP_SHADOW_COLOR + ";"
 				+ ' font-family: "' + SHADER_POPUP_FONT_NAME + '", monospace; font-size: ' + SHADER_POPUP_FONT_PX + "px; line-height: 18px;"
 				+ " -webkit-font-smoothing: none; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeSpeed; cursor: default; -webkit-user-select: none; user-select: none; }\n"
-				+ "#shader_popup .title { text-align: center; color: " + SHADER_POPUP_HEADING_COLOR + "; letter-spacing: 2px; margin-bottom: 4px; }\n"
+				+ "#shader_popup .title { position: relative; text-align: center; color: " + SHADER_POPUP_HEADING_COLOR + "; letter-spacing: 2px; margin-bottom: 4px; }\n"
+				+ "#shader_popup .title .link { position: absolute; right: 0; top: 0; letter-spacing: 0; font-size: " + (SHADER_POPUP_FONT_PX - 2) + "px; }\n"
+				+ "#shader_popup.minimized > :not(.title) { display: none !important; }\n"
 				+ "#shader_popup .heading { color: " + SHADER_POPUP_HEADING_COLOR + "; margin-top: 6px; border-bottom: 2px dashed " + SHADER_POPUP_SHADOW_COLOR + "; cursor: pointer; }\n"
 				+ "#shader_popup .shader-head { display: flex; align-items: center; justify-content: space-between; }\n"
 				+ "#shader_popup .head-left { display: inline-flex; align-items: center; }\n"
+				+ "#shader_popup .collapse-arrow { color: " + SHADER_POPUP_ARROW_COLOR + "; white-space: pre; }\n"
 				+ "#shader_popup .shader-card.dragging { background: " + SHADER_POPUP_DRAG_BACK_COLOR + "; outline: 2px solid " + SHADER_POPUP_HEADING_COLOR + "; }\n"
 				+ "#shader_popup .rename-input { font: inherit; width: 120px; color: " + SHADER_POPUP_HEADING_COLOR + "; background: " + SHADER_POPUP_BUTTON_BACK_COLOR + "; border: 1px solid " + SHADER_POPUP_EDGE_COLOR + "; padding: 0 3px; }\n"
 				+ "#shader_popup .delbtn { padding: 0 5px; line-height: 14px; font-size: 14px; margin-left: 6px; }\n"
 				+ "#shader_popup .sub-heading { color: " + SHADER_POPUP_EDGE_COLOR + "; margin-top: 4px; cursor: pointer; padding-left: 4px; }\n"
 				+ "#shader_popup .sub-body { padding-left: 6px; border-left: 2px solid " + SHADER_POPUP_SHADOW_COLOR + "; margin-bottom: 2px; }\n"
 				+ "#shader_popup .headtick { margin: 0 0 0 6px; vertical-align: middle; }\n"
+				+ "#shader_popup .stacklabel { margin-left: 8px; }\n"
 				+ "#shader_popup .line { display: grid; grid-template-columns: 120px 130px 44px; align-items: center; column-gap: 6px; }\n"
 				+ "#shader_popup .addline { margin-top: 6px; }\n"
 				+ "#shader_popup .value { color: " + SHADER_POPUP_VALUE_COLOR + "; text-align: right; }\n"
@@ -1936,9 +2515,11 @@ if (Draw.gl !== undefined) {
 				+ " background: " + SHADER_POPUP_BACK_COLOR + "; }\n"
 				+ "#shader_popup .line button { padding: 0 4px; }\n"
 				+ "#shader_popup .buttonline { grid-template-columns: 120px auto; }\n"
+				+ "#shader_popup .tickline { display: flex; }\n"
+				+ "#shader_popup .tickline input { margin: 0 18px 0 6px; }\n"
 				+ "#shader_popup .buttonline button { margin-right: 3px; }\n"
 				+ "#shader_popup .slotrow { display: flex; align-items: center; column-gap: 4px; }\n"
-				+ "#shader_popup .slotlabel { display: inline-flex; align-items: center; column-gap: 2px; cursor: pointer; color: " + SHADER_POPUP_SHADOW_COLOR + "; }\n"
+				+ "#shader_popup .slotlabel { display: inline-flex; align-items: center; column-gap: 2px; cursor: pointer; color: " + SHADER_POPUP_SLOT_EMPTY_COLOR + "; }\n"
 				+ "#shader_popup .slotlabel.filled { color: " + SHADER_POPUP_EDGE_COLOR + "; }\n"
 				+ "#shader_popup input[type=radio] { margin: 0; accent-color: " + SHADER_POPUP_EDGE_COLOR + "; }\n"
 				+ "#shader_popup input[type=number] { width: 56px; font: inherit; color: " + SHADER_POPUP_VALUE_COLOR + "; background: " + SHADER_POPUP_BUTTON_BACK_COLOR + "; border: 2px solid " + SHADER_POPUP_EDGE_COLOR + "; padding: 0 3px; }\n"
@@ -1955,10 +2536,31 @@ if (Draw.gl !== undefined) {
 			const el = document.createElement("div");
 			el.id = "shader_popup";
 			el.addEventListener("dragstart", (e) => e.preventDefault());
+			// a right click in the lab must not reach the page, where it opens the room picker
+			el.addEventListener("contextmenu", (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+			});
 			const title = document.createElement("div");
 			title.className = "title";
 			title.textContent = SHADER_POPUP_TITLE;
+			const link = document.createElement("span");
+			link.className = "link";
+			title.appendChild(link);
+			this.linkEl = link;
 			el.appendChild(title);
+
+			// which shaders the lab edits: the final ones or one layer's
+			const targetLine = document.createElement("div");
+			targetLine.className = "line";
+			const targetLabel = document.createElement("span");
+			targetLabel.textContent = "target";
+			const targetSel = document.createElement("select");
+			targetSel.addEventListener("change", () => this.pickTarget(targetSel.value));
+			targetLine.appendChild(targetLabel);
+			targetLine.appendChild(targetSel);
+			el.appendChild(targetLine);
+			this.targetSelect = targetSel;
 
 			// override room switch
 			const overLine = document.createElement("div");
@@ -1991,28 +2593,37 @@ if (Draw.gl !== undefined) {
 			this.deleteButton = del;
 			this.fillPresets();
 
-			// five fade slots, Paste button, and fade updates
+			// the current slot and five fade slots, Paste button, and fade updates
 			this.loadSlots();
 			const slotLine = document.createElement("div");
 			slotLine.className = "line";
 			const slotTitle = document.createElement("span");
-			slotTitle.textContent = "fade slots";
+			slotTitle.textContent = "patch slots";
 			const slotGroup = document.createElement("span");
 			slotGroup.className = "slotrow";
 			this.slotRadios = [];
 			this.slotLabels = [];
-			for (let i = 0; i < SHADER_SLOT_COUNT; i++) {
+			for (let i = -1; i < SHADER_SLOT_COUNT; i++) {
+				const index = i;
 				const lbl = document.createElement("label");
 				lbl.className = "slotlabel";
 				const radio = document.createElement("input");
 				radio.type = "radio";
 				radio.name = "shader_fade_slot";
-				radio.value = String(i);
-				radio.addEventListener("change", () => {
-					if (radio.checked) this.selectSlot(i);
+				radio.value = String(index);
+				// clicks are handled on release, on the radio and on the text alike. The click's default
+				// is stopped, so the browser neither passes a click on the text on to the radio, which
+				// would handle the slot twice, nor switches the radio on its own ahead of a shift click
+				lbl.addEventListener("click", (e) => {
+					e.preventDefault();
+					this.clickSlot(index, e.shiftKey);
+				});
+				lbl.addEventListener("contextmenu", (e) => {
+					e.preventDefault();
+					this.clearSlot(index);
 				});
 				lbl.appendChild(radio);
-				lbl.appendChild(document.createTextNode(String(i + 1)));
+				lbl.appendChild(document.createTextNode(index === SHADER_SLOT_CURRENT ? "C" : String(index + 1)));
 				slotGroup.appendChild(lbl);
 				this.slotRadios.push(radio);
 				this.slotLabels.push(lbl);
@@ -2052,7 +2663,7 @@ if (Draw.gl !== undefined) {
 			const screenLine = document.createElement("div");
 			screenLine.className = "line";
 			const screenLabel = document.createElement("span");
-			screenLabel.textContent = "screen effects";
+			screenLabel.textContent = "Enabled";
 			const screenInput = document.createElement("input");
 			screenInput.type = "checkbox";
 			screenInput.addEventListener("change", () => this.changeTop("screen_on", screenInput.checked));
@@ -2096,12 +2707,14 @@ if (Draw.gl !== undefined) {
 					const h = document.createElement("div");
 					h.className = "heading";
 					const arrow = document.createElement("span");
+					arrow.className = "collapse-arrow";
 					h.appendChild(arrow);
 					const name = row.heading;
+					h.appendChild(document.createTextNode(name));
 					if (row.group) group = name;
 					section = { name: name, heading: h, arrow: arrow, rows: [], group: row.group ? null : group };
 					this.sections.push(section);
-					h.addEventListener("click", () => this.collapse(name));
+					h.addEventListener("click", (e) => this.collapse(name, e.shiftKey));
 					el.appendChild(h);
 					continue;
 				}
@@ -2142,25 +2755,30 @@ if (Draw.gl !== undefined) {
 			const saveAs = document.createElement("button");
 			saveAs.textContent = "Save as";
 			saveAs.addEventListener("click", () => this.saveAs(saveAs));
-			const close = document.createElement("button");
-			close.textContent = "x";
-			close.title = "Close";
-			close.addEventListener("click", () => this.close());
 			buttons.appendChild(reset);
 			buttons.appendChild(copy);
 			buttons.appendChild(copyRoom);
 			buttons.appendChild(save);
 			buttons.appendChild(saveAs);
-			buttons.appendChild(close);
+			const saveRoom = document.createElement("button");
+			saveRoom.textContent = SHADER_SAVE_ROOM_TEXT;
+			saveRoom.title = "Save this room's final and layer shaders to its file through the editor";
+			saveRoom.addEventListener("click", () => this.saveRoom(saveRoom));
+			this.saveRoomButton = saveRoom;
+			buttons.appendChild(saveRoom);
 			el.appendChild(buttons);
 			document.body.appendChild(el);
 			this.el = el;
+			// last, once the panel is whole and on the page, so bringing back a lab left open can show it
+			this.makeWindowControls(el, title);
 		}
 	};
 
 	Draw.toggleShaderPopup = function () {
 		ShaderPopup.toggle();
 	};
+	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => ShaderPopup.restoreWindow());
+	else ShaderPopup.restoreWindow();
 	Draw.setShaderOverride = function (on) {
 		ShaderPopup.setOverride(on);
 	};
@@ -2226,7 +2844,12 @@ if (Draw.gl !== undefined) {
 		Draw.shaderResolvePreset = shaderPresetByName;
 		Draw.shaderRoom = shaderRoomNoneConfig();
 		Draw.shaderRoomHas = false;
-		Draw.shader = Draw.shaderOverride ? Draw.shaderLab : Draw.shaderRoom;
+		Draw.layerShaderConfig = layerShaderConfig;
+		Draw.shaderLabTarget = SHADER_TARGET_FINAL;
+		// the lab's own copy of each target's shaders, by layer name, made when the lab first edits it
+		Draw.shaderLabLayers = {};
+		Draw.shaderLabFinal = null;
+		Draw.shader = Draw.shaderFinalLive();
 	})();
 }
 
@@ -2579,9 +3202,11 @@ class Shaders {
 				Draw.shaderRoom = shaderConfigFrom(saved.settings);
 				Draw.shaderApply();
 			}
-			return;
+		} else {
+			this.rememberRoom = false;
+			if (Draw.useRoomShaders !== undefined) Draw.useRoomShaders(room ? room.shaders : undefined);
 		}
-		this.rememberRoom = false;
-		if (Draw.useRoomShaders !== undefined) Draw.useRoomShaders(room ? room.shaders : undefined);
+		// after the room's shaders are in place, so the lab takes the new room's shaders
+		if (typeof ShaderPopup !== "undefined" && Draw.shaderLabLayers !== undefined) ShaderPopup.roomChanged();
 	}
 }

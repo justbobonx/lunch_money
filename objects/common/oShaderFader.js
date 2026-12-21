@@ -98,6 +98,8 @@ class oShaderFader extends oBaseObject {
 
 			if (sActive && gActive && s.type === g.type) {
 				const liveEntry = shaderCloneEntry(s);
+				// which side of the layer a shader runs on is a switch, so it changes at the start
+				liveEntry.stack = g.stack === true;
 				const def = SHADER_TYPES[g.type];
 				const paramAnims = [];
 				if (def !== undefined) {

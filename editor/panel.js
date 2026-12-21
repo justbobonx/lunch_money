@@ -25,6 +25,8 @@ const ED_PANEL_VALUE_W = 110;
 const ED_PANEL_CHECK_SIZE = 7;
 const ED_PANEL_SWATCH_W = 14;
 const ED_PANEL_RAW_ROWS = 14;
+// the most setup blocks one panel shows, a layer's own and its group's
+const ED_PANEL_BLOCKS_MAX = 2;
 // how many lines tall the big box for one table value is
 const ED_PANEL_VALUE_ROWS = 8;
 // colors, and how see through the panel's back is
@@ -113,7 +115,17 @@ const ED_PANEL_INTERNAL_KEYS = ["mask", "dmi", "persistent", "active", "timers",
 const ED_PANEL_KINDS = {
 	entry: {
 		title: (ts) => (ts.length > 1 ? ts.length + " entries" : "entry " + ts[0].name),
-		blockLabel: "setup block",
+		blocks: [{
+			blockLabel: "setup block",
+			holders: (ts, primary) => [primary].concat(ts.filter((r) => r !== primary)),
+			getBlock: (r) => r.objinit,
+			blockKeeps: ["objinit", "initFresh"],
+			setBlock: (r, text) => {
+				r.objinit = text;
+				r.initFresh = text !== undefined;
+			},
+			lists: (ts) => ts.map((r) => "entry " + (r.isobj !== undefined ? r.isobj : ""))
+		}],
 		// the shared values, in the original's order; the spot is the entry's own, not its picture's
 		fields: [
 			{ key: "name", label: "name", type: "text", get: (r) => r.name, put: (ts, v) => {
@@ -149,13 +161,6 @@ const ED_PANEL_KINDS = {
 			{ key: "spd", label: "image speed", type: "num", get: (r) => r.spd, set: (r, v) => { r.spd = v; } }
 		],
 		holders: (ts, primary) => [primary].concat(ts.filter((r) => r !== primary)),
-		getBlock: (r) => r.objinit,
-		blockKeeps: ["objinit", "initFresh"],
-		setBlock: (r, text) => {
-			r.objinit = text;
-			r.initFresh = text !== undefined;
-		},
-		lists: (ts) => ts.map((r) => "entry " + (r.isobj !== undefined ? r.isobj : "")),
 		classes: (ts) => ts.filter((r) => r.isobj !== undefined).map((r) => objectType(r.isobj)),
 		special: ED_PANEL_SPECIAL_KEYS,
 		alive: (ts) => EdEdit.selects.length === ts.length && ts.every((r) => EdEdit.selects.includes(r)),
@@ -166,7 +171,28 @@ const ED_PANEL_KINDS = {
 	},
 	layer: {
 		title: (ts) => (ts.length > 1 ? ts.length + " layers of group " + ts[0].group : "layer " + ts[0].name),
-		blockLabel: "group setup block",
+		// the layer's own setup block first, then the setup block of the group it is in
+		blocks: [{
+			blockLabel: "layer setup block",
+			holders: (ts) => ts,
+			getBlock: (l) => l.lyr_init,
+			blockKeeps: ["lyr_init", "initFresh"],
+			setBlock: (l, text) => {
+				l.lyr_init = text;
+				l.initFresh = text !== undefined;
+			},
+			lists: () => ["layer"]
+		}, {
+			blockLabel: "group setup block",
+			holders: (ts) => ED_PANEL_KINDS.layer.holders(ts),
+			getBlock: (g) => g.grp_init,
+			blockKeeps: ["grp_init", "initFresh"],
+			setBlock: (g, text) => {
+				g.grp_init = text;
+				g.initFresh = text !== undefined;
+			},
+			lists: () => ["group"]
+		}],
 		fields: [
 			{ key: "name", label: "name", type: "text", get: (l) => l.name, put: (ts, v) => {
 				if (ts.length > 1) return "several layers can't share one name";
@@ -205,12 +231,6 @@ const ED_PANEL_KINDS = {
 			if (!ts.every((l) => l.group !== undefined && room.lgroups[l.group] !== undefined)) return [];
 			return [...new Set(ts.map((l) => room.lgroups[l.group]))];
 		},
-		getBlock: (g) => g.grp_init,
-		blockKeeps: ["grp_init", "initFresh"],
-		setBlock: (g, text) => {
-			g.grp_init = text;
-			g.initFresh = text !== undefined;
-		},
 		lists: () => ["group"],
 		classes: () => [],
 		special: {},
@@ -228,7 +248,17 @@ const ED_PANEL_KINDS = {
 	},
 	room: {
 		title: (ts) => "room " + ts[0].name,
-		blockLabel: "room setup block",
+		blocks: [{
+			blockLabel: "room setup block",
+			holders: (ts) => ts,
+			getBlock: (r) => r.room_init,
+			blockKeeps: ["room_init", "initFresh"],
+			setBlock: (r, text) => {
+				r.room_init = text;
+				r.initFresh = text !== undefined;
+			},
+			lists: () => ["room"]
+		}],
 		fields: [
 			// a saved room keeps its name, which its file carries
 			{ key: "name", label: "name", type: "text", readOnly: (ts) => Editor.world.savedRooms.includes(ts[0].name),
@@ -265,13 +295,6 @@ const ED_PANEL_KINDS = {
 				get: (r) => (r.obj_defs_file !== undefined ? String(r.obj_defs_file) : ""), set: (r, v) => { r.obj_defs_file = v === "" ? undefined : v; } }
 		],
 		holders: (ts) => ts,
-		getBlock: (r) => r.room_init,
-		blockKeeps: ["room_init", "initFresh"],
-		setBlock: (r, text) => {
-			r.room_init = text;
-			r.initFresh = text !== undefined;
-		},
-		lists: () => ["room"],
 		classes: () => [],
 		special: {},
 		alive: (ts) => Editor.room === ts[0],
@@ -292,8 +315,7 @@ const EdPanel = {
 	room: null,
 	rev: -1,
 	openedFrame: -1,
-	// whether the block shows as its whole text, and whether a field is being let go by closing
-	raw: false,
+	// whether a field is being let go by closing
 	closing: false,
 	// a color shown live on the things of a field before it is put on, or nothing: the field and
 	// what each thing showed before, so each gets its own back when the preview is dropped
@@ -305,9 +327,9 @@ const EdPanel = {
 	title: null,
 	grid: null,
 	inputs: {},
-	head: null,
-	rawButton: null,
-	block: null,
+	// one part for each setup block the open kind can show: its heading with its switch to the
+	// whole text, its half below, and whether it shows as its whole text
+	blockParts: [],
 	msg: null,
 	spriteList: null,
 	// the names of the holders the fields were laid out for, so a rename into or out of a group
@@ -414,21 +436,29 @@ const EdPanel = {
 		this.title.addEventListener("pointerup", (e) => this.endDrag(e));
 		this.title.addEventListener("pointercancel", (e) => this.endDrag(e));
 		this.grid = part("div", "grid");
-		this.head = part("div", "head");
-		const label = document.createElement("span");
-		label.className = "label";
-		this.head.appendChild(label);
-		this.rawButton = document.createElement("button");
-		// switching between table and text fits the panel in the window again, as it grew or shrank
-		this.rawButton.addEventListener("click", () => {
-			this.raw = !this.raw;
-			this.table(null);
-			const r = this.el.getBoundingClientRect();
-			this.placeAt(r.left, r.top);
-			this.refreshCodeBoxes();
-		});
-		this.head.appendChild(this.rawButton);
-		this.block = part("div", "");
+		this.blockParts = [];
+		// the fields of the things holding the second setup block, such as a layer's group, laid out
+		// under the first setup block so each setup block follows the fields it belongs with
+		this.holderGrid = null;
+		for (let n = 0; n < ED_PANEL_BLOCKS_MAX; n++) {
+			const bp = { head: part("div", "head"), rawButton: null, block: null, raw: false };
+			const label = document.createElement("span");
+			label.className = "label";
+			bp.head.appendChild(label);
+			bp.rawButton = document.createElement("button");
+			// switching between table and text fits the panel in the window again, as it grew or shrank
+			bp.rawButton.addEventListener("click", () => {
+				bp.raw = !bp.raw;
+				this.table(null);
+				const r = this.el.getBoundingClientRect();
+				this.placeAt(r.left, r.top);
+				this.refreshCodeBoxes();
+			});
+			bp.head.appendChild(bp.rawButton);
+			bp.block = part("div", "");
+			this.blockParts.push(bp);
+			if (n === 0) this.holderGrid = part("div", "grid");
+		}
 		this.msg = part("div", "msg");
 		this.spriteList = part("datalist", "");
 		this.spriteList.id = "ed_panel_sprites";
@@ -474,7 +504,7 @@ const EdPanel = {
 		this.targets = targets.slice();
 		this.primary = primary;
 		this.room = Editor.room;
-		this.raw = false;
+		for (const bp of this.blockParts) bp.raw = false;
 		this.openedFrame = Editor.frames;
 		this.msg.textContent = "";
 		if (this.spriteList.children.length === 0) {
@@ -565,7 +595,7 @@ const EdPanel = {
 			// back over it
 			this.shown = null;
 			this.fill();
-			if (!this.block.contains(document.activeElement)) this.table(null);
+			if (!this.blockParts.some((bp) => bp.block.contains(document.activeElement))) this.table(null);
 		}
 	},
 
@@ -664,6 +694,7 @@ const EdPanel = {
 		const kind = ED_PANEL_KINDS[this.kind];
 		const grid = this.grid;
 		grid.textContent = "";
+		this.holderGrid.textContent = "";
 		this.inputs = {};
 		const holders = kind.holders(this.targets, this.primary);
 		this.builtFor = holders.map((h) => h.name).join("\n");
@@ -675,12 +706,13 @@ const EdPanel = {
 				const s = document.createElement("div");
 				s.className = "section";
 				s.textContent = "group " + holders[0].name;
-				grid.appendChild(s);
+				this.holderGrid.appendChild(s);
 			}
 			const label = document.createElement("span");
 			label.className = "label";
 			label.textContent = f.label;
-			grid.appendChild(label);
+			const into = f.holder ? this.holderGrid : grid;
+			into.appendChild(label);
 			const box = { input: null, swatch: null, read: f.type === "read" || (f.readOnly !== undefined && f.readOnly(this.targets)) };
 			if (box.read) {
 				box.input = document.createElement("span");
@@ -723,7 +755,7 @@ const EdPanel = {
 					});
 				}
 			}
-			grid.appendChild(box.input);
+			into.appendChild(box.input);
 			if (f.type === "color" && !box.read) {
 				box.swatch = document.createElement("input");
 				box.swatch.type = "color";
@@ -742,9 +774,9 @@ const EdPanel = {
 					box.input.dataset.dirty = "1";
 					this.commitField(f);
 				});
-				grid.appendChild(box.swatch);
+				into.appendChild(box.swatch);
 			} else {
-				grid.appendChild(document.createElement("span"));
+				into.appendChild(document.createElement("span"));
 			}
 			this.inputs[f.key] = box;
 		}
@@ -925,18 +957,33 @@ const EdPanel = {
 	// Builds the block half again: the table of every key the holders' blocks hold, with the line
 	// to add one, or the first holder's whole block text. With no holder it is left out. A field that
 	// had the focus before gets it back.
+	// Builds every block half again, one setup block after another in the kind's order.
 	table(slot) {
-		const kind = ED_PANEL_KINDS[this.kind];
-		const block = this.block;
-		block.textContent = "";
 		this.bigEdit = null;
+		const blocks = ED_PANEL_KINDS[this.kind].blocks;
+		for (let n = 0; n < this.blockParts.length; n++) {
+			const bp = this.blockParts[n];
+			if (n < blocks.length) this.tableBlock(bp, blocks[n], n, slot);
+			else {
+				bp.head.style.display = "none";
+				bp.block.textContent = "";
+			}
+		}
+	},
+
+	// Builds one block half again: the table of every key the holders' blocks hold, with the line
+	// to add one, or the first holder's whole block text. With no holder it is left out. A field that
+	// had the focus before gets it back.
+	tableBlock(bp, kind, n, slot) {
+		const block = bp.block;
+		block.textContent = "";
 		const holders = kind.holders(this.targets, this.primary);
-		this.head.style.display = holders.length > 0 ? "" : "none";
+		bp.head.style.display = holders.length > 0 ? "" : "none";
 		if (holders.length === 0) return;
-		this.head.firstChild.textContent = kind.blockLabel;
-		this.rawButton.textContent = this.raw ? "table" : "text";
+		bp.head.firstChild.textContent = kind.blockLabel;
+		bp.rawButton.textContent = bp.raw ? "table" : "text";
 		const first = holders[0];
-		const name = (h) => (h.name !== undefined ? h.name : kind.title([h]));
+		const name = (h) => (h.name !== undefined ? h.name : ED_PANEL_KINDS[this.kind].title([h]));
 		// Every field of the block half: typing marks it changed, enter or leaving it puts the change
 		// on, through the given commit. A refused one stays as typed.
 		const field = (tag, cls, slotName, text, mixed, commit) => {
@@ -946,7 +993,7 @@ const EdPanel = {
 			input.spellcheck = false;
 			input.value = text;
 			input.placeholder = mixed ? ED_PANEL_MIXED_TEXT : "";
-			input.dataset.slot = slotName;
+			input.dataset.slot = n + ":" + slotName;
 			input.addEventListener("input", () => { input.dataset.dirty = "1"; });
 			const go = (next) => {
 				if (!input.dataset.dirty) return;
@@ -975,7 +1022,7 @@ const EdPanel = {
 		const inits = new Map(holders.map((h) => [h, this.read(kind.getBlock(h))]));
 		const unread = holders.filter((h) => inits.get(h) === null);
 
-		if (this.raw) {
+		if (bp.raw) {
 			if (holders.length > 1) note("the text of " + name(first) + "; changed keys go to all " + holders.length, "note");
 			const text = kind.getBlock(first);
 			const shown = text !== undefined ? this.rebase(text) : "";
@@ -983,7 +1030,7 @@ const EdPanel = {
 				const t = this.rebase(typed);
 				if (t === shown) return;
 				if (t.trim() === "") {
-					this.applyBlock(null, undefined, next);
+					this.applyBlock(kind, n, null, undefined, next);
 					return;
 				}
 				const parsed = this.read(t);
@@ -998,7 +1045,7 @@ const EdPanel = {
 					if (!Object.prototype.hasOwnProperty.call(old, k) || JSON.stringify(old[k]) !== JSON.stringify(parsed[k])) changes.push({ key: k, value: parsed[k] });
 				}
 				for (const k of Object.keys(old)) if (!Object.prototype.hasOwnProperty.call(parsed, k)) changes.push({ key: k, remove: true });
-				this.applyBlock(changes, t, next);
+				this.applyBlock(kind, n, changes, t, next);
 			});
 			ta.rows = ED_PANEL_RAW_ROWS;
 			block.appendChild(ta);
@@ -1021,7 +1068,7 @@ const EdPanel = {
 				const same = have.length === readable.length && have.every((h) => JSON.stringify(inits.get(h)[key]) === JSON.stringify(v0));
 				const type = typeof v0 === "boolean" ? "bool" : typeof v0 === "number" ? "num" : typeof v0 === "string" ? "str" : "json";
 				const label = document.createElement("span");
-				const special = kind.special[key];
+				const special = ED_PANEL_KINDS[this.kind].special[key];
 				label.className = special !== undefined ? "special" : "label";
 				label.textContent = key;
 				label.title = special !== undefined ? special : type;
@@ -1032,8 +1079,8 @@ const EdPanel = {
 					input.type = "checkbox";
 					input.checked = same && v0;
 					input.indeterminate = !same;
-					input.dataset.slot = "v:" + key;
-					input.addEventListener("change", () => this.applyBlock([{ key: key, value: input.checked }], undefined, "v:" + key));
+					input.dataset.slot = n + ":v:" + key;
+					input.addEventListener("change", () => this.applyBlock(kind, n, [{ key: key, value: input.checked }], undefined, "v:" + key));
 				} else {
 					const shown = !same ? "" : type === "json" ? JSON.stringify(v0) : String(v0);
 					const edit = { el: null };
@@ -1055,7 +1102,7 @@ const EdPanel = {
 								return;
 							}
 						}
-						this.applyBlock([{ key: key, value: v }], undefined, next);
+						this.applyBlock(kind, n, [{ key: key, value: v }], undefined, next);
 					};
 					input = field("input", "value", "v:" + key, shown, !same, commit);
 					edit.el = input;
@@ -1081,7 +1128,7 @@ const EdPanel = {
 						rm.textContent = ED_PANEL_CONFIRM_TEXT;
 						return;
 					}
-					this.applyBlock([{ key: key, remove: true }], undefined, "add:key");
+					this.applyBlock(kind, n, [{ key: key, remove: true }], undefined, "add:key");
 				});
 				rm.addEventListener("pointerleave", () => {
 					rm.classList.remove("confirm");
@@ -1094,14 +1141,14 @@ const EdPanel = {
 			// files and those their classes start with. A value reads as a number, true, false, a list
 			// or a map when it is one, and as text otherwise. Adding waits for enter or the button, so
 			// moving from the key to its value does not add.
-			const offered = this.suggestions();
+			const offered = this.suggestions(kind);
 			const list = document.createElement("datalist");
-			list.id = "ed_panel_keys";
+			list.id = "ed_panel_keys_" + n;
 			for (const [k, v] of offered) {
 				if (keys.includes(k)) continue;
 				const o = document.createElement("option");
 				o.value = k;
-				o.label = kind.special[k] !== undefined ? kind.special[k] : "as " + JSON.stringify(v);
+				o.label = ED_PANEL_KINDS[this.kind].special[k] !== undefined ? ED_PANEL_KINDS[this.kind].special[k] : "as " + JSON.stringify(v);
 				list.appendChild(o);
 			}
 			block.appendChild(list);
@@ -1131,7 +1178,7 @@ const EdPanel = {
 						v = vt;
 					}
 				}
-				this.applyBlock([{ key: key, value: v }], undefined, "add:key");
+				this.applyBlock(kind, n, [{ key: key, value: v }], undefined, "add:key");
 			};
 			for (const input of [keyIn, valIn]) {
 				input.addEventListener("keydown", (e) => {
@@ -1160,7 +1207,7 @@ const EdPanel = {
 	// The keys offered for adding, with a value to show: those the open things' lists hold across
 	// the room files, entry blocks by object type, group blocks and room blocks, then those their
 	// classes start with, less fields only running uses and values that are empty or not plain data.
-	suggestions() {
+	suggestions(block) {
 		const kind = ED_PANEL_KINDS[this.kind];
 		if (this.used === null) {
 			this.used = new Map();
@@ -1183,12 +1230,13 @@ const EdPanel = {
 				keep("room", smap.room_init);
 				for (const g of Object.values(smap.layer_groups || {})) keep("group", g.grp_init);
 				for (const lyr of smap.layers || []) {
+					keep("layer", lyr.lyr_init);
 					for (const spri of lyr.spriteList || []) keep("entry " + (spri.isobj !== undefined ? spri.isobj : ""), spri.objinit);
 				}
 			}
 		}
 		const out = new Map();
-		for (const list of kind.lists(this.targets)) {
+		for (const list of block.lists(this.targets)) {
 			const m = this.used.get(list);
 			if (m !== undefined) for (const [k, v] of m) if (!out.has(k)) out.set(k, v);
 		}
@@ -1216,7 +1264,7 @@ const EdPanel = {
 	// the changes leave as they were, are left alone. Changed blocks are written anew from no
 	// indent, laid out at their depth when the room is saved, as one undo step. The field to give
 	// the focus back to is named.
-	applyBlock(changes, firstText, slot) {
+	applyBlock(block, n, changes, firstText, slot) {
 		const kind = ED_PANEL_KINDS[this.kind];
 		// a value laid out as the room files lay blocks out: maps a key a line, lists of plain values
 		// on one line, other lists an item a line
@@ -1234,10 +1282,10 @@ const EdPanel = {
 			}
 			return JSON.stringify(v);
 		};
-		const holders = kind.holders(this.targets, this.primary);
+		const holders = block.holders(this.targets, this.primary);
 		const plan = [];
 		for (const h of holders) {
-			const was = kind.getBlock(h);
+			const was = block.getBlock(h);
 			let next;
 			if (changes === null) {
 				next = undefined;
@@ -1266,8 +1314,8 @@ const EdPanel = {
 			this.table(slot);
 			return;
 		}
-		EdEdit.push(plan.map((p) => p.holder), kind.blockKeeps);
-		for (const p of plan) kind.setBlock(p.holder, p.text);
+		EdEdit.push(plan.map((p) => p.holder), block.blockKeeps);
+		for (const p of plan) block.setBlock(p.holder, p.text);
 		kind.after(this.targets, Editor.room);
 		EdView.lenses();
 		EdEdit.updateBox();

@@ -120,7 +120,59 @@
 				"y":202,
 				"spi":"sTree13",
 				"name":"1910E3"
-			}]
+			},{
+				"x":569,
+				"isobj":"oBalloon",
+				"y":192,
+				"spi":"sBalloon",
+				"name":"1910E4"
+			}],
+			"lyr_init":»{
+				"shaders": [
+					{
+						"id": "wavy 1",
+						"type": "wavy",
+						"mix": 39,
+						"params": {
+							"size": 0.3,
+							"length": 3,
+							"speed": 1.15
+						}
+					},
+					{
+						"id": "static 1",
+						"type": "static",
+						"mix": 13,
+						"params": {
+							"shades": 100,
+							"speed": 12,
+							"flicker": 4,
+							"flicker_rate": 12,
+							"use_l": true,
+							"use_s": true,
+							"follow_cam": true
+						}
+					},
+					{
+						"id": "crt 1",
+						"type": "crt",
+						"params": {
+							"ratio": 0,
+							"depth": 123,
+							"dots": true,
+							"ratio_x": 22,
+							"depth_x": 111,
+							"bleed": 63,
+							"bleed_light": 123,
+							"bleed_dark": 102,
+							"streak_length": 5,
+							"streak_brightness": 6,
+							"phosphor_low": 18,
+							"phosphor_boost": 70
+						}
+					}
+				]
+			}«
 		},
 		{
 			"group":"a",
@@ -167,7 +219,16 @@
 	"last_ob_flt":"",
 	"last_sp_flt":"bush",
 	"room_init":»{
-	"shaders": [{"id":"tint 1","type":"tint","on":false,"params":{"keep_colors":true,"bands":true,"shadow_color":"#510094","shadow_gain":0.29,"shadow_amount":100,"mid_color":"#8b7bf4","mid_gain":0.92,"mid_amount":100,"high_color":"#f3f7d9","high_gain":0.9,"high_amount":100,"mid_pos":61}},{"id":"slats 1","type":"slats","params":{"thickness":66,"cutoff":2}},{"id":"crt 1","type":"crt","params":{"ratio":0,"depth":56,"ratio_x":6,"depth_x":54,"bleed":28,"bleed_light":125,"bleed_dark":73,"streak_brightness":14,"phosphor_low":19,"phosphor_boost":40}}]
+		"shaders": [
+			{
+				"id": "crt 1",
+				"type": "crt",
+				"params": {
+					"ratio": 18,
+					"depth": 68
+				}
+			}
+		]
 	}«,
 	"camx":272.163473
 }

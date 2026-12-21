@@ -9,7 +9,7 @@ const ED_KEY_ORDERS = {
 	room: ["layer_groups", "camy", "camw", "roomw", "bd_color", "roomh", "camh", "grid_lock", "layers", "grid_size",
 		"curlyri", "last_ob_flt", "last_sp_flt", "autogen_boundry_layers", "room_init", "obj_defs_file", "camx"],
 	layer: ["disabled", "group", "locked", "wd", "loop_x", "plx_y", "visible", "zsort", "spriteList", "loop_y", "plx_x",
-		"name", "gui"],
+		"name", "gui", "lyr_init"],
 	entry: ["ang", "exoffx", "spd", "play_type", "objinit", "ifr", "alpha", "tiledx", "x", "tile_loop", "col", "groups", "y_sc",
 		"exoffy", "x_sc", "isobj", "y", "spi", "paths", "name", "tiledy"],
 	group: ["bd_sprite", "bgcolor", "folded", "grp_init", "loop_x", "bd_sprite_i", "size", "visible", "pre_grp_vis",
@@ -340,7 +340,8 @@ const EdFile = {
 			locked: { v: lyr.locked ? 1 : 0, dflt: 0 },
 			zsort: { v: lyr.zsort ? 1 : 0, dflt: 0 },
 			wd: { v: lyr.wd },
-			gui: { v: lyr.gui ? 1 : 0, dflt: 0 }
+			gui: { v: lyr.gui ? 1 : 0, dflt: 0 },
+			lyr_init: { v: lyr.lyr_init, block: true, fresh: lyr.initFresh }
 		})), base.layers);
 
 		const camh = state.camw * ED_FILE_VIEW_H / ED_FILE_VIEW_W;

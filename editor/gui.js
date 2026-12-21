@@ -64,15 +64,16 @@ const ED_LIST_ADD_TEXT = " +room...";
 
 // The players row under the layer list, shown while any player tab is known, and its list, which
 // drops below it in the room list's look. Each player shows its mark, off or on, its name and its
-// room, in grey when off, orange when on in another room, and green when on in
-// the room being edited. The row under the mouse shows fully, the others a little faded.
+// room, in green for the player tab this editor opened and can bring to the front, and in blue for
+// any other live player tab, which it can talk to but not bring forward. The row under the mouse shows fully, the others a little faded.
 const ED_PLAYERS_TEXT = "players";
 const ED_PLAYERS_COLOR = "#aaaabb";
 const ED_PLAYER_OFF_MARK = "x  ";
 const ED_PLAYER_ON_MARK = "[] ";
-const ED_PLAYER_OFF_COLOR = "#888888";
-const ED_PLAYER_AWAY_COLOR = "#ffaa33";
-const ED_PLAYER_HERE_COLOR = "#55ee55";
+// the player tab this editor opened, which it can bring to the front, and any other live player tab,
+// which it can talk to but not bring forward
+const ED_PLAYER_OPENED_COLOR = "#55ee55";
+const ED_PLAYER_LINKED_COLOR = "#55aaff";
 
 // The status line along the top and the bars above and below the room.
 const ED_HUD_X = 2;
@@ -909,7 +910,7 @@ const EdGui = {
 			Draw.rectangle(lx, ly, lx + ED_LIST_W + ED_LIST_PAD_W - 1, ly + players.length * ED_LIST_ROW_H + ED_LIST_PAD_H - 1, false);
 			Draw.setFont(ED_GUI_FONT);
 			players.forEach((p, i) => {
-				Draw.color = !p.on ? ED_PLAYER_OFF_COLOR : (p.room === room.name ? ED_PLAYER_HERE_COLOR : ED_PLAYER_AWAY_COLOR);
+				Draw.color = EdLink.opened !== null && p.name === EdLink.opened.name ? ED_PLAYER_OPENED_COLOR : ED_PLAYER_LINKED_COLOR;
 				Draw.alpha = i === this.playersHover ? ED_FIELD_HOT_ALPHA : ED_FIELD_ALPHA;
 				Draw.textRaw(lx + ED_LIST_TEXT_DX, ly + i * ED_LIST_ROW_H + ED_LIST_TEXT_DY,
 					(p.on ? ED_PLAYER_ON_MARK : ED_PLAYER_OFF_MARK) + p.name + " " + p.room, -1, -1, 1, 1, 0);

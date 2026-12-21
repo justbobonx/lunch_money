@@ -1043,6 +1043,8 @@ class World {
 
 		const layers = [];
 		rm.layers = layers;
+		// the room's layers in the order its file lists them, before any regrouping by area
+		rm.layerOrder = [];
 		const maskList = [];
 
 		rm.wd = smap.roomw !== undefined ? smap.roomw : DEFAULT_ROOM_W;
@@ -1101,9 +1103,16 @@ class World {
 				lyr.wd = laymap.wd !== undefined ? laymap.wd : DEFAULT_LAYER_W;
 				lyr.ht = lyr.wd * 9 / 16;
 				lyr.gui = laymap.gui !== undefined ? laymap.gui : 0;
+				rm.layerOrder.push(lyr);
 				// stays on until every object has set itself up
 				lyr._idisabled = laymap.disabled !== undefined ? laymap.disabled : 0;
 				lyr.visible = laymap.visible !== undefined ? laymap.visible : 1;
+				// the layer's own setup block, whose shader list is kept ready for drawing; a layer
+				// without one starts with its shaders off and an empty list
+				if (Draw.layerShaderConfig !== undefined) {
+					const li = typeof laymap.lyr_init === "string" ? this.parseHandWritten(laymap.lyr_init, lyr.name) : null;
+					lyr.shaderCfg = Draw.layerShaderConfig(li);
+				}
 			}
 
 			for (const spri of laymap.spriteList) {
