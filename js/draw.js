@@ -217,6 +217,9 @@ const Draw = {
 	// screen pixels per display pixel on the page canvas, and the one in use for the current target,
 	// which is one while drawing into a layer's own canvas
 	screenScale: 1,
+	// final shown size on the page in real screen pixels
+	pageW: 0,
+	pageH: 0,
 	targetScale: 1,
 	// the room view width the canvas was last fitted for, so a room of another width refits it
 	fittedViewW: 0,
@@ -293,6 +296,8 @@ const Draw = {
 		this.ctx.imageSmoothingEnabled = false;
 		this.screenScale = scale;
 		this.targetScale = scale;
+		this.pageW = this.pixelPerfect ? viewW * scale : Math.max(1, Math.round(viewW * fit * pixelRatio));
+		this.pageH = this.pixelPerfect ? viewH * scale : Math.max(1, Math.round(viewH * fit * pixelRatio));
 		this.fittedViewW = viewW;
 		this.scanPattern = null;
 	},
@@ -1477,10 +1482,11 @@ const Draw = {
 		const cam = g.cam;
 		// zooms in thirds would run to long decimals, so the zoom and the view size are rounded
 		const short = (v) => Number(v.toFixed(OVERLAY_DECIMALS));
-		lines.push(short(cam.curzoom) + "  " + cam.x + "," + cam.y + "  " + short(cam.curw / cam.curzoom) + "," + short(cam.curh / cam.curzoom)
-			+ "  " + cam.curw + "," + cam.curh + "  D:" + this.debugZoom);
-		// the flags row: which renderer is drawing, canvas or webgl
-		lines.push("G:C");
+		lines.push(cam.x + "," + cam.y + "  " + cam.curw + "," + cam.curh
+			+ "  z:" + short(cam.curzoom) + "  " + short(cam.curw / cam.curzoom) + "," + short(cam.curh / cam.curzoom));
+		// upscaled size, final screen size, renderer and canvas debug zoom
+		lines.push(this.ctx.canvas.width + "," + this.ctx.canvas.height + "  " + this.pageW + "," + this.pageH
+			+ "  G:C  D:" + this.debugZoom);
 		for (let i = 0; i < lines.length; i++) {
 			this.textRaw(STATS_X, STATS_Y + i * STATS_LINE, lines[i], -1, -1, 1, 1, 0);
 		}

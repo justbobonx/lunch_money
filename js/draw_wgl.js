@@ -2024,10 +2024,11 @@ const Draw = {
 		const cam = g.cam;
 		// zooms in thirds would run to long decimals, so the zoom and the view size are rounded
 		const short = (v) => Number(v.toFixed(OVERLAY_DECIMALS));
-		lines.push(short(cam.curzoom) + "  " + cam.x + "," + cam.y + "  " + short(cam.curw / cam.curzoom) + "," + short(cam.curh / cam.curzoom)
-			+ "  " + cam.curw + "," + cam.curh + "  D:" + this.debugZoom);
-		// the flags row: which renderer is drawing, canvas or webgl
-		lines.push("G:W");
+		lines.push(cam.x + "," + cam.y + "  " + cam.curw + "," + cam.curh
+			+ "  z:" + short(cam.curzoom) + "  " + short(cam.curw / cam.curzoom) + "," + short(cam.curh / cam.curzoom));
+		// upscaled size, final screen size, renderer and canvas debug zoom
+		lines.push(this.scene.width + "," + this.scene.height + "  " + this.screen.width + "," + this.screen.height
+			+ "  G:W  D:" + this.debugZoom);
 		for (let i = 0; i < lines.length; i++) {
 			this.textRaw(STATS_X, STATS_Y + i * STATS_LINE, lines[i], -1, -1, 1, 1, 0);
 		}

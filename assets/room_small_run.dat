@@ -3,7 +3,7 @@
 		"a":{
 			"bgcolor":"",
 			"folded":0,
-			"size":4,
+			"size":5,
 			"visible":0,
 			"pre_grp_vis":1,
 			"type":1,
@@ -11,33 +11,55 @@
 			"colheaderi":0
 		}
 	},
-	"camy":67.777778,
-	"camw":480,
+	"camy":112.191571,
+	"camw":352,
 	"roomw":160,
 	"roomh":90,
-	"camh":300,
-	"curlyri":"0",
+	"camh":220,
+	"curlyri":"2",
 	"layers":[
 		{
 			"group":"a",
 			"wd":160,
-			"plx_y":0.8,
+			"plx_y":0,
+			"visible":1,
+			"spriteList":[{
+				"x":0,
+				"col":"202441",
+				"y_sc":45,
+				"x_sc":80,
+				"y":0,
+				"spi":"sSolidWh",
+				"name":"1910DE"
+			},{
+				"x":85,
+				"col":"664242",
+				"y":-55,
+				"spi":"s_circle_100",
+				"name":"1910E0"
+			}],
+			"plx_x":0,
+			"name":"a.drop"
+		},
+		{
+			"group":"a",
+			"wd":160,
 			"visible":1,
 			"plx_x":0.5,
 			"name":"a.bd",
 			"spriteList":[{
-				"x":103.501916,
-				"y":151.813538,
+				"x":116.416347,
+				"y":190,
 				"spi":"sCloudbu",
 				"name":"1910CC"
 			},{
-				"x":250.574713,
-				"y":164.398467,
+				"x":248.122605,
+				"y":192,
 				"spi":"sCloudbu",
 				"name":"1910CD"
 			},{
-				"x":185.64751,
-				"y":133.729246,
+				"x":180.416347,
+				"y":177,
 				"spi":"sCloudbu",
 				"name":"1910CE"
 			}]
@@ -49,13 +71,55 @@
 			"name":"a.bg",
 			"spriteList":[{
 				"x":237,
-				"col":"1EFF1E",
-				"y_sc":0.572158,
-				"x_sc":5.182631,
+				"col":"4DDB00",
+				"y_sc":2,
+				"x_sc":5,
 				"isobj":"oFloor",
 				"y":227,
 				"spi":"sFloor",
 				"name":"1910CA"
+			},{
+				"x":267,
+				"y":201,
+				"spi":"sTree13",
+				"name":"1910D0"
+			},{
+				"x":340,
+				"y":201,
+				"spi":"sTree13",
+				"name":"1910D1"
+			},{
+				"x":525,
+				"col":"4DDB00",
+				"y_sc":2,
+				"x_sc":5,
+				"isobj":"oFloor",
+				"y":226,
+				"spi":"sFloor",
+				"name":"1910D7"
+			},{
+				"x":397,
+				"col":"4DDB00",
+				"y_sc":2,
+				"x_sc":2,
+				"isobj":"oFloor",
+				"y":228,
+				"spi":"sFloor",
+				"name":"1910D8"
+			},{
+				"x":461,
+				"col":"4DDB00",
+				"y_sc":2,
+				"x_sc":2,
+				"isobj":"oFloor",
+				"y":227,
+				"spi":"sFloor",
+				"name":"1910DD"
+			},{
+				"x":481,
+				"y":202,
+				"spi":"sTree13",
+				"name":"1910E3"
 			}]
 		},
 		{
@@ -69,11 +133,17 @@
 				  "mainchar": 1,
 				  "skin": "guy"
 				} «,
-				"x":314,
+				"x":418,
 				"isobj":"oGuyPlacer",
-				"y":218,
+				"y":216,
 				"spi":"_guy_placer",
 				"name":"1910CB"
+			},{
+				"x":518,
+				"isobj":"oDoggie",
+				"y":226,
+				"spi":"sDoggie_stand",
+				"name":"1910D9"
 			}]
 		},
 		{
@@ -81,10 +151,23 @@
 			"wd":160,
 			"visible":1,
 			"name":"a.fg",
-			"spriteList":[]
+			"spriteList":[{
+				"x":296,
+				"y":207,
+				"spi":"sBush11",
+				"name":"1910E1"
+			},{
+				"x":467,
+				"y":207,
+				"spi":"sBush11",
+				"name":"1910E2"
+			}]
 		}
 	],
-	"last_ob_flt":"guy",
-	"last_sp_flt":"cloud",
-	"camx":74.176245
+	"last_ob_flt":"",
+	"last_sp_flt":"bush",
+	"room_init":»{
+	"shaders": [{"id":"tint 1","type":"tint","on":false,"params":{"keep_colors":true,"bands":true,"shadow_color":"#510094","shadow_gain":0.29,"shadow_amount":100,"mid_color":"#8b7bf4","mid_gain":0.92,"mid_amount":100,"high_color":"#f3f7d9","high_gain":0.9,"high_amount":100,"mid_pos":61}},{"id":"slats 1","type":"slats","params":{"thickness":66,"cutoff":2}},{"id":"crt 1","type":"crt","params":{"ratio":0,"depth":56,"ratio_x":6,"depth_x":54,"bleed":28,"bleed_light":125,"bleed_dark":73,"streak_brightness":14,"phosphor_low":19,"phosphor_boost":40}}]
+	}«,
+	"camx":272.163473
 }

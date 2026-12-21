@@ -82,6 +82,19 @@ const CRT_PHOSPHOR_GPP = 1;
 const CRT_PHOSPHOR_LOW = 30;
 const CRT_PHOSPHOR_BOOST = 100;
 
+// Slats scanline defaults: the lit share of each pixel's height, out of a hundred, the same
+// as the old screen thickness; the gap color; and the color distance, out of a hundred of the
+// distance from black to white, above which two neighboring pixels count as different.
+const SLATS_THICKNESS = 50;
+const SLATS_GAP_COLOR = "#000000";
+const SLATS_CUTOFF = 50;
+// The shape of the end curve, out of a hundred: 0 is a diamond and 100 is a circle.
+const SLATS_ARC = 100;
+// How many screen pixels sideways the slats look looks for a change of color.
+const SLATS_SEARCH_MAX = 128;
+// The color distance from black to white, the largest distance between two colors.
+const SLATS_DISTANCE_MAX = Math.sqrt(3);
+
 const PRESENT_VERTEX_SHADER = [
 	"#version 300 es",
 	"void main() {",
@@ -433,6 +446,91 @@ const CRT_FRAGMENT_SHADER = [
 	"}"
 ].join("\n");
 
+// The slats look, run at the whole multiple the room was drawn at, with the other shaders and
+// before the last pass shrinks the picture onto the page. Each view pixel row has one crisp lit band across its middle, the same placement as the
+// old screen lines, and the band runs on across neighboring pixels with no gap between columns.
+// Everything above and below the band is the gap color. Along each row, a screen pixel is compared
+// with the screen pixels to its left and right, out to half a view pixel away, by the distance between
+// their colors in red, green and blue. Where that distance is over the cutoff, the scanline ends
+// on both sides of that change with a curve whose center sits half a view pixel from the change and
+// whose radius is half the band height, so the sideways gap between facing ends matches the gap
+// between rows. Arc sets the exponent of the curve, from 1 at 0, which is a diamond with straight
+// slanted sides, to 2 at 100, which is a circle.
+// Screen pixel coordinates are used to find the scanline height and the
+// neighbors for the side rounding, and the rounded end itself is worked out at the subpixel
+// position, so it follows the change wherever it falls, including partway through a view pixel.
+const SLATS_FRAGMENT_SHADER = [
+	"#version 300 es",
+	"precision highp float;",
+	"uniform sampler2D uScene;",
+	"uniform float uWidth;",
+	"uniform float uHeight;",
+	"uniform float uViewW;",
+	"uniform float uViewH;",
+	"uniform float uThickness;",
+	"uniform vec3 uGapColor;",
+	"uniform float uCutoff;",
+	"uniform float uArc;",
+	"uniform float uMix;",
+	"out vec4 outColor;",
+	"const int searchMax = " + SLATS_SEARCH_MAX + ";",
+	// the distance between two colors in red, green and blue
+	"float colorDistance(vec3 a, vec3 b) {",
+	"	vec3 d = a - b;",
+	"	return sqrt(dot(d, d));",
+	"}",
+	// whether a point a distance from a change of color, and a distance up or down from the middle
+	// of the band, falls outside the curve of the rounded end
+	"bool outsideEnd(float b, float dy, float h) {",
+	"	if (b >= 0.5) return false;",
+	"	if (h <= 0.0) return true;",
+	"	float off = 0.5 - b;",
+	"	float n = 1.0 + uArc;",
+	"	return pow(off / h, n) + pow(abs(dy) / h, n) > 1.0;",
+	"}",
+	"void main() {",
+	"	vec4 c = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);",
+	"	ivec2 size = textureSize(uScene, 0);",
+	"	int px = int(floor(gl_FragCoord.x));",
+	"	int py = int(floor(gl_FragCoord.y));",
+	// screen pixels across and down one view pixel
+	"	float perX = uWidth / uViewW;",
+	"	float perY = uHeight / uViewH;",
+	// rows counted from the top, in view pixels
+	"	float gy = (uHeight - gl_FragCoord.y) / perY;",
+	// place inside the view pixel row, measured from its middle
+	"	float dy = gy - floor(gy) - 0.5;",
+	"	float h = uThickness * 0.5;",
+	"	bool gap = abs(dy) > h;",
+	"	float reach = perX * 0.5 + 1.0;",
+	"	if (!gap) {",
+	// the nearest change of color to the left, and how far it is from here in view pixels
+	"	for (int k = 1; k <= searchMax; k++) {",
+	"		if (float(k) > reach || px - k < 0) break;",
+	"		vec3 other = texelFetch(uScene, ivec2(px - k, py), 0).rgb;",
+	"		if (colorDistance(other, c.rgb) > uCutoff) {",
+	"			float b = (gl_FragCoord.x - float(px - k + 1)) / perX;",
+	"			if (outsideEnd(b, dy, h)) gap = true;",
+	"			break;",
+	"		}",
+	"	}",
+	// the nearest change of color to the right
+	"	for (int k = 1; k <= searchMax; k++) {",
+	"		if (float(k) > reach || px + k >= size.x) break;",
+	"		vec3 other = texelFetch(uScene, ivec2(px + k, py), 0).rgb;",
+	"		if (colorDistance(other, c.rgb) > uCutoff) {",
+	"			float b = (float(px + k) - gl_FragCoord.x) / perX;",
+	"			if (outsideEnd(b, dy, h)) gap = true;",
+	"			break;",
+	"		}",
+	"	}",
+	"	}",
+	"	vec3 lit = gap ? uGapColor : c.rgb;",
+	// the see through amount comes along, so what is drawn over the room can be laid on top
+	"	outColor = vec4(mix(c.rgb, lit, uMix), c.a);",
+	"}"
+].join("\n");
+
 // The last pass: one triangle over the whole page shrinks a picture at the whole multiple down
 // onto the page, at the page's real screen pixels, reading it smoothly between its pixels.
 const BLIT_FRAGMENT_SHADER = [
@@ -700,6 +798,35 @@ registerShaderType({
 		gl.uniform1f(at.uGpp, p.phosphor_gpp);
 		gl.uniform1f(at.uPhosphorLow, p.phosphor_low / 100);
 		gl.uniform1f(at.uBoost, p.phosphor_boost / 100);
+	}
+});
+
+registerShaderType({
+	type: "slats",
+	label: "slats",
+	fragment: SLATS_FRAGMENT_SHADER,
+	uniforms: ["uThickness", "uGapColor", "uCutoff", "uArc", "uViewW", "uViewH"],
+	defaults: {
+		thickness: SLATS_THICKNESS,
+		gap_color: SLATS_GAP_COLOR,
+		cutoff: SLATS_CUTOFF,
+		arc: SLATS_ARC
+	},
+	rows: [
+		{ key: "thickness", label: "thickness", kind: "slider", min: 0, max: 100, step: 1 },
+		{ key: "gap_color", label: "gap color", kind: "color" },
+		{ key: "cutoff", label: "cutoff", kind: "slider", min: 0, max: 100, step: 1 },
+		{ key: "arc", label: "arc", kind: "slider", min: 0, max: 100, step: 1 }
+	],
+	bind(gl, at, entry, draw) {
+		const p = entry.params;
+		gl.uniform1f(at.uThickness, p.thickness / 100);
+		const gap = draw.colorOf(p.gap_color);
+		gl.uniform3f(at.uGapColor, gap[0] / 255, gap[1] / 255, gap[2] / 255);
+		gl.uniform1f(at.uCutoff, p.cutoff / 100 * SLATS_DISTANCE_MAX);
+		gl.uniform1f(at.uArc, p.arc / 100);
+		gl.uniform1f(at.uViewW, draw.viewW());
+		gl.uniform1f(at.uViewH, draw.viewH());
 	}
 });
 
