@@ -1504,11 +1504,10 @@ class World {
 			this.gotoRoomGo(g[0], g[1], g[2], g[3], g[4]);
 		}
 
-		this.frames++;
-
 		Debug.lines.length = 0;
 
 		if (!this.simPaused) {
+			this.frames++;
 			this.updateSpotlight();
 			// a screen over play goes first, so everyone this update sees what it changed
 			Screens.update();

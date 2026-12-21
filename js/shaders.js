@@ -95,6 +95,14 @@ const SLATS_SEARCH_MAX = 128;
 // The color distance from black to white, the largest distance between two colors.
 const SLATS_DISTANCE_MAX = Math.sqrt(3);
 
+// Static noise defaults: extra gray bands from 0 (pure black and white) to 100 (full grayscale),
+// how many times per second the pattern changes, and each noise square width in view pixels.
+const STATIC_SHADES = 0;
+const STATIC_SPEED = 30;
+const STATIC_SIZE = 1;
+// The tick wraps well inside whole floating point numbers so the noise seed never loses precision.
+const STATIC_TICK_WRAP = 1000000;
+
 const PRESENT_VERTEX_SHADER = [
 	"#version 300 es",
 	"void main() {",
@@ -531,6 +539,45 @@ const SLATS_FRAGMENT_SHADER = [
 	"}"
 ].join("\n");
 
+// The static look, run at the whole multiple the room was drawn at. Each square of view pixels
+// gets a random shade of gray that changes at the chosen rate per second. Shades at 0 gives pure
+// black and white, each step above 0 adds another band, and 100 gives the full gray range.
+const STATIC_FRAGMENT_SHADER = [
+	"#version 300 es",
+	"precision highp float;",
+	"uniform sampler2D uScene;",
+	"uniform float uWidth;",
+	"uniform float uHeight;",
+	"uniform float uViewW;",
+	"uniform float uViewH;",
+	"uniform float uShades;",
+	"uniform float uSize;",
+	"uniform float uTick;",
+	"uniform float uMix;",
+	"out vec4 outColor;",
+	// an integer hash so every cell and tick is evenly spread without floating point striping
+	"float hashCell(uvec3 p) {",
+	"	uint h = p.x * 374761393u + p.y * 668265263u + p.z * 2147483647u;",
+	"	h = (h ^ (h >> 13u)) * 1274126177u;",
+	"	h = h ^ (h >> 16u);",
+	"	return float(h) / 4294967295.0;",
+	"}",
+	"void main() {",
+	"	vec4 c = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);",
+	"	float perX = uWidth / uViewW;",
+	"	float perY = uHeight / uViewH;",
+	"	uint cx = uint(floor(gl_FragCoord.x / (perX * uSize)));",
+	"	uint cy = uint(floor((uHeight - gl_FragCoord.y) / (perY * uSize)));",
+	"	float v = hashCell(uvec3(cx, cy, uint(uTick)));",
+	"	if (uShades < 100.0) {",
+	"		float levels = 2.0 + uShades;",
+	"		v = min(floor(v * levels), levels - 1.0) / (levels - 1.0);",
+	"	}",
+	// the see through amount comes along, so what is drawn over the room can be laid on top
+	"	outColor = vec4(mix(c.rgb, vec3(v), uMix), c.a);",
+	"}"
+].join("\n");
+
 // The last pass: one triangle over the whole page shrinks a picture at the whole multiple down
 // onto the page, at the page's real screen pixels, reading it smoothly between its pixels.
 const BLIT_FRAGMENT_SHADER = [
@@ -728,8 +775,7 @@ registerShaderType({
 		gl.uniform1f(at.uWavySize, p.size);
 		gl.uniform1f(at.uWavyLength, p.length);
 		gl.uniform1f(at.uWavySpeed, p.speed);
-		const now = (typeof performance !== "undefined") ? performance.now() : Date.now();
-		gl.uniform1f(at.uWavyTime, now / 1000);
+		gl.uniform1f(at.uWavyTime, game.frames / GAME_FPS);
 		// the whole pixel vertical position the room layers are drawn from
 		gl.uniform1f(at.uWavyCameraY, game.cam.scroy);
 	}
@@ -825,6 +871,31 @@ registerShaderType({
 		gl.uniform3f(at.uGapColor, gap[0] / 255, gap[1] / 255, gap[2] / 255);
 		gl.uniform1f(at.uCutoff, p.cutoff / 100 * SLATS_DISTANCE_MAX);
 		gl.uniform1f(at.uArc, p.arc / 100);
+		gl.uniform1f(at.uViewW, draw.viewW());
+		gl.uniform1f(at.uViewH, draw.viewH());
+	}
+});
+
+registerShaderType({
+	type: "static",
+	label: "static",
+	fragment: STATIC_FRAGMENT_SHADER,
+	uniforms: ["uShades", "uSize", "uTick", "uViewW", "uViewH"],
+	defaults: {
+		shades: STATIC_SHADES,
+		speed: STATIC_SPEED,
+		size: STATIC_SIZE
+	},
+	rows: [
+		{ key: "shades", label: "shades", kind: "slider", min: 0, max: 100, step: 1 },
+		{ key: "speed", label: "speed", kind: "slider", min: 1, max: 60, step: 1 },
+		{ key: "size", label: "size", kind: "slider", min: 1, max: 8, step: 1 }
+	],
+	bind(gl, at, entry, draw) {
+		const p = entry.params;
+		gl.uniform1f(at.uShades, p.shades);
+		gl.uniform1f(at.uSize, p.size);
+		gl.uniform1f(at.uTick, Math.floor(game.frames * p.speed / GAME_FPS) % STATIC_TICK_WRAP);
 		gl.uniform1f(at.uViewW, draw.viewW());
 		gl.uniform1f(at.uViewH, draw.viewH());
 	}
