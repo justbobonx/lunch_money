@@ -62,6 +62,7 @@ const SMOOTH_TOLERANCE = 0;
 const WAVY_SIZE = 1;
 const WAVY_LENGTH = 16;
 const WAVY_SPEED = 0.5;
+const WAVY_FOLLOW_CAM = false;
 
 // Old screen scanline, dot, bleed, streak and phosphor defaults.
 const CRT_SCAN_RATIO = 50;
@@ -100,6 +101,7 @@ const SLATS_DISTANCE_MAX = Math.sqrt(3);
 const STATIC_SHADES = 0;
 const STATIC_SPEED = 30;
 const STATIC_SIZE = 1;
+const STATIC_FOLLOW_CAM = false;
 // The tick wraps well inside whole floating point numbers so the noise seed never loses precision.
 const STATIC_TICK_WRAP = 1000000;
 
@@ -553,6 +555,8 @@ const STATIC_FRAGMENT_SHADER = [
 	"uniform float uShades;",
 	"uniform float uSize;",
 	"uniform float uTick;",
+	"uniform float uCamX;",
+	"uniform float uCamY;",
 	"uniform float uMix;",
 	"out vec4 outColor;",
 	// an integer hash so every cell and tick is evenly spread without floating point striping
@@ -566,8 +570,8 @@ const STATIC_FRAGMENT_SHADER = [
 	"	vec4 c = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);",
 	"	float perX = uWidth / uViewW;",
 	"	float perY = uHeight / uViewH;",
-	"	uint cx = uint(floor(gl_FragCoord.x / (perX * uSize)));",
-	"	uint cy = uint(floor((uHeight - gl_FragCoord.y) / (perY * uSize)));",
+	"	uint cx = uint(int(floor((gl_FragCoord.x / perX + uCamX) / uSize)));",
+	"	uint cy = uint(int(floor(((uHeight - gl_FragCoord.y) / perY + uCamY) / uSize)));",
 	"	float v = hashCell(uvec3(cx, cy, uint(uTick)));",
 	"	if (uShades < 100.0) {",
 	"		float levels = 2.0 + uShades;",
@@ -763,12 +767,14 @@ registerShaderType({
 	defaults: {
 		size: WAVY_SIZE,
 		length: WAVY_LENGTH,
-		speed: WAVY_SPEED
+		speed: WAVY_SPEED,
+		follow_cam: WAVY_FOLLOW_CAM
 	},
 	rows: [
 		{ key: "size", label: "wave size", kind: "slider", min: 0, max: 8, step: 0.1 },
 		{ key: "length", label: "wave length", kind: "slider", min: 1, max: 64, step: 1 },
-		{ key: "speed", label: "wave speed", kind: "slider", min: 0, max: 4, step: 0.05 }
+		{ key: "speed", label: "wave speed", kind: "slider", min: 0, max: 4, step: 0.05 },
+		{ key: "follow_cam", label: "follow cam", kind: "tick" }
 	],
 	bind(gl, at, entry) {
 		const p = entry.params;
@@ -776,8 +782,8 @@ registerShaderType({
 		gl.uniform1f(at.uWavyLength, p.length);
 		gl.uniform1f(at.uWavySpeed, p.speed);
 		gl.uniform1f(at.uWavyTime, game.frames / GAME_FPS);
-		// the whole pixel vertical position the room layers are drawn from
-		gl.uniform1f(at.uWavyCameraY, game.cam.scroy);
+		// the whole pixel vertical position the room layers are drawn from, when following the camera
+		gl.uniform1f(at.uWavyCameraY, p.follow_cam ? game.cam.scroy : 0);
 	}
 });
 
@@ -880,22 +886,26 @@ registerShaderType({
 	type: "static",
 	label: "static",
 	fragment: STATIC_FRAGMENT_SHADER,
-	uniforms: ["uShades", "uSize", "uTick", "uViewW", "uViewH"],
+	uniforms: ["uShades", "uSize", "uTick", "uCamX", "uCamY", "uViewW", "uViewH"],
 	defaults: {
 		shades: STATIC_SHADES,
 		speed: STATIC_SPEED,
-		size: STATIC_SIZE
+		size: STATIC_SIZE,
+		follow_cam: STATIC_FOLLOW_CAM
 	},
 	rows: [
 		{ key: "shades", label: "shades", kind: "slider", min: 0, max: 100, step: 1 },
 		{ key: "speed", label: "speed", kind: "slider", min: 1, max: 60, step: 1 },
-		{ key: "size", label: "size", kind: "slider", min: 1, max: 8, step: 1 }
+		{ key: "size", label: "size", kind: "slider", min: 1, max: 8, step: 1 },
+		{ key: "follow_cam", label: "follow cam", kind: "tick" }
 	],
 	bind(gl, at, entry, draw) {
 		const p = entry.params;
 		gl.uniform1f(at.uShades, p.shades);
 		gl.uniform1f(at.uSize, p.size);
 		gl.uniform1f(at.uTick, Math.floor(game.frames * p.speed / GAME_FPS) % STATIC_TICK_WRAP);
+		gl.uniform1f(at.uCamX, p.follow_cam ? game.cam.scrox : 0);
+		gl.uniform1f(at.uCamY, p.follow_cam ? game.cam.scroy : 0);
 		gl.uniform1f(at.uViewW, draw.viewW());
 		gl.uniform1f(at.uViewH, draw.viewH());
 	}
