@@ -86,7 +86,7 @@ const ED_HUD_TOP_H = 10;
 const ED_HUD_BOTTOM_H = 30;
 // the grid tag at the top right, and under it the mark shown while the view follows the mouse
 // from area to area
-const ED_HUD_TAG_DX = 20;
+const ED_HUD_TAG_RIGHT = 4;
 const ED_HUD_FOLLOW_TEXT = "AGV";
 const ED_HUD_FOLLOW_Y = 9;
 // sublayers that focusing on an area leaves hidden
@@ -872,8 +872,12 @@ const EdGui = {
 			Draw.rectangle(0, gh - ED_HUD_BOTTOM_H, gw, gh, false);
 		}
 		Draw.guiText(ED_HUD_X, ED_HUD_Y, txt, ED_HUD_COLOR, ED_HUD_ALPHA, ED_GUI_FONT);
-		if (room.grid_lock) Draw.guiText(gw - ED_HUD_TAG_DX, ED_HUD_Y, "GR" + room.grid_size, ED_HUD_COLOR, ED_HUD_ALPHA, ED_GUI_FONT);
-		if (ed.followArea) Draw.guiText(gw - ED_HUD_TAG_DX, ED_HUD_FOLLOW_Y, ED_HUD_FOLLOW_TEXT, ED_HUD_COLOR, ED_HUD_ALPHA, ED_GUI_FONT);
+		Draw.font = ED_GUI_FONT;
+		if (room.grid_lock) {
+			const grTxt = "GR" + room.grid_size;
+			Draw.guiText(gw - Draw.stringWidth(grTxt) - ED_HUD_TAG_RIGHT, ED_HUD_Y, grTxt, ED_HUD_COLOR, ED_HUD_ALPHA, ED_GUI_FONT);
+		}
+		if (ed.followArea) Draw.guiText(gw - Draw.stringWidth(ED_HUD_FOLLOW_TEXT) - ED_HUD_TAG_RIGHT, ED_HUD_FOLLOW_Y, ED_HUD_FOLLOW_TEXT, ED_HUD_COLOR, ED_HUD_ALPHA, ED_GUI_FONT);
 
 		if (!ed.showAsPlayer) {
 			EdPicker.draw(gw, gh);

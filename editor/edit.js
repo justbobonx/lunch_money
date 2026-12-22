@@ -17,6 +17,18 @@ const ED_HEIGHT_BLOCK = "{\n\t\"ht\":%\n}";
 
 // two presses this close are a double press, in ms
 const ED_EDIT_DOUBLE_MS = 300;
+
+// the greatest whole number that divides both, for the steps a uniform resize can take
+function edGcd(a, b) {
+	a = Math.abs(Math.round(a));
+	b = Math.abs(Math.round(b));
+	while (b !== 0) {
+		const t = a % b;
+		a = b;
+		b = t;
+	}
+	return a;
+}
 // the selection's box, the box being dragged out, and the corner grabbers, as the original drew them
 const ED_SEL_BOX_COLOR = "#ffffff";
 const ED_SEL_BOX_ALPHA = 0.2;
@@ -86,6 +98,10 @@ const EdEdit = {
 	copyPrimed: false,
 	resizing: false,
 	resizePrimed: false,
+	// the box and each selected entry as they were when a resize started, so every move of the
+	// resize works out from the start instead of piling onto the last move
+	resizeBox: null,
+	resizeFrom: null,
 	rotating: false,
 	rotateStAng: 0,
 	grab: null,
@@ -262,6 +278,16 @@ const EdEdit = {
 			}
 		}
 		EdRoom.refresh(rec);
+	},
+
+	// Where a coordinate lands when placing, pasting, moving, resizing or putting a path point:
+	// alt leaves it exact, grid lock puts it on the nearest grid line at or below it, so every cell
+	// is the same width on both sides of zero, and otherwise it goes to the nearest whole pixel.
+	snap(v) {
+		const room = Editor.room;
+		if (Editor.inp.alt) return v;
+		if (room.grid_lock) return Math.floor(v / room.grid_size) * room.grid_size;
+		return Math.round(v);
 	},
 
 	// Adds an entry to the selection as the original did: its offsets from the mouse kept for moving,
@@ -546,17 +572,39 @@ const EdEdit = {
 		const moving = this.clip.cut && !this.clip.pasted;
 		const chain = this.chain();
 		this.clip.pasted = true;
+		// The move is worked out on the layer the first entry lands on, from that entry's own spot,
+		// so the layer's parallax never leaks into the spots: the first entry lands snapped, and every
+		// other moves as far, keeping the spacing. Without alt every spot then rounds to a whole pixel,
+		// clearing any old fraction. A paste in place moves nothing and leaves the spots as they were.
+		const moved = xo !== 0 || yo !== 0;
+		let sx = 0;
+		let sy = 0;
+		if (moved) {
+			const first = this.clip.items[0];
+			const flyr = keepLayer && room.layers.includes(first.lyr) ? first.lyr : cur;
+			const fk = flyr.lens.s / EdView.z;
+			const fx = first.map.x;
+			const fy = first.map.y;
+			sx = this.snap(fx + xo / fk) - fx;
+			sy = this.snap(fy + yo / fk) - fy;
+		}
 		for (const item of this.clip.items) {
 			const lyr = keepLayer && room.layers.includes(item.lyr) ? item.lyr : cur;
 			this.keep(lyr, ["lsprites"]);
 			const rec = EdRoom.record(item.map, lyr);
 			rec.name = this.unique(rec.name, taken);
 			taken.add(rec.name);
-			const k = lyr.lens.s / EdView.z;
 			const wasx = rec.x;
 			const wasy = rec.y;
-			rec.x += xo / k;
-			rec.y += yo / k;
+			if (moved) {
+				// with alt the snap above leaves the move exact
+				rec.x += sx;
+				rec.y += sy;
+				if (!ed.inp.alt) {
+					rec.x = Math.round(rec.x - rec.exoffx) + rec.exoffx;
+					rec.y = Math.round(rec.y - rec.exoffy) + rec.exoffy;
+				}
+			}
 			// its paths come along, moved as far as it went, into whatever room
 			const dx = rec.x - wasx;
 			const dy = rec.y - wasy;
@@ -787,11 +835,9 @@ const EdEdit = {
 		if (inp.ctrl && hit("KeyV") && this.clip !== null) {
 			// a cut with nothing selected pastes back where it was in its own room, otherwise at the mouse
 			const pastelast = this.selects.length === 0 && this.clip.cut && this.clip.room === room && !inp.down.left;
-			const g = room.grid_lock && !inp.alt ? room.grid_size : 0;
-			const gx = g ? ed.mouse.wx - Math.sign(ed.mouse.wx) * (Math.abs(ed.mouse.wx) % g) : ed.mouse.wx;
-			const gy = g ? ed.mouse.wy - Math.sign(ed.mouse.wy) * (Math.abs(ed.mouse.wy) % g) : ed.mouse.wy;
+			// the offset stays in view space and unsnapped; pasting snaps it on the layer instead
 			this.push();
-			this.paste(pastelast ? 0 : gx - this.clip.x, pastelast ? 0 : gy - this.clip.y, false);
+			this.paste(pastelast ? 0 : ed.mouse.wx - this.clip.x, pastelast ? 0 : ed.mouse.wy - this.clip.y, false);
 		}
 		if (inp.ctrl && !inp.shift && hit("KeyH")) {
 			for (const rec of this.selects) rec.hidden = 1;
@@ -894,8 +940,7 @@ const EdEdit = {
 		const mouse = ed.mouse;
 		const held = (code) => inp.keysDown.has(code);
 		const hit = (code) => inp.keysPressed.has(code);
-		const g = room.grid_lock && !inp.alt ? room.grid_size : 0;
-		const snap = (v) => (g ? v - Math.sign(v) * (Math.abs(v) % g) : v);
+		const snap = (v) => this.snap(v);
 		const now = currentTime();
 		if (inp.pressed.left || inp.pressed.right || inp.pressed.middle) {
 			this.dbl = now - this.lastPress < ED_EDIT_DOUBLE_MS;
@@ -1003,7 +1048,7 @@ const EdEdit = {
 			if (this.grab !== null) {
 				this.resizing = true;
 				this.resizePrimed = true;
-				this.rotating = inp.alt;
+				this.rotating = held("KeyR");
 				const s0 = this.selects[0];
 				const p = EdView.toView(s0.mylayer, s0.x - s0.exoffx + s0.loopdx, s0.y - s0.exoffy + s0.loopdy);
 				this.rotateStAng = (s0.ang - Math.round(pointDirection(p.x, p.y, mouse.wx, mouse.wy)) + 720) % 360;
@@ -1030,7 +1075,7 @@ const EdEdit = {
 					this.pathDrag = { rec: rec, name: hp.name, i: hp.i, mox: ml.x - a[hp.i * 2], moy: ml.y - a[hp.i * 2 + 1], primed: true };
 				}
 			} else if (held("KeyP")) {
-				// P adds a point at the mouse, on the grid, to the one selected entry's current path,
+				// P adds a point at the mouse, snapped, to the one selected entry's current path,
 				// starting a path when it has none; with shift it starts a new path first
 				if (this.selects.length !== 1) {
 					ed.debugtxt = " a P click needs exactly one entry selected";
@@ -1160,8 +1205,8 @@ const EdEdit = {
 			for (const rec of this.selects.slice()) this.select(rec, false);
 		}
 
-		// Moving, copying first with control. Shift keeps to the axis moved along most, the grid
-		// snaps each picture, and holding O moves the footprint instead, the picture staying put.
+		// Moving, copying first with control. Shift keeps to the axis moved along most, snapping
+		// puts each picture on whole pixels or the grid, and holding O moves the footprint instead, the picture staying put.
 		if (this.moving && inp.down.left && mmoved) {
 			if (this.movePrimed) {
 				this.movePrimed = false;
@@ -1187,11 +1232,13 @@ const EdEdit = {
 					this.keep(rec, ["objinit", "initFresh"]);
 					this.setHeight(rec, Math.max(0, rec.grabht + Math.round(rec.graby - ml.y)));
 				} else if (held("KeyO")) {
-					rec.exoffx = ml.x - rec.ofx;
-					rec.exoffy = ml.y - rec.ofy;
+					// the offset lands on whole pixels, whatever the grid, unless alt leaves it exact
+					rec.exoffx = inp.alt ? ml.x - rec.ofx : Math.round(ml.x - rec.ofx);
+					rec.exoffy = inp.alt ? ml.y - rec.ofy : Math.round(ml.y - rec.ofy);
 					rec.x = px + rec.exoffx;
 					rec.y = py + rec.exoffy;
 				} else {
+					// the spot is snapped on the layer itself, so the layer's parallax never leaks into it
 					rec.x = snap(movex ? ml.x - rec.mox : px) + rec.exoffx;
 					rec.y = snap(movey ? ml.y - rec.moy : py) + rec.exoffy;
 				}
@@ -1199,7 +1246,7 @@ const EdEdit = {
 			}
 		}
 
-		// Dragging a path point, on the grid, as one undo step. The entry's paths stay put when the
+		// Dragging a path point, snapped, as one undo step. The entry's paths stay put when the
 		// entry itself moves, as in the original.
 		if (this.pathDrag !== null && inp.down.left && mmoved) {
 			const pd = this.pathDrag;
@@ -1215,8 +1262,8 @@ const EdEdit = {
 			});
 		}
 
-		// Resizing by a grabber, or turning with alt. The box's grabbed corner follows the mouse,
-		// snapped to the grid, or the arrows nudge it; every entry scales from the box's far corner,
+		// Resizing by a grabber, or turning with R held. The box's grabbed corner follows the mouse,
+		// snapped to whole pixels or the grid, or the arrows nudge it; every entry scales from the box's far corner,
 		// tiled ones counting their tiles instead. Control keeps the shape. Turning points each
 		// entry at the mouse, keeping the angle it had when grabbed.
 		const arrows = hit("ArrowLeft") || hit("ArrowRight") || hit("ArrowUp") || hit("ArrowDown");
@@ -1225,11 +1272,19 @@ const EdEdit = {
 				this.resizePrimed = false;
 				this.grabX = this.grab.xo < 0 ? this.box.x1 : this.box.x2;
 				this.grabY = this.grab.yo < 0 ? this.box.y1 : this.box.y2;
+				this.resizeBox = { x1: this.box.x1, y1: this.box.y1, x2: this.box.x2, y2: this.box.y2 };
+				this.resizeFrom = this.selects.map((rec) => ({
+					rec: rec, x: rec.x, y: rec.y, x_sc: rec.x_sc, y_sc: rec.y_sc,
+					exoffx: rec.exoffx, exoffy: rec.exoffy, loopdx: rec.loopdx, loopdy: rec.loopdy
+				}));
 				this.push(this.selects, ["x", "y", "x_sc", "y_sc", "ang"]);
 			}
 			if (!this.rotating) {
+				// Everything works out from the box and entries as they were when the resize started,
+				// so snapping the result never piles up or gets stuck from one move to the next. The
+				// arrows nudge the box itself, so they carry on from the box as it is.
 				const b = this.box;
-				const o = { x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2 };
+				const o = this.resizeBox;
 				const mxd = Math.abs(mouse.wx - this.downX);
 				const myd = Math.abs(mouse.wy - this.downY);
 				const mxk = inp.shift && myd > mxd;
@@ -1267,19 +1322,36 @@ const EdEdit = {
 					wsc = Math.sign(wsc) * Math.abs(wsc + hsc) / 2;
 					hsc = wsc;
 				}
-				for (const rec of this.selects) {
+				for (const st of this.resizeFrom) {
+					const rec = st.rec;
 					const lyr = rec.mylayer;
 					const k = lyr.lens.s / EdView.z;
 					const sr = Sprites.get(rec.spi);
-					const p = EdView.toView(lyr, rec.x - rec.exoffx + rec.loopdx, rec.y - rec.exoffy + rec.loopdy);
+					const p = EdView.toView(lyr, st.x - st.exoffx + st.loopdx, st.y - st.exoffy + st.loopdy);
 					const q = EdView.toLayer(lyr, b.x1 + (p.x - o.x1) * wsc, b.y1 + (p.y - o.y1) * hsc);
-					rec.x = q.x - rec.loopdx + rec.exoffx;
-					rec.y = q.y - rec.loopdy + rec.exoffy;
-					// tiled sides count whole tiles across the box, the others stretch
-					if (rec.tiledx) rec.x_sc = (Math.sign(rec.x_sc) || 1) * Math.max(1, Math.round(Math.abs(nw) / (sr.w * k)));
-					else rec.x_sc *= wsc;
-					if (rec.tiledy) rec.y_sc = (Math.sign(rec.y_sc) || 1) * Math.max(1, Math.round(Math.abs(nh) / (sr.h * k)));
-					else rec.y_sc *= hsc;
+					// spots land on whole pixels or the grid, unless alt leaves them exact
+					rec.x = (inp.alt ? q.x - st.loopdx : snap(q.x - st.loopdx)) + st.exoffx;
+					rec.y = (inp.alt ? q.y - st.loopdy : snap(q.y - st.loopdy)) + st.exoffy;
+					const txs = st.x_sc * wsc;
+					const tys = st.y_sc * hsc;
+					// tiled sides count whole tiles across the box, the others stretch; unless alt
+					// leaves it exact, a stretched side takes a scale whose drawn size is whole pixels,
+					// and with control both sides take one scale that keeps the shape and draws both
+					// sizes in whole pixels, stepping by one over what divides both starting sizes
+					const uniform = inp.ctrl && !inp.alt && !rec.tiledx && !rec.tiledy;
+					if (uniform) {
+						const g = Math.max(1, edGcd(Math.abs(st.x_sc) * sr.w, Math.abs(st.y_sc) * sr.h));
+						const step = Math.max(1, Math.round(Math.abs(wsc) * g)) / g;
+						rec.x_sc = (Math.sign(txs) || 1) * Math.abs(st.x_sc) * step;
+						rec.y_sc = (Math.sign(tys) || 1) * Math.abs(st.y_sc) * step;
+					} else {
+						if (rec.tiledx) rec.x_sc = (Math.sign(st.x_sc) || 1) * Math.max(1, Math.round(Math.abs(nw) / (sr.w * k)));
+						else if (inp.alt) rec.x_sc = txs;
+						else rec.x_sc = (Math.sign(txs) || 1) * Math.max(1, Math.round(Math.abs(txs) * sr.w)) / sr.w;
+						if (rec.tiledy) rec.y_sc = (Math.sign(st.y_sc) || 1) * Math.max(1, Math.round(Math.abs(nh) / (sr.h * k)));
+						else if (inp.alt) rec.y_sc = tys;
+						else rec.y_sc = (Math.sign(tys) || 1) * Math.max(1, Math.round(Math.abs(tys) * sr.h)) / sr.h;
+					}
 					EdRoom.refresh(rec);
 				}
 			} else {
@@ -1322,17 +1394,19 @@ const EdEdit = {
 		if (sel.length > 0 && hit("NumpadSubtract")) {
 			this.push(sel, ["x", "y", "x_sc", "y_sc"]);
 			for (const rec of sel) {
-				const p = EdView.toView(rec.mylayer, rec.x - rec.exoffx + rec.loopdx, rec.y - rec.exoffy + rec.loopdy);
-				if (inp.shift) {
-					rec.y_sc *= -1;
-					if (inp.alt) p.y = this.box.y2 - (p.y - this.box.y1);
-				} else {
-					rec.x_sc *= -1;
-					if (inp.alt) p.x = this.box.x2 - (p.x - this.box.x1);
+				// without mirroring the spot stays as it is on its layer, so no trip through view
+				// space can put a parallax fraction into it
+				if (inp.shift) rec.y_sc *= -1;
+				else rec.x_sc *= -1;
+				if (inp.alt) {
+					const p = EdView.toView(rec.mylayer, rec.x - rec.exoffx + rec.loopdx, rec.y - rec.exoffy + rec.loopdy);
+					if (inp.shift) p.y = this.box.y2 - (p.y - this.box.y1);
+					else p.x = this.box.x2 - (p.x - this.box.x1);
+					const q = EdView.toLayer(rec.mylayer, p.x, p.y);
+					// mirrored spots land on whole pixels
+					rec.x = Math.round(q.x - rec.loopdx) + rec.exoffx;
+					rec.y = Math.round(q.y - rec.loopdy) + rec.exoffy;
 				}
-				const q = EdView.toLayer(rec.mylayer, p.x, p.y);
-				rec.x = q.x - rec.loopdx + rec.exoffx;
-				rec.y = q.y - rec.loopdy + rec.exoffy;
 				EdRoom.refresh(rec);
 			}
 			this.updateBox();
@@ -1367,8 +1441,8 @@ const EdEdit = {
 		// held, right spreads them from the box's left side to its right in order from the left with
 		// equal gaps between, and the same for up and down. The held arrow's own press already lined
 		// them up, so centring and spreading first undo that while it is still the last step, leaving
-		// one step to undo. Lining up and centring need two entries, spreading three. Entries on layers
-		// drawn one to one land on whole pixels, the others where the sums put them.
+		// one step to undo. Lining up and centring need two entries, spreading three. Entries land on
+		// whole pixels on every layer.
 		if (sel.length > 1 && arrows && !this.resizing && inp.alt) {
 			const lf = hit("ArrowLeft");
 			const rt = hit("ArrowRight");
@@ -1420,7 +1494,7 @@ const EdEdit = {
 				}
 				for (const it of items) {
 					const rec = it.rec;
-					const whole = !rec.mylayer.lens.parax && rec.mylayer.host.wd === room.roomw ? Math.round : (v) => v;
+					const whole = Math.round;
 					if (tox.has(it)) rec.x = whole(it.px + tox.get(it) - it.l) + rec.exoffx;
 					if (toy.has(it)) rec.y = whole(it.py + toy.get(it) - it.t) + rec.exoffy;
 					EdRoom.refresh(rec);

@@ -156,13 +156,12 @@ const EdView = {
 		return { x: (ln.s * (x - ln.offx) + ln.ox) / this.z + cam.x, y: (ln.s * (y - ln.offy) + ln.oy) / this.z + cam.y };
 	},
 
-	// The mouse's spot in a layer for pointing, picking, dragging and placing. On a layer that maps
-	// one to one onto the room, with no parallax and the room's width, it is the whole room pixel
-	// under the mouse, so whatever the mouse moves or places stays on whole pixels; on any other
-	// layer it is the exact spot.
+	// The mouse's spot in a layer for pointing, picking, dragging and placing, always the exact
+	// spot; editing snaps it to whole pixels, the grid or nothing. On a layer that maps one to one
+	// onto the room, with no parallax and the room's width, that is the mouse in room pixels.
 	mouseOn(lyr) {
 		const m = Editor.mouse;
-		if (!lyr.lens.parax && lyr.host.wd === Editor.room.roomw) return { x: Math.floor(m.wx), y: Math.floor(m.wy) };
+		if (!lyr.lens.parax && lyr.host.wd === Editor.room.roomw) return { x: m.wx, y: m.wy };
 		return this.toLayer(lyr, m.wx, m.wy);
 	},
 
@@ -193,25 +192,31 @@ const EdView = {
 		this.z = ed.canvas.width / cam.w;
 		this.midx = cam.x + cam.w / 2;
 		this.midy = cam.y + this.camH() / 2;
-		this.scrox = Math.floor(this.midx - room.roomw / 2);
-		this.scroy = Math.floor(this.midy - room.roomh / 2);
+		const scroxf = this.midx - room.roomw / 2;
+		const scroyf = this.midy - room.roomh / 2;
+		this.scrox = Math.floor(scroxf);
+		this.scroy = Math.floor(scroyf);
 		// the player's tiles that slide with the camera read its scroll
 		game.cam.scrox = this.scrox;
 		game.cam.scroy = this.scroy;
 		for (const lyr of room.layers) {
 			const host = lyr.host;
+			const parax = host.plx_x !== 1 || host.plx_y !== 1;
+			// parallax layers follow the unsnapped camera scroll, as in play, so panning does not jitter them
+			const sx = parax ? scroxf : this.scrox;
+			const sy = parax ? scroyf : this.scroy;
 			lyr.lens = {
 				s: this.z * room.roomw / host.wd,
-				ox: this.z * (this.scrox - cam.x),
-				oy: this.z * (this.scroy - cam.y),
-				offx: this.scrox * host.plx_x,
-				offy: this.scroy * host.plx_y,
-				parax: host.plx_x !== 1 || host.plx_y !== 1,
+				ox: this.z * (sx - cam.x),
+				oy: this.z * (sy - cam.y),
+				offx: sx * host.plx_x,
+				offy: sy * host.plx_y,
+				parax: parax,
 				loop_x: host.loop_x,
 				loop_y: host.loop_y,
 				// how far parallax moves an entry, which looping wraps around the view's middle
-				shx: this.scrox * (1 - host.plx_x),
-				shy: this.scroy * (1 - host.plx_y)
+				shx: sx * (1 - host.plx_x),
+				shy: sy * (1 - host.plx_y)
 			};
 		}
 	},
@@ -698,8 +703,9 @@ const EdView = {
 				pv.spd = 1;
 				pv.animdir = 1;
 			}
-			pv.x = ml.x;
-			pv.y = ml.y;
+			// the ghost sits where a click would place it, snapped on the layer
+			pv.x = EdEdit.snap(ml.x);
+			pv.y = EdEdit.snap(ml.y);
 			Draw.base = { sx: ln.s, sy: ln.s, ox: ln.ox, oy: ln.oy };
 			Draw.curdrawoffx = ln.offx;
 			Draw.curdrawoffy = ln.offy;
