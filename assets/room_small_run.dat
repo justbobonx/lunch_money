@@ -16,7 +16,7 @@
 	"roomw":160,
 	"roomh":90,
 	"camh":220,
-	"curlyri":"2",
+	"curlyri":"5",
 	"layers":[
 		{
 			"group":"a",
@@ -214,6 +214,39 @@
 				"spi":"sBush11",
 				"name":"1910E2"
 			}]
+		},
+		{
+			"locked":1,
+			"wd":160,
+			"plx_y":0,
+			"visible":0,
+			"spriteList":[{
+				"x":8.518325,
+				"col":"664242",
+				"y_sc":0.732775,
+				"x_sc":0.765026,
+				"y":9.502618,
+				"spi":"s_circle_100",
+				"name":"1910E7"
+			},{
+				"x":75.554974,
+				"col":"664242",
+				"y_sc":0.732775,
+				"x_sc":0.765026,
+				"y":9.717277,
+				"spi":"s_circle_100",
+				"name":"1910E8"
+			}],
+			"plx_x":0,
+			"name":"binocs",
+			"lyr_init":»{
+				"shaders": [
+					{
+						"id": "mask 1",
+						"type": "mask"
+					}
+				]
+			}«
 		}
 	],
 	"last_ob_flt":"",
@@ -224,6 +257,7 @@
 				"id": "crt 1",
 				"type": "crt",
 				"params": {
+					"gap_color": "#565252",
 					"ratio": 18,
 					"depth": 68
 				}

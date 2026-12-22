@@ -877,7 +877,10 @@ const Draw = {
 		if (sh && sh.screen_on && Array.isArray(sh.shaders) && typeof SHADER_TYPES !== "undefined") {
 			for (const entry of sh.shaders) {
 				if (!entry || !entry.on || entry.mix <= 0) continue;
-				if (stack !== null && (entry.stack === true) !== stack) continue;
+				// a mask always works on what is drawn up to its layer, so it runs with the stack shaders
+				// and never on the layer alone or on the final picture
+				if (entry.type === "mask" && stack !== true) continue;
+				if (stack !== null && entry.type !== "mask" && (entry.stack === true) !== stack) continue;
 				const def = SHADER_TYPES[entry.type];
 				if (def === undefined) continue;
 				if (this.runShaderPass(from, next, entry, def, stack === false)) {
@@ -892,7 +895,14 @@ const Draw = {
 	// Whether a layer's shader setup has any active shader, on the layer alone or on the stack.
 	layerShadersActive(cfg, stack) {
 		if (!cfg || !cfg.screen_on || !Array.isArray(cfg.shaders) || typeof SHADER_TYPES === "undefined") return false;
-		return cfg.shaders.some((entry) => entry && entry.on && entry.mix > 0 && (entry.stack === true) === stack
+		return cfg.shaders.some((entry) => entry && entry.on && entry.mix > 0 && entry.type !== "mask"
+			&& (entry.stack === true) === stack && SHADER_TYPES[entry.type] !== undefined);
+	},
+
+	// Whether a layer's shader setup has an active mask.
+	layerHasMask(cfg) {
+		if (!cfg || !cfg.screen_on || !Array.isArray(cfg.shaders) || typeof SHADER_TYPES === "undefined") return false;
+		return cfg.shaders.some((entry) => entry && entry.on && entry.mix > 0 && entry.type === "mask"
 			&& SHADER_TYPES[entry.type] !== undefined);
 	},
 
@@ -908,7 +918,9 @@ const Draw = {
 	beginLayerShaders(lyr) {
 		this.layerAlone = null;
 		if (this.main !== this.scene) return;
-		if (!this.layerShadersActive(this.layerShaderCfg(lyr), false)) return;
+		const cfg = this.layerShaderCfg(lyr);
+		// a mask needs the layer drawn alone too, so its see through amounts can be read
+		if (!this.layerShadersActive(cfg, false) && !this.layerHasMask(cfg)) return;
 		this.layerAlone = lyr;
 		this.main = this.layerPost;
 		this.setTarget(this.layerPost);
@@ -922,6 +934,38 @@ const Draw = {
 		const cfg = this.layerShaderCfg(lyr);
 		if (this.layerAlone === lyr) {
 			this.flush();
+			if (this.layerHasMask(cfg)) {
+				// the layer alone is the mask, so it is never laid over the room; its own shaders
+				// still run on it first, and the result is kept in its picture so the in between
+				// pictures are free for the passes on the room
+				const gl = this.gl;
+				const mask = this.runShaderChain(this.layerPost, cfg, false);
+				if (mask !== this.layerPost) {
+					this.setTarget(this.layerPost);
+					this.flush();
+					gl.disable(gl.BLEND);
+					this.matrix(1, 0, 0, 1, 0, 0);
+					this.drawSurface(mask, 0, 0, mask.width, mask.height, BLEND_OVER);
+					gl.enable(gl.BLEND);
+				}
+				this.main = this.scene;
+				this.setTarget(this.scene);
+				this.layerAlone = null;
+				// the masks and stack shaders run on the room in their list order
+				const done = this.runShaderChain(this.scene, cfg, true);
+				if (done !== this.scene) {
+					this.setTarget(this.scene);
+					this.flush();
+					gl.disable(gl.BLEND);
+					this.matrix(1, 0, 0, 1, 0, 0);
+					this.drawSurface(done, 0, 0, done.width, done.height, BLEND_OVER);
+					gl.enable(gl.BLEND);
+				}
+				this.setTarget(this.scene);
+				this.targetScale = this.screenScale;
+				this.matrix(this.screenScale, 0, 0, this.screenScale, 0, 0);
+				return;
+			}
 			const done = this.runShaderChain(this.layerPost, cfg, false);
 			this.main = this.scene;
 			this.setTarget(this.scene);

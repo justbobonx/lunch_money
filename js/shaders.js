@@ -1068,6 +1068,54 @@ registerShaderType({
 
 // ---------------------------------------------------------------- shader settings
 
+// ---------------------------------------------------------------- mask
+
+// where the direction slider starts: fully normal, where the layer's solid parts let everything through
+const MASK_DIRECTION = 1;
+
+// The mask pass, for a layer only: the layer drawn alone is read for its see through amount only,
+// and darkens what the room drew up to that layer. Fully solid lets everything through and fully
+// see through blocks it; the direction turned to minus one swaps those, and zero halves everything.
+const MASK_FRAGMENT_SHADER = [
+	"#version 300 es",
+	"precision highp float;",
+	"uniform sampler2D uTex;",
+	"uniform sampler2D uMask;",
+	"uniform float uMix;",
+	"uniform float uDirection;",
+	"out vec4 outColor;",
+	"void main() {",
+	"	ivec2 at = ivec2(gl_FragCoord.xy);",
+	"	vec4 src = texelFetch(uTex, at, 0);",
+	"	float a = texelFetch(uMask, at, 0).a;",
+	"	float k = 0.5 + uDirection * (a - 0.5);",
+	"	outColor = vec4(mix(src.rgb, src.rgb * k, uMix), src.a);",
+	"}"
+].join("\n");
+
+registerShaderType({
+	type: "mask",
+	label: "mask",
+	layerOnly: true,
+	fragment: MASK_FRAGMENT_SHADER,
+	uniforms: ["uMask", "uDirection"],
+	defaults: {
+		direction: MASK_DIRECTION
+	},
+	rows: [
+		{ key: "direction", label: "direction", kind: "slider", min: -1, max: 1, step: 0.05 }
+	],
+	// the layer drawn alone is read from the second texture slot, and the first is made active again
+	// so the picture being passed along and later sprite draws still land in the first slot
+	bind(gl, at, entry, draw) {
+		gl.uniform1f(at.uDirection, entry.params.direction);
+		gl.uniform1i(at.uMask, 1);
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, draw.layerPost.tex);
+		gl.activeTexture(gl.TEXTURE0);
+	}
+});
+
 const SHADER_SETTINGS_KEY = "lunch_money_shaders";
 const SHADER_OVERRIDE_KEY = "lunch_money_shader_override";
 const SHADER_OVERRIDE_AT_START = false;
@@ -2069,6 +2117,8 @@ if (Draw.gl !== undefined) {
 			this.addSelect.textContent = "";
 			for (const type of SHADER_TYPE_ORDER) {
 				const def = SHADER_TYPES[type];
+				// kinds that only work on a layer are left out while the final picture is picked
+				if (def.layerOnly === true && Draw.shaderLabTarget === SHADER_TARGET_FINAL) continue;
 				const o = document.createElement("option");
 				o.value = type;
 				o.textContent = def.label || type;
@@ -2424,10 +2474,12 @@ if (Draw.gl !== undefined) {
 				const shut = !!this.collapsed["shader:" + entry.id];
 				card.arrow.textContent = shut ? ">  " : "v  ";
 				card.tick.checked = entry.on;
-				const onFinal = Draw.shaderLabTarget === SHADER_TARGET_FINAL;
-				card.stackTick.checked = onFinal || entry.stack === true;
-				card.stackTick.disabled = onFinal;
-				card.stackLabel.style.color = onFinal ? SHADER_POPUP_EMPTY_COLOR : "";
+				// the final picture and kinds that always work on what is drawn up to their layer keep
+				// the stack tick checked and locked
+				const locked = Draw.shaderLabTarget === SHADER_TARGET_FINAL || SHADER_TYPES[entry.type].layerOnly === true;
+				card.stackTick.checked = locked || entry.stack === true;
+				card.stackTick.disabled = locked;
+				card.stackLabel.style.color = locked ? SHADER_POPUP_EMPTY_COLOR : "";
 				card.body.style.display = shut ? "none" : "block";
 				card.mixCtrl.input.value = entry.mix;
 				card.mixCtrl.value.textContent = shaderDisplayValue(entry.mix, 1);
