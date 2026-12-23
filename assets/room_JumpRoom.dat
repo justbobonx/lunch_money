@@ -2,19 +2,19 @@
 	"layer_groups":{
 		
 	},
-	"camy":28,
-	"camw":288,
+	"camy":-11.036649,
+	"camw":544,
 	"roomw":320,
 	"bd_color":"000000",
 	"roomh":180,
-	"camh":180,
+	"camh":340,
 	"grid_lock":0,
 	"layers":[
 		{
 			"locked":1,
 			"wd":320,
 			"plx_y":0,
-			"visible":1,
+			"visible":0,
 			"spriteList":[{
 				"x":0,
 				"y_sc":11.379297,
@@ -42,6 +42,12 @@
 				"y":4.868774,
 				"spi":"sMoon",
 				"name":"429E5"
+			},{
+				"x":10,
+				"isobj":"oIaBgObject",
+				"y":-39,
+				"spi":"sBlankGr",
+				"name":"1910FA"
 			}],
 			"plx_x":0,
 			"name":"bdrop"
@@ -404,6 +410,13 @@
 					"y":141,
 					"spi":"sTree3_1",
 					"name":"18B7F7"
+				},
+				{
+					"x":672,
+					"isobj":"oIaBgObject",
+					"y":4,
+					"spi":"sBlankGr",
+					"name":"1910F9"
 				}
 			],
 			"name":"backgrd"
@@ -799,10 +812,10 @@
 		}
 	],
 	"grid_size":8,
-	"curlyri":"3",
+	"curlyri":"4",
 	"last_ob_flt":"ia",
 	"last_sp_flt":"guy_st",
 	"autogen_boundry_layers":null,
 	"room_init":»{}«,
-	"camx":842
+	"camx":400.910995
 }

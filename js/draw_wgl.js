@@ -831,7 +831,7 @@ const Draw = {
 		const gl = this.gl;
 		const program = this.program(PRESENT_VERTEX_SHADER, def.fragment, []);
 		const at = {};
-		for (const name of ["uSceneScale", "uWidth", "uHeight", "uMix", "uLayerPass"]) {
+		for (const name of ["uSceneScale", "uWidth", "uHeight", "uMix", "uLayerPass", "uLayer"]) {
 			at[name] = gl.getUniformLocation(program, name);
 		}
 		if (Array.isArray(def.uniforms)) {
@@ -860,6 +860,14 @@ const Draw = {
 		if (at.uMix !== null) gl.uniform1f(at.uMix, entry.mix / 100);
 		if (at.uLayerPass !== null) gl.uniform1f(at.uLayerPass, layerPass ? 1 : 0);
 		if (typeof def.bind === "function") def.bind(gl, at, entry, this);
+		// a shader that reads its own layer as well gets that layer's picture on the second texture slot,
+		// and the first slot is made active again so the picture being passed along lands there
+		if (def.usesLayer === true && at.uLayer !== null) {
+			gl.activeTexture(gl.TEXTURE1);
+			gl.bindTexture(gl.TEXTURE_2D, this.layerPost.tex);
+			gl.uniform1i(at.uLayer, 1);
+		}
+		gl.activeTexture(gl.TEXTURE0);
 		gl.bindVertexArray(this.noCorners);
 		gl.bindTexture(gl.TEXTURE_2D, from.tex);
 		gl.disable(gl.BLEND);
@@ -877,12 +885,13 @@ const Draw = {
 		if (sh && sh.screen_on && Array.isArray(sh.shaders) && typeof SHADER_TYPES !== "undefined") {
 			for (const entry of sh.shaders) {
 				if (!entry || !entry.on || entry.mix <= 0) continue;
-				// a mask always works on what is drawn up to its layer, so it runs with the stack shaders
-				// and never on the layer alone or on the final picture
-				if (entry.type === "mask" && stack !== true) continue;
-				if (stack !== null && entry.type !== "mask" && (entry.stack === true) !== stack) continue;
 				const def = SHADER_TYPES[entry.type];
 				if (def === undefined) continue;
+				const uses = def.usesLayer === true;
+				// a shader that reads its own layer always works on what is drawn up to that layer, so it
+				// runs with the stack shaders and never on the layer alone or on the final picture
+				if (uses && stack !== true) continue;
+				if (stack !== null && !uses && (entry.stack === true) !== stack) continue;
 				if (this.runShaderPass(from, next, entry, def, stack === false)) {
 					from = next;
 					next = next === this.postA ? this.postB : this.postA;
@@ -895,15 +904,21 @@ const Draw = {
 	// Whether a layer's shader setup has any active shader, on the layer alone or on the stack.
 	layerShadersActive(cfg, stack) {
 		if (!cfg || !cfg.screen_on || !Array.isArray(cfg.shaders) || typeof SHADER_TYPES === "undefined") return false;
-		return cfg.shaders.some((entry) => entry && entry.on && entry.mix > 0 && entry.type !== "mask"
-			&& (entry.stack === true) === stack && SHADER_TYPES[entry.type] !== undefined);
+		return cfg.shaders.some((entry) => {
+			if (!entry || !entry.on || entry.mix <= 0) return false;
+			const def = SHADER_TYPES[entry.type];
+			return def !== undefined && def.usesLayer !== true && (entry.stack === true) === stack;
+		});
 	},
 
-	// Whether a layer's shader setup has an active mask.
-	layerHasMask(cfg) {
+	// Whether a layer's shader setup has an active shader that reads the layer itself.
+	layerUsesLayer(cfg) {
 		if (!cfg || !cfg.screen_on || !Array.isArray(cfg.shaders) || typeof SHADER_TYPES === "undefined") return false;
-		return cfg.shaders.some((entry) => entry && entry.on && entry.mix > 0 && entry.type === "mask"
-			&& SHADER_TYPES[entry.type] !== undefined);
+		return cfg.shaders.some((entry) => {
+			if (!entry || !entry.on || entry.mix <= 0) return false;
+			const def = SHADER_TYPES[entry.type];
+			return def !== undefined && def.usesLayer === true;
+		});
 	},
 
 	// The shader setup a layer draws with: the lab's while it overrides the room, otherwise the
@@ -919,8 +934,8 @@ const Draw = {
 		this.layerAlone = null;
 		if (this.main !== this.scene) return;
 		const cfg = this.layerShaderCfg(lyr);
-		// a mask needs the layer drawn alone too, so its see through amounts can be read
-		if (!this.layerShadersActive(cfg, false) && !this.layerHasMask(cfg)) return;
+		// a shader that reads the layer itself needs the layer drawn alone too
+		if (!this.layerShadersActive(cfg, false) && !this.layerUsesLayer(cfg)) return;
 		this.layerAlone = lyr;
 		this.main = this.layerPost;
 		this.setTarget(this.layerPost);
@@ -934,24 +949,24 @@ const Draw = {
 		const cfg = this.layerShaderCfg(lyr);
 		if (this.layerAlone === lyr) {
 			this.flush();
-			if (this.layerHasMask(cfg)) {
-				// the layer alone is the mask, so it is never laid over the room; its own shaders
+			if (this.layerUsesLayer(cfg)) {
+				// the layer alone is read by its shaders, so it is never laid over the room; its own shaders
 				// still run on it first, and the result is kept in its picture so the in between
 				// pictures are free for the passes on the room
 				const gl = this.gl;
-				const mask = this.runShaderChain(this.layerPost, cfg, false);
-				if (mask !== this.layerPost) {
+				const alone = this.runShaderChain(this.layerPost, cfg, false);
+				if (alone !== this.layerPost) {
 					this.setTarget(this.layerPost);
 					this.flush();
 					gl.disable(gl.BLEND);
 					this.matrix(1, 0, 0, 1, 0, 0);
-					this.drawSurface(mask, 0, 0, mask.width, mask.height, BLEND_OVER);
+					this.drawSurface(alone, 0, 0, alone.width, alone.height, BLEND_OVER);
 					gl.enable(gl.BLEND);
 				}
 				this.main = this.scene;
 				this.setTarget(this.scene);
 				this.layerAlone = null;
-				// the masks and stack shaders run on the room in their list order
+				// the shaders that read the layer and the stack shaders run on the room in their list order
 				const done = this.runShaderChain(this.scene, cfg, true);
 				if (done !== this.scene) {
 					this.setTarget(this.scene);

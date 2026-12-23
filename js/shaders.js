@@ -83,6 +83,12 @@ const CRT_PHOSPHOR_GPP = 1;
 const CRT_PHOSPHOR_LOW = 30;
 const CRT_PHOSPHOR_BOOST = 100;
 
+// Pixelate defaults: each block's side in game pixels, and how many places across and down each
+// block are averaged. The most places across or down the averaging ever takes.
+const PIXELATE_SIZE = 1;
+const PIXELATE_SAMPLING = 8;
+const PIXELATE_MAX_SAMPLES = 16;
+
 // Slats scanline defaults: the lit share of each pixel's height, out of a hundred, the same
 // as the old screen thickness; the gap color; and the color distance, out of a hundred of the
 // distance from black to white, above which two neighboring pixels count as different.
@@ -901,6 +907,75 @@ registerShaderType({
 	}
 });
 
+// The pixelate look, run at the whole multiple the room was drawn at. The picture is split into
+// square blocks whose side is the pixel size in game pixels, and every upscaled pixel in a block
+// takes the same color, worked out from the block. With one place, that color is the upscaled
+// pixel at the block's middle. With more places, a grid of evenly spread places inside the block
+// is averaged, and the grid never has more places than the block has upscaled pixels across, so
+// no upscaled pixel is counted twice. A block of one game pixel with enough places averages every
+// upscaled pixel in it, which blends part pixel moves smoothly within each game pixel.
+const PIXELATE_FRAGMENT_SHADER = [
+	"#version 300 es",
+	"precision highp float;",
+	"uniform sampler2D uTex;",
+	"uniform float uSceneScale;",
+	"uniform float uSize;",
+	"uniform float uSampling;",
+	"uniform float uMix;",
+	// one when the pass runs on one layer alone, whose see through parts must blend along with the color
+	"uniform float uLayerPass;",
+	"out vec4 outColor;",
+	"void main() {",
+	"	ivec2 sz = textureSize(uTex, 0);",
+	"	ivec2 pos = clamp(ivec2(gl_FragCoord.xy), ivec2(0), sz - ivec2(1));",
+	"	vec4 src = texelFetch(uTex, pos, 0);",
+	"	int blockPx = max(1, int(floor(uSize * max(1.0, uSceneScale) + 0.5)));",
+	"	ivec2 base = (pos / blockPx) * blockPx;",
+	"	int n = clamp(int(floor(uSampling + 0.5)), 1, min(blockPx, " + PIXELATE_MAX_SAMPLES + "));",
+	"	vec4 pix;",
+	"	if (n <= 1) {",
+	"		pix = texelFetch(uTex, clamp(base + ivec2(blockPx / 2), ivec2(0), sz - ivec2(1)), 0);",
+	"	} else {",
+	"		vec4 sum = vec4(0.0);",
+	"		for (int iy = 0; iy < " + PIXELATE_MAX_SAMPLES + "; iy++) {",
+	"			if (iy >= n) break;",
+	"			int oy = ((iy * 2 + 1) * blockPx) / (n * 2);",
+	"			for (int ix = 0; ix < " + PIXELATE_MAX_SAMPLES + "; ix++) {",
+	"				if (ix >= n) break;",
+	"				int ox = ((ix * 2 + 1) * blockPx) / (n * 2);",
+	"				sum += texelFetch(uTex, clamp(base + ivec2(ox, oy), ivec2(0), sz - ivec2(1)), 0);",
+	"			}",
+	"		}",
+	"		pix = sum / float(n * n);",
+	"	}",
+	"	if (uLayerPass > 0.5) {",
+	"		outColor = mix(src, pix, uMix);",
+	"		return;",
+	"	}",
+	"	outColor = vec4(mix(src.rgb, pix.rgb, uMix), src.a);",
+	"}"
+].join("\n");
+
+registerShaderType({
+	type: "pixelate",
+	label: "pixelate",
+	fragment: PIXELATE_FRAGMENT_SHADER,
+	uniforms: ["uSize", "uSampling"],
+	defaults: {
+		size: PIXELATE_SIZE,
+		sampling: PIXELATE_SAMPLING
+	},
+	rows: [
+		{ key: "size", label: "pixel size", kind: "slider", min: 1, max: 64, step: 1 },
+		{ key: "sampling", label: "sampling", kind: "slider", min: 1, max: 16, step: 1 }
+	],
+	bind(gl, at, entry) {
+		const p = entry.params;
+		gl.uniform1f(at.uSize, p.size);
+		gl.uniform1f(at.uSampling, p.sampling);
+	}
+});
+
 registerShaderType({
 	type: "crt",
 	label: "crt",
@@ -1080,14 +1155,14 @@ const MASK_FRAGMENT_SHADER = [
 	"#version 300 es",
 	"precision highp float;",
 	"uniform sampler2D uTex;",
-	"uniform sampler2D uMask;",
+	"uniform sampler2D uLayer;",
 	"uniform float uMix;",
 	"uniform float uDirection;",
 	"out vec4 outColor;",
 	"void main() {",
 	"	ivec2 at = ivec2(gl_FragCoord.xy);",
 	"	vec4 src = texelFetch(uTex, at, 0);",
-	"	float a = texelFetch(uMask, at, 0).a;",
+	"	float a = texelFetch(uLayer, at, 0).a;",
 	"	float k = 0.5 + uDirection * (a - 0.5);",
 	"	outColor = vec4(mix(src.rgb, src.rgb * k, uMix), src.a);",
 	"}"
@@ -1096,23 +1171,17 @@ const MASK_FRAGMENT_SHADER = [
 registerShaderType({
 	type: "mask",
 	label: "mask",
-	layerOnly: true,
+	usesLayer: true,
 	fragment: MASK_FRAGMENT_SHADER,
-	uniforms: ["uMask", "uDirection"],
+	uniforms: ["uDirection"],
 	defaults: {
 		direction: MASK_DIRECTION
 	},
 	rows: [
 		{ key: "direction", label: "direction", kind: "slider", min: -1, max: 1, step: 0.05 }
 	],
-	// the layer drawn alone is read from the second texture slot, and the first is made active again
-	// so the picture being passed along and later sprite draws still land in the first slot
 	bind(gl, at, entry, draw) {
 		gl.uniform1f(at.uDirection, entry.params.direction);
-		gl.uniform1i(at.uMask, 1);
-		gl.activeTexture(gl.TEXTURE1);
-		gl.bindTexture(gl.TEXTURE_2D, draw.layerPost.tex);
-		gl.activeTexture(gl.TEXTURE0);
 	}
 });
 
@@ -2118,7 +2187,7 @@ if (Draw.gl !== undefined) {
 			for (const type of SHADER_TYPE_ORDER) {
 				const def = SHADER_TYPES[type];
 				// kinds that only work on a layer are left out while the final picture is picked
-				if (def.layerOnly === true && Draw.shaderLabTarget === SHADER_TARGET_FINAL) continue;
+				if (def.usesLayer === true && Draw.shaderLabTarget === SHADER_TARGET_FINAL) continue;
 				const o = document.createElement("option");
 				o.value = type;
 				o.textContent = def.label || type;
@@ -2476,7 +2545,7 @@ if (Draw.gl !== undefined) {
 				card.tick.checked = entry.on;
 				// the final picture and kinds that always work on what is drawn up to their layer keep
 				// the stack tick checked and locked
-				const locked = Draw.shaderLabTarget === SHADER_TARGET_FINAL || SHADER_TYPES[entry.type].layerOnly === true;
+				const locked = Draw.shaderLabTarget === SHADER_TARGET_FINAL || SHADER_TYPES[entry.type].usesLayer === true;
 				card.stackTick.checked = locked || entry.stack === true;
 				card.stackTick.disabled = locked;
 				card.stackLabel.style.color = locked ? SHADER_POPUP_EMPTY_COLOR : "";
